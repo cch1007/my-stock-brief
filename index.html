@@ -1,0 +1,2835 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>每日股市財經收集站 — Step 13 互動技術線型與 KD 圖表版</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class"
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    .toast-enter {
+      animation: toastSlide 0.25s ease-out forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spinning {
+      animation: spinSlow 0.9s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200">
+  <div class="max-w-3xl mx-auto px-4 py-5 sm:py-7">
+
+    <!-- ========== 區塊 0（最頂端）：自選股即時報價＋目標／停損到價提醒 ========== -->
+    <section id="stocks-section" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 mb-5 transition-colors" aria-label="自選股即時報價">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 inline-flex items-center justify-center">
+            <i data-lucide="trending-up" class="w-4 h-4"></i>
+          </span>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">自選股報價</h2>
+          <span id="quote-status-badge" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+            12/03 收盤
+          </span>
+          <span id="alert-count-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">
+            <i data-lucide="bell-ring" class="w-3 h-3"></i>
+            <span id="alert-count-text">0 檔到價</span>
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="refresh-quotes-btn" type="button" title="立即更新報價" class="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 rounded-lg transition cursor-pointer">
+            <i id="refresh-icon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>更新</span>
+          </button>
+          <button id="auto-refresh-btn" type="button" aria-pressed="false" title="切換 60 秒自動更新" class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+            <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+            <span id="auto-refresh-label">60s 關</span>
+          </button>
+          <button id="toggle-api-config-btn" type="button" aria-expanded="false" title="設定美股即時 API Key" class="inline-flex items-center justify-center w-8 h-8 text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition cursor-pointer" aria-label="報價設定">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+          <button id="toggle-stock-form-btn" type="button" aria-expanded="false" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>新增</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="quote-feedback-bar" class="hidden mb-3 text-xs rounded-xl px-3 py-2 border"></div>
+
+      <!-- 報價 API 設定 -->
+      <form id="api-config-form" class="hidden mb-3.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2" novalidate>
+        <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <i data-lucide="key-round" class="w-3.5 h-3.5 text-indigo-500"></i>
+          <span>美股即時報價 Key（Finnhub 免費版，選填）</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <label for="finnhub-key-input" class="sr-only">Finnhub API Key</label>
+          <input id="finnhub-key-input" type="text" placeholder="貼上 Finnhub API Key（僅存於本機）" class="flex-1 min-w-[200px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-1.5 text-xs outline-none focus:border-indigo-500" />
+          <button type="submit" class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-1.5 transition cursor-pointer">儲存</button>
+        </div>
+      </form>
+
+      <!-- 新增自選股表單（含目標價／停損價） -->
+      <form id="stock-form" class="hidden mb-3.5 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5" novalidate>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div>
+            <label for="stock-symbol-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">代號 *</label>
+            <input id="stock-symbol-input" type="text" placeholder="2330 / AAPL" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="stock-name-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">名稱 *</label>
+            <input id="stock-name-input" type="text" placeholder="台積電" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="stock-market-select" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">市場</label>
+            <select id="stock-market-select" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none">
+              <option value="TW">台股</option>
+              <option value="US">美股</option>
+            </select>
+          </div>
+          <div>
+            <label for="stock-price-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">現價 *</label>
+            <input id="stock-price-input" type="number" step="0.01" placeholder="2315" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="stock-change-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">漲跌</label>
+            <input id="stock-change-input" type="number" step="0.01" value="0" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="stock-pct-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">幅度 %</label>
+            <input id="stock-pct-input" type="number" step="0.01" value="0" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="stock-target-input" class="block text-[11px] font-medium text-red-600 dark:text-red-400 mb-0.5">目標價</label>
+            <input id="stock-target-input" type="number" step="0.01" placeholder="選填" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-red-400" />
+          </div>
+          <div>
+            <label for="stock-stop-input" class="block text-[11px] font-medium text-emerald-600 dark:text-emerald-400 mb-0.5">停損價</label>
+            <input id="stock-stop-input" type="number" step="0.01" placeholder="選填" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="stock-shares-input" class="block text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mb-0.5">持股數(股)</label>
+            <input id="stock-shares-input" type="number" step="1" min="0" placeholder="選填(1張=1000)" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label for="stock-cost-input" class="block text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mb-0.5">均價成本</label>
+            <input id="stock-cost-input" type="number" step="0.01" min="0" placeholder="選填" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label for="stock-ma20-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">月線 MA20</label>
+            <input id="stock-ma20-input" type="number" step="0.01" min="0" placeholder="選填" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label for="stock-ma60-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">季線 MA60</label>
+            <input id="stock-ma60-input" type="number" step="0.01" min="0" placeholder="選填" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label for="stock-ma5-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">週線 MA5</label>
+            <input id="stock-ma5-input" type="number" step="0.01" min="0" placeholder="選填" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label for="stock-rsi-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">RSI (14)</label>
+            <input id="stock-rsi-input" type="number" step="0.1" min="0" max="100" placeholder="0-100" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label for="stock-k-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">K 值 (9)</label>
+            <input id="stock-k-input" type="number" step="0.1" min="0" max="100" placeholder="0-100" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label for="stock-d-input" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">D 值 (9)</label>
+            <input id="stock-d-input" type="number" step="0.1" min="0" max="100" placeholder="0-100" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-400" />
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <label for="stock-note-input" class="sr-only">備註</label>
+          <input id="stock-note-input" type="text" placeholder="備註（選填）" class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500" />
+          <button type="submit" class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-1.5 transition cursor-pointer">加入</button>
+        </div>
+      </form>
+
+      <!-- 未實現損益總覽條（依台股／美股分幣別統計） -->
+      <div id="portfolio-pnl-bar" class="hidden mb-3 grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+      <!-- 2 欄並排自選股報價卡片 -->
+      <div id="stocks-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
+        <span>短／中／長訊號依 MA5・MA20・MA60・KD(9) 與 RSI(14) 自動判讀，僅供技術觀察參考。</span>
+      </div>
+    </section>
+
+    <!-- ========== 區塊 1：精簡工具列、日期切換與當日統計 ========== -->
+    <header class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 mb-5 transition-colors">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white inline-flex items-center justify-center shadow-sm">
+            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          </span>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">每日股市財經收集站</h1>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v13</span>
+            </div>
+            <div id="today-date" class="text-xs text-slate-500 dark:text-slate-400">2026年12月3日</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="theme-toggle-btn" type="button" aria-pressed="false" title="切換深色／淺色模式" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-amber-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-2 rounded-lg transition cursor-pointer">
+            <i id="theme-icon" data-lucide="moon" class="w-3.5 h-3.5"></i>
+            <span id="theme-label">深色</span>
+          </button>
+          <button id="copy-brief-btn" type="button" title="複製今日文字簡報" class="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-2 rounded-lg transition cursor-pointer">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>複製簡報</span>
+          </button>
+          <button id="export-json-btn" type="button" title="匯出 JSON 備份" class="inline-flex items-center justify-center w-8 h-8 text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 rounded-lg transition cursor-pointer" aria-label="匯出備份">
+            <i data-lucide="download" class="w-4 h-4"></i>
+          </button>
+          <button id="import-json-btn" type="button" title="匯入 JSON 還原" class="inline-flex items-center justify-center w-8 h-8 text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 rounded-lg transition cursor-pointer" aria-label="匯入還原">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+          </button>
+          <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+          <button id="reset-sample-btn" type="button" title="重載預設範例資料" class="inline-flex items-center justify-center w-8 h-8 text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 rounded-lg transition cursor-pointer" aria-label="重載範例">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 日期切換＋精簡統計 -->
+      <div class="mt-3.5 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <i data-lucide="calendar" class="w-4 h-4 text-slate-400"></i>
+          <label for="date-picker" class="sr-only">檢視日期</label>
+          <input id="date-picker" type="date" value="2026-12-03" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-800 dark:text-slate-100 focus:border-indigo-500 outline-none" />
+          <label for="saved-dates-select" class="sr-only">已存檔日期</label>
+          <select id="saved-dates-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-indigo-500 outline-none"></select>
+        </div>
+        <span id="archive-count-badge" class="text-[11px] font-medium text-slate-400">3 天存檔</span>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2.5 mt-3.5">
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-2.5 text-center">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">總計</div>
+          <div id="count-total" class="text-xl font-bold text-slate-900 dark:text-white">0</div>
+        </div>
+        <div class="rounded-xl bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 p-2.5 text-center">
+          <div class="text-[11px] text-red-700 dark:text-red-400">利多</div>
+          <div id="count-bullish" class="text-xl font-bold text-red-600 dark:text-red-400">0</div>
+        </div>
+        <div class="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 p-2.5 text-center">
+          <div class="text-[11px] text-emerald-700 dark:text-emerald-400">利空</div>
+          <div id="count-bearish" class="text-xl font-bold text-emerald-600 dark:text-emerald-400">0</div>
+        </div>
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-2.5 text-center">
+          <div class="text-[11px] text-slate-600 dark:text-slate-400">中性</div>
+          <div id="count-neutral" class="text-xl font-bold text-slate-700 dark:text-slate-200">0</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ========== 區塊 2：台股籌碼與情緒風險看板 ========== -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 mb-5 transition-colors" aria-label="台股籌碼與情緒看板">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 inline-flex items-center justify-center">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          </span>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">籌碼與風險看板</h2>
+          <span id="chips-date-badge" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+            12/03 盤後
+          </span>
+        </div>
+        <button id="toggle-chips-edit-btn" type="button" aria-expanded="false" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          <span id="chips-edit-label">編輯</span>
+        </button>
+      </div>
+
+      <!-- 綜合多空總評 -->
+      <div id="signal-summary-box" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-3 mb-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="gauge" class="w-4 h-4 text-indigo-500"></i>
+            <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">多空總評</span>
+            <span id="signal-overall-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">偏多訊號</span>
+          </div>
+          <span id="signal-score-text" class="text-xs font-bold text-slate-600 dark:text-slate-300">+3 / 4</span>
+        </div>
+        <div id="signal-pills" class="flex flex-wrap gap-1.5 mt-2"></div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">外資期貨未平倉</span>
+              <a href="https://www.wantgoo.com/futures/open-interest" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80" title="玩股網" aria-label="前往玩股網"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+            </div>
+            <div id="chip-oi-value" class="text-2xl font-bold mt-1.5 tracking-tight text-emerald-600 dark:text-emerald-400">-106,688 口</div>
+            <div id="chip-oi-label" class="text-[11px] text-slate-400">淨空單</div>
+          </div>
+          <div class="mt-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between text-xs">
+            <span class="text-slate-500 dark:text-slate-400">日變動</span>
+            <span id="chip-oi-change" class="font-semibold text-red-600 dark:text-red-400">+1,387 口</span>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">上市融資餘額</span>
+              <a href="https://goodinfo.tw/tw/ShowMarginChart.asp?STOCK_ID=%E5%8A%A0%E6%AC%8A%E6%8C%87%E6%95%B8&CHT_CAT=DATE" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80" title="Goodinfo" aria-label="前往 Goodinfo"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+            </div>
+            <div id="chip-margin-value" class="text-2xl font-bold mt-1.5 tracking-tight text-slate-900 dark:text-white">4,379 億</div>
+            <div class="text-[11px] text-slate-400">信用餘額</div>
+          </div>
+          <div class="mt-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between text-xs">
+            <span class="text-slate-500 dark:text-slate-400">增減</span>
+            <span id="chip-margin-change" class="font-semibold text-red-600 dark:text-red-400">+37.12 億</span>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">三大法人買賣超</span>
+              <a href="https://money.udn.com/money/story/5607/9918144" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80" title="經濟日報" aria-label="前往經濟日報"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+            </div>
+            <div id="chip-inst-total" class="text-2xl font-bold mt-1.5 tracking-tight text-red-600 dark:text-red-400">+526.47 億</div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-0.5 text-xs">
+            <div class="flex justify-between"><span class="text-slate-500 dark:text-slate-400">外資</span><span id="chip-foreign" class="font-semibold text-red-600 dark:text-red-400">+363.21 億</span></div>
+            <div class="flex justify-between"><span class="text-slate-500 dark:text-slate-400">投信</span><span id="chip-trust" class="font-semibold text-red-600 dark:text-red-400">+90.96 億</span></div>
+            <div class="flex justify-between"><span class="text-slate-500 dark:text-slate-400">自營</span><span id="chip-dealer" class="font-semibold text-red-600 dark:text-red-400">+72.30 億</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-3.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">融資維持率</span>
+            <a href="https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=5D48401A7CE148CD8ABAC965F9B5AFBF" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80" title="凱基證券" aria-label="前往凱基證券"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+          </div>
+          <div class="flex items-baseline gap-2 mt-1.5">
+            <span id="chip-maint-ratio" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">168.52%</span>
+            <span id="chip-maint-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">水位健康</span>
+          </div>
+          <div id="chip-maint-note" class="text-[11px] text-slate-400 mt-1">2026/12/02・警戒 &lt; 140%</div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-3.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">恐慌指數 (VIX)</span>
+            <a href="https://www.cboe.com/tradable-products/vix/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80" title="Cboe" aria-label="前往 Cboe"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+          </div>
+          <div class="flex items-baseline gap-2 mt-1.5">
+            <span id="chip-vix-value" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">20.81</span>
+            <span id="chip-vix-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">正常波動</span>
+          </div>
+          <div class="mt-1 flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">警戒 &ge; 25</span>
+            <span id="chip-vix-change" class="font-semibold text-red-600 dark:text-red-400">+2.43 (+13.22%)</span>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-3.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">新臺幣匯率 (USD/TWD)</span>
+            <a href="https://money.udn.com/money/story/12509/9918384" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80" title="經濟日報" aria-label="前往經濟日報"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+          </div>
+          <div class="flex items-baseline gap-2 mt-1.5">
+            <span id="chip-usdtwd-value" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">32.946</span>
+            <span id="chip-usdtwd-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700">台幣升值</span>
+          </div>
+          <div class="mt-1 flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">升值偏多・貶值匯出</span>
+            <span id="chip-usdtwd-change" class="font-semibold text-red-600 dark:text-red-400">-0.045 (升4.5分)</span>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-3.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">美債 10 年殖利率</span>
+            <a href="https://tradingeconomics.com/united-states/government-bond-yield" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80" title="Trading Economics" aria-label="前往 Trading Economics"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+          </div>
+          <div class="flex items-baseline gap-2 mt-1.5">
+            <span id="chip-us10y-value" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">5.06%</span>
+            <span id="chip-us10y-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">高檔壓抑</span>
+          </div>
+          <div class="mt-1 flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">壓力 &ge; 5.0%</span>
+            <span id="chip-us10y-change" class="font-semibold text-red-600 dark:text-red-400">-0.01%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 籌碼編輯表單 -->
+      <form id="chips-form" class="hidden mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5" novalidate>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div><label for="input-chips-date" class="block text-[11px] text-slate-500 mb-0.5">日期標記</label><input id="input-chips-date" type="text" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-oi-net" class="block text-[11px] text-slate-500 mb-0.5">外資未平倉(口)</label><input id="input-oi-net" type="number" step="1" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-oi-change" class="block text-[11px] text-slate-500 mb-0.5">未平倉變動(口)</label><input id="input-oi-change" type="number" step="1" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-margin-balance" class="block text-[11px] text-slate-500 mb-0.5">融資餘額(億)</label><input id="input-margin-balance" type="number" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-margin-change" class="block text-[11px] text-slate-500 mb-0.5">融資增減(億)</label><input id="input-margin-change" type="number" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-inst-foreign" class="block text-[11px] text-slate-500 mb-0.5">外資(億)</label><input id="input-inst-foreign" type="number" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-inst-trust" class="block text-[11px] text-slate-500 mb-0.5">投信(億)</label><input id="input-inst-trust" type="number" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-inst-dealer" class="block text-[11px] text-slate-500 mb-0.5">自營(億)</label><input id="input-inst-dealer" type="number" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-maint-ratio" class="block text-[11px] text-slate-500 mb-0.5">維持率(%)</label><input id="input-maint-ratio" type="number" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-maint-date" class="block text-[11px] text-slate-500 mb-0.5">維持率日期</label><input id="input-maint-date" type="text" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-vix-value" class="block text-[11px] text-slate-500 mb-0.5">VIX 點位</label><input id="input-vix-value" type="number" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-vix-change" class="block text-[11px] text-slate-500 mb-0.5">VIX 漲跌</label><input id="input-vix-change" type="number" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-usdtwd" class="block text-[11px] text-slate-500 mb-0.5">台幣匯率</label><input id="input-usdtwd" type="number" step="0.001" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-usdtwd-change" class="block text-[11px] text-slate-500 mb-0.5">匯率變動</label><input id="input-usdtwd-change" type="number" step="0.001" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-us10y" class="block text-[11px] text-slate-500 mb-0.5">美債10Y(%)</label><input id="input-us10y" type="number" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+          <div><label for="input-us10y-change" class="block text-[11px] text-slate-500 mb-0.5">美債變動(%)</label><input id="input-us10y-change" type="number" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs outline-none" /></div>
+        </div>
+        <div id="chips-error" class="hidden text-xs text-red-600 dark:text-red-400"></div>
+        <div class="flex items-center gap-2">
+          <button type="submit" class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-1.5 transition cursor-pointer">儲存籌碼</button>
+          <button id="cancel-chips-edit-btn" type="button" class="rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium px-3 py-1.5 transition cursor-pointer">取消</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ========== 區塊 3：重大經濟數據倒數行事曆 ========== -->
+    <section id="calendar-section" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 mb-5 transition-colors" aria-label="重大經濟數據日曆">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 inline-flex items-center justify-center">
+            <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+          </span>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">重大數據倒數</h2>
+          <a href="https://fedratecalc.com/us-economic-calendar/december-2026/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80" title="FedRateCalc" aria-label="查看官方經濟日曆">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          </a>
+        </div>
+        <button id="toggle-cal-form-btn" type="button" aria-expanded="false" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>新增</span>
+        </button>
+      </div>
+
+      <form id="calendar-form" class="hidden mb-3.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5" novalidate>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="cal-title-input" type="text" placeholder="事件名稱 *（如 台積電法說）" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs outline-none focus:border-indigo-500" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="cal-date-input" type="date" value="2026-12-10" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs outline-none" />
+            <input id="cal-time-input" type="text" placeholder="21:30" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs outline-none" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <select id="cal-importance-select" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs outline-none">
+            <option value="高">高重要</option>
+            <option value="中">中重要</option>
+          </select>
+          <button type="submit" class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-1.5 transition cursor-pointer">加入</button>
+        </div>
+      </form>
+
+      <div id="calendar-list" class="space-y-2"></div>
+    </section>
+
+    <!-- ========== 區塊 4：多日籌碼與情緒趨勢圖 ========== -->
+    <section id="trend-section" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 mb-5 transition-colors" aria-label="多日趨勢圖">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 inline-flex items-center justify-center">
+            <i data-lucide="activity" class="w-4 h-4"></i>
+          </span>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">多日趨勢圖</h2>
+        </div>
+        <span id="chart-range-label" class="text-[11px] text-slate-400">3 交易日</span>
+      </div>
+
+      <div id="chart-tab-group" class="flex flex-wrap items-center gap-1.5 mb-3.5" role="tablist">
+        <button type="button" data-chart-metric="foreignOiNet" role="tab" aria-selected="true" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-indigo-600 text-white">外資未平倉</button>
+        <button type="button" data-chart-metric="instTotal" role="tab" aria-selected="false" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">三大法人</button>
+        <button type="button" data-chart-metric="maintRatio" role="tab" aria-selected="false" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">融資維持率</button>
+        <button type="button" data-chart-metric="vixValue" role="tab" aria-selected="false" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">VIX</button>
+        <button type="button" data-chart-metric="usdTwd" role="tab" aria-selected="false" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">台幣匯率</button>
+        <button type="button" data-chart-metric="us10y" role="tab" aria-selected="false" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">美債10Y</button>
+      </div>
+
+      <div class="relative h-60 sm:h-64 w-full">
+        <canvas id="trend-chart"></canvas>
+      </div>
+    </section>
+
+    <!-- ========== 區塊 5：盤後復盤與明日觀察 ========== -->
+    <section id="review-section" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 mb-5 transition-colors" aria-label="盤後復盤">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 inline-flex items-center justify-center">
+            <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+          </span>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">復盤與觀察</h2>
+        </div>
+        <span id="watchlist-progress" class="text-[11px] font-medium text-slate-400">0 / 0 完成</span>
+      </div>
+
+      <div class="mb-3.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">盤勢體感</span>
+          <span id="sentiment-label" class="text-xs font-bold text-slate-700 dark:text-slate-200">4 分・偏多</span>
+        </div>
+        <div id="sentiment-group" class="grid grid-cols-5 gap-1.5" role="radiogroup">
+          <button type="button" data-score="1" class="score-btn py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer">1 極空</button>
+          <button type="button" data-score="2" class="score-btn py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer">2 偏空</button>
+          <button type="button" data-score="3" class="score-btn py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer">3 觀望</button>
+          <button type="button" data-score="4" class="score-btn py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer">4 偏多</button>
+          <button type="button" data-score="5" class="score-btn py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer">5 強多</button>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label for="review-note-input" class="sr-only">盤後復盤心得</label>
+        <textarea id="review-note-input" rows="2" placeholder="記錄今日盤勢重點與紀律檢討..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:border-indigo-500 outline-none resize-y"></textarea>
+        <div class="mt-1.5 flex justify-end">
+          <button id="save-review-btn" type="button" class="inline-flex items-center gap-1 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 transition cursor-pointer">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+            <span>儲存筆記</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pt-3.5 border-t border-slate-100 dark:border-slate-800">
+        <form id="watchlist-form" class="flex gap-2 mb-2.5">
+          <label for="watchlist-input" class="sr-only">新增觀察待辦</label>
+          <input id="watchlist-input" type="text" placeholder="新增明日觀察重點..." class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm outline-none focus:border-indigo-500" />
+          <button type="submit" class="shrink-0 inline-flex items-center gap-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-1.5 transition cursor-pointer">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>加入</span>
+          </button>
+        </form>
+        <ul id="watchlist-items" class="space-y-1.5"></ul>
+      </div>
+    </section>
+
+    <!-- ========== 區塊 6：新增財經訊息（可收合精簡表單） ========== -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 mb-5 transition-colors" aria-label="新增財經訊息">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 inline-flex items-center justify-center">
+            <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+          </span>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">新增財經訊息</h2>
+        </div>
+      </div>
+
+      <form id="entry-form" class="space-y-3" novalidate>
+        <input id="title-input" type="text" placeholder="標題 *（如：美國 11 月 CPI、台積電法說）" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm outline-none focus:border-indigo-500" required />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <select id="category-select" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm outline-none focus:border-indigo-500">
+            <option value="財經新聞">財經新聞</option>
+            <option value="經濟數據">經濟數據</option>
+            <option value="央行政策">央行政策</option>
+          </select>
+          <div id="impact-group" class="grid grid-cols-3 gap-1.5" role="radiogroup">
+            <button type="button" data-impact="利多" aria-pressed="false" class="impact-btn py-2 rounded-xl border text-xs font-semibold transition cursor-pointer">利多</button>
+            <button type="button" data-impact="利空" aria-pressed="false" class="impact-btn py-2 rounded-xl border text-xs font-semibold transition cursor-pointer">利空</button>
+            <button type="button" data-impact="中性" aria-pressed="true" class="impact-btn py-2 rounded-xl border text-xs font-semibold transition cursor-pointer">中性</button>
+          </div>
+        </div>
+
+        <textarea id="note-input" rows="2" placeholder="關鍵數據與股市影響摘要 *" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm outline-none focus:border-indigo-500 resize-y" required></textarea>
+
+        <div class="flex flex-wrap gap-2">
+          <input id="url-input" type="url" placeholder="來源網址（選填）https://..." class="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm outline-none focus:border-indigo-500" />
+          <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-4 py-2 transition cursor-pointer">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>加入清單</span>
+          </button>
+        </div>
+
+        <div id="form-error" class="hidden text-xs text-red-600 dark:text-red-400"></div>
+      </form>
+    </section>
+
+    <!-- ========== 區塊 7：當日收集清單 ========== -->
+    <section aria-label="當日收集清單">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="newspaper" class="w-4 h-4 text-indigo-500"></i>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">財經清單</h2>
+          <span id="filter-count" class="text-xs text-slate-400">0 / 0</span>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-3 mb-3.5 space-y-2.5 transition-colors">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="sm:col-span-2 relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none"></i>
+            <label for="search-input" class="sr-only">搜尋</label>
+            <input id="search-input" type="search" placeholder="搜尋關鍵字..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-9 pr-3 py-1.5 text-sm outline-none focus:border-indigo-500" />
+          </div>
+          <select id="filter-category" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm outline-none focus:border-indigo-500">
+            <option value="全部">全部類型</option>
+            <option value="財經新聞">財經新聞</option>
+            <option value="經濟數據">經濟數據</option>
+            <option value="央行政策">央行政策</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="filter-impact-group" class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-filter-impact="全部" class="filter-impact-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer">全部</button>
+            <button type="button" data-filter-impact="利多" class="filter-impact-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer">利多</button>
+            <button type="button" data-filter-impact="利空" class="filter-impact-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer">利空</button>
+            <button type="button" data-filter-impact="中性" class="filter-impact-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer">中性</button>
+          </div>
+          <button id="filter-starred-btn" type="button" aria-pressed="false" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer">
+            <span>★</span> <span>重點</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="feed-list" class="space-y-2.5"></div>
+
+      <div id="empty-state" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center">
+        <p id="empty-state-title" class="text-sm font-medium text-slate-600 dark:text-slate-300">尚無紀錄</p>
+        <button id="clear-filters-btn" type="button" class="hidden mt-2.5 px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 cursor-pointer">清除篩選</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========== 技術線型與 KD 互動彈窗（支援日 KD / 60分 KD 切換） ========== -->
+  <div id="kd-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="kd-modal-title">
+    <div id="kd-modal-panel" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 inline-flex items-center justify-center">
+            <i data-lucide="line-chart" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h3 id="kd-modal-title" class="text-base font-bold text-slate-900 dark:text-white">技術線型與 KD</h3>
+            <div id="kd-modal-subtitle" class="text-xs text-slate-500 dark:text-slate-400"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700" role="tablist" aria-label="切換週期">
+            <button id="modal-tf-daily" type="button" data-modal-tf="daily" role="tab" aria-selected="true" class="modal-tf-btn px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer bg-indigo-600 text-white">日 KD</button>
+            <button id="modal-tf-60m" type="button" data-modal-tf="h60" role="tab" aria-selected="false" class="modal-tf-btn px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer text-slate-600 dark:text-slate-300">60分 KD</button>
+          </div>
+          <button id="close-kd-modal-btn" type="button" aria-label="關閉技術圖表" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 指標摘要列 -->
+      <div id="kd-modal-stats" class="flex flex-wrap items-center gap-2 my-3 text-xs"></div>
+
+      <!-- 價格＋均線圖 -->
+      <div id="kd-modal-charts-wrap" class="space-y-3">
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3">
+          <div class="flex items-center justify-between mb-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <span class="font-semibold text-slate-700 dark:text-slate-200">價格與均線（MA5 / MA20）</span>
+            <span class="flex items-center gap-2">
+              <span class="text-indigo-600 dark:text-indigo-400">● 價格</span>
+              <span class="text-amber-500">● MA5</span>
+              <span class="text-purple-500">● MA20</span>
+            </span>
+          </div>
+          <div class="relative h-44 sm:h-48 w-full">
+            <canvas id="modal-price-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3">
+          <div class="flex items-center justify-between mb-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <span id="kd-chart-title" class="font-semibold text-slate-700 dark:text-slate-200">KD (9,3,3) 隨機指標</span>
+            <span class="flex items-center gap-2">
+              <span class="text-red-500">● K 值</span>
+              <span class="text-blue-500">● D 值</span>
+              <span class="text-slate-400">80超買 / 20超賣</span>
+            </span>
+          </div>
+          <div class="relative h-36 sm:h-40 w-full">
+            <canvas id="modal-kd-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div id="kd-modal-empty" class="hidden py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+        此自訂標的尚無內建歷史 K 線資料，可先透過卡片「編輯」維護最新 KD 與均線數值。
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    const ARCHIVE_STORAGE_KEY = "daily_market_brief_v12_archive";
+    const CALENDAR_STORAGE_KEY = "daily_market_brief_v6_calendar";
+    const STOCKS_STORAGE_KEY = "daily_market_brief_v11_stocks";
+    const FINNHUB_KEY_STORAGE = "daily_market_brief_finnhub_key";
+    const THEME_STORAGE_KEY = "daily_market_brief_theme";
+    const DEFAULT_DATE = "2026-12-03";
+    const REFERENCE_TODAY = "2026-12-04";
+
+    const SCORE_LABELS = {
+      1: "1 分・極空",
+      2: "2 分・偏空",
+      3: "3 分・觀望",
+      4: "4 分・偏多",
+      5: "5 分・強多"
+    };
+
+    const TECH_SERIES = {"00663L": {"daily": {"labels": ["11/06", "11/09", "11/10", "11/11", "11/12", "11/13", "11/16", "11/17", "11/18", "11/19", "11/20", "11/23", "11/24", "11/25", "11/26", "11/27", "11/30", "12/01", "12/02", "12/03"], "closes": [74.55, 82.0, 86.15, 92.15, 87.75, 90.75, 79.3, 76.0, 76.0, 69.4, 59.3, 62.55, 75.05, 66.0, 71.5, 71.15, 77.4, 79.45, 78.0, 81.35]}, "h60": {"labels": ["11/30 10:00", "11/30 11:00", "11/30 12:00", "11/30 13:00", "11/30 13:30", "12/01 10:00", "12/01 11:00", "12/01 12:00", "12/01 13:00", "12/01 13:30", "12/02 10:00", "12/02 11:00", "12/02 12:00", "12/02 13:00", "12/02 13:30", "12/03 10:00", "12/03 11:00", "12/03 12:00", "12/03 13:00", "12/03 13:30"], "closes": [74.9, 75.15, 77.5, 77.2, 76.85, 79.75, 81.65, 80.0, 80.3, 79.5, 80.35, 79.0, 78.5, 77.1, 77.6, 80.35, 80.6, 80.85, 81.4, 81.35]}}, "0050": {"daily": {"labels": ["11/06", "11/09", "11/10", "11/11", "11/12", "11/13", "11/16", "11/17", "11/18", "11/19", "11/20", "11/23", "11/24", "11/25", "11/26", "11/27", "11/30", "12/01", "12/02", "12/03"], "closes": [92.5, 97.45, 99.7, 103.2, 100.95, 102.5, 96.45, 94.0, 94.1, 90.2, 84.45, 87.0, 95.7, 90.3, 92.85, 92.4, 96.9, 97.9, 97.3, 99.2]}, "h60": {"labels": ["11/30 10:00", "11/30 11:00", "11/30 12:00", "11/30 13:00", "11/30 13:30", "12/01 10:00", "12/01 11:00", "12/01 12:00", "12/01 13:00", "12/01 13:30", "12/02 10:00", "12/02 11:00", "12/02 12:00", "12/02 13:00", "12/02 13:30", "12/03 10:00", "12/03 11:00", "12/03 12:00", "12/03 13:00", "12/03 13:30"], "closes": [95.0, 95.05, 96.7, 96.65, 96.5, 98.25, 99.45, 98.5, 98.65, 97.95, 98.85, 97.9, 97.7, 96.8, 97.05, 98.7, 98.65, 98.9, 99.25, 99.2]}}, "NVDA": {"daily": {"labels": ["11/05", "11/06", "11/09", "11/10", "11/11", "11/12", "11/13", "11/16", "11/17", "11/18", "11/19", "11/20", "11/23", "11/24", "11/25", "11/27", "11/30", "12/01", "12/02", "12/03"], "closes": [181.6, 186.64, 178.67, 168.89, 173.73, 166.19, 162.85, 156.14, 155.46, 150.96, 145.98, 125.53, 165.05, 155.38, 149.3, 150.72, 152.55, 156.67, 151.72, 150.57]}, "h60": {"labels": ["11/30 10:00", "11/30 11:00", "11/30 12:00", "11/30 13:00", "11/30 14:00", "11/30 15:00", "11/30 16:00", "12/01 10:00", "12/01 12:00", "12/01 13:00", "12/01 14:00", "12/01 16:00", "12/02 10:00", "12/02 12:00", "12/02 13:00", "12/02 14:00", "12/02 16:00", "12/03 10:00", "12/03 11:00", "12/03 12:00", "12/03 13:00", "12/03 14:00", "12/03 15:00", "12/03 16:00"], "closes": [148.74, 149.32, 151.3, 151.56, 150.48, 150.78, 152.55, 157.24, 157.03, 156.81, 156.26, 156.67, 150.8, 151.59, 152.36, 152.45, 151.76, 146.47, 150.93, 151.11, 151.62, 149.82, 148.58, 150.57]}}, "TSM": {"daily": {"labels": ["11/05", "11/06", "11/09", "11/10", "11/11", "11/12", "11/13", "11/16", "11/17", "11/18", "11/19", "11/20", "11/23", "11/24", "11/25", "11/27", "11/30", "12/01", "12/02", "12/03"], "closes": [353.1, 375.44, 388.62, 396.48, 413.35, 405.49, 398.73, 373.45, 359.69, 362.62, 352.09, 318.71, 363.6, 349.2, 342.34, 353.67, 365.37, 378.32, 370.61, 376.05]}, "h60": {"labels": ["11/30 10:00", "11/30 11:00", "11/30 12:00", "11/30 13:00", "11/30 14:00", "11/30 16:00", "12/01 11:00", "12/01 12:00", "12/01 13:00", "12/01 15:00", "12/01 16:00", "12/02 10:00", "12/02 11:00", "12/02 12:00", "12/02 13:00", "12/02 14:00", "12/02 15:00", "12/02 16:00", "12/03 10:00", "12/03 11:00", "12/03 12:00", "12/03 13:00", "12/03 14:00", "12/03 16:00"], "closes": [368.03, 366.85, 367.45, 367.03, 365.03, 365.01, 373.22, 375.82, 377.78, 378.85, 378.01, 371.66, 370.57, 370.31, 374.01, 373.08, 373.88, 370.75, 374.32, 378.84, 378.49, 377.16, 374.83, 376.05]}}};
+
+    const SEED_STOCKS = [
+      {
+        id: "stk-00663L",
+        symbol: "00663L",
+        name: "國泰臺灣加權正2",
+        market: "TW",
+        price: 81.35,
+        change: 3.35,
+        pct: 4.29,
+        targetPrice: 85,
+        stopPrice: 76,
+        shares: 1000,
+        avgCost: 78.50,
+        ma5: 77.47,
+        ma20: 76.79,
+        ma60: 97.13,
+        rsi14: 49.4,
+        k9: 88.0,
+        d9: 72.0,
+        note: "留意盤中折溢價",
+        updatedAt: "12/03"
+      },
+      {
+        id: "stk-0050",
+        symbol: "0050",
+        name: "元大台灣50",
+        market: "TW",
+        price: 99.20,
+        change: 1.90,
+        pct: 1.95,
+        targetPrice: 102,
+        stopPrice: 94,
+        shares: 0,
+        avgCost: 0,
+        ma5: 96.74,
+        ma20: 95.25,
+        ma60: 104.59,
+        rsi14: 52.0,
+        k9: 89.7,
+        d9: 75.0,
+        note: "核心配置",
+        updatedAt: "12/03"
+      },
+      {
+        id: "stk-NVDA",
+        symbol: "NVDA",
+        name: "NVIDIA 輝達",
+        market: "US",
+        price: 150.57,
+        change: -1.29,
+        pct: -0.85,
+        targetPrice: 160,
+        stopPrice: 145,
+        shares: 0,
+        avgCost: 0,
+        ma5: 152.45,
+        ma20: 159.23,
+        ma60: 200.31,
+        rsi14: 39.2,
+        k9: 64.9,
+        d9: 59.2,
+        note: "AI 指標股",
+        updatedAt: "12/03"
+      },
+      {
+        id: "stk-TSM",
+        symbol: "TSM",
+        name: "台積電 ADR",
+        market: "US",
+        price: 376.05,
+        change: 5.44,
+        pct: 1.47,
+        targetPrice: 375,
+        stopPrice: 355,
+        shares: 10,
+        avgCost: 360.00,
+        ma5: 368.8,
+        ma20: 369.85,
+        ma60: 414.47,
+        rsi14: 48.8,
+        k9: 84.1,
+        d9: 68.5,
+        note: "台股先行指標",
+        updatedAt: "12/03"
+      }
+    ];
+
+    const SEED_CALENDAR = [
+      { id: "cal-nfp", date: "2026-12-04", time: "21:30", title: "美國 11 月非農就業報告", importance: "高" },
+      { id: "cal-fomc", date: "2026-12-10", time: "03:00", title: "美國聯準會 FOMC 利率決議", importance: "高" },
+      { id: "cal-cpi", date: "2026-12-10", time: "21:30", title: "美國 11 月 CPI 消費者物價指數", importance: "高" },
+      { id: "cal-ppi", date: "2026-12-15", time: "21:30", title: "美國 11 月 PPI 生產者物價指數", importance: "中" },
+      { id: "cal-retail", date: "2026-12-16", time: "21:30", title: "美國 11 月零售銷售", importance: "中" },
+      { id: "cal-pce", date: "2026-12-23", time: "21:30", title: "美國 Q3 GDP 終值 & 11 月 PCE", importance: "高" }
+    ];
+
+    const SEED_ARCHIVE = {
+      "2026-12-01": {
+        chips: {
+          dateLabel: "12/01 盤後",
+          foreignOiNet: -110584,
+          foreignOiChange: -601,
+          marginBalance: 4340.52,
+          marginChange: 29.87,
+          instForeign: 16.98,
+          instTrust: 238.33,
+          instDealer: 1.99,
+          maintRatio: 172.89,
+          maintDateLabel: "2026/12/01",
+          vixValue: 19.26,
+          vixChange: -2.70,
+          usdTwd: 32.916,
+          usdTwdChange: 0.043,
+          us10y: 5.06,
+          us10yChange: 0.13
+        },
+        review: {
+          score: 4,
+          note: "投信買超 238 億穩盤，外資期貨空單仍高。",
+          watchlist: [{ id: "w-1201-1", text: "觀察外資空單是否回補", done: true }]
+        },
+        items: [
+          {
+            id: "seed-1201-1",
+            title: "台股漲 420.49 點收 41,540.04 點，三大法人同買 257.3 億",
+            category: "財經新聞",
+            impact: "利多",
+            note: "投信大買 238.33 億元、外資小買 16.98 億元，科技股反彈。",
+            sourceName: "經濟日報",
+            sourceUrl: "https://money.udn.com/money/story/5612/9913309",
+            time: "15:15",
+            starred: true
+          }
+        ]
+      },
+      "2026-12-02": {
+        chips: {
+          dateLabel: "12/02 盤後",
+          foreignOiNet: -108075,
+          foreignOiChange: 2509,
+          marginBalance: 4341.80,
+          marginChange: 1.28,
+          instForeign: -2.67,
+          instTrust: 49.01,
+          instDealer: -56.94,
+          maintRatio: 168.52,
+          maintDateLabel: "2026/12/02",
+          vixValue: 18.38,
+          vixChange: -0.88,
+          usdTwd: 32.991,
+          usdTwdChange: 0.075,
+          us10y: 5.07,
+          us10yChange: 0.01
+        },
+        review: {
+          score: 3,
+          note: "開高走低獲利了結，但外資期貨回補 2,509 口空單。",
+          watchlist: [{ id: "w-1202-1", text: "追蹤 12/3 外資現貨是否轉買", done: true }]
+        },
+        items: [
+          {
+            id: "seed-1202-1",
+            title: "台股跌 288.03 點收 41,252.01 點，三大法人轉賣 10.61 億",
+            category: "財經新聞",
+            impact: "利空",
+            note: "自營商賣超 56.94 億、投信連 5 買 49.01 億；外資期貨回補 2,509 口。",
+            sourceName: "風傳媒",
+            sourceUrl: "https://www.storm.mg/article/11187072",
+            time: "15:20",
+            starred: true
+          }
+        ]
+      },
+      "2026-12-03": {
+        chips: {
+          dateLabel: "12/03 盤後",
+          foreignOiNet: -106688,
+          foreignOiChange: 1387,
+          marginBalance: 4379,
+          marginChange: 37.12,
+          instForeign: 363.21,
+          instTrust: 90.96,
+          instDealer: 72.30,
+          maintRatio: 168.52,
+          maintDateLabel: "2026/12/02",
+          vixValue: 20.81,
+          vixChange: 2.43,
+          usdTwd: 32.946,
+          usdTwdChange: -0.045,
+          us10y: 5.06,
+          us10yChange: -0.01
+        },
+        review: {
+          score: 4,
+          note: "三大法人買超 526.47 億收復 42,000 點；非農數據前控制槓桿。",
+          watchlist: [
+            { id: "w-1203-1", text: "12/4 21:30 美國 11 月非農就業數據", done: false },
+            { id: "w-1203-2", text: "觀察外資淨空單是否續降至 10 萬口", done: false }
+          ]
+        },
+        items: [
+          {
+            id: "seed-1",
+            title: "台股 AI 股領漲，加權指數重返 42,000 點",
+            category: "財經新聞",
+            impact: "利多",
+            note: "收漲 791.08 點（+1.92%）至 42,043.09 點，量 7,592 億；台積電收 2,315 元。",
+            sourceName: "Taiwan News",
+            sourceUrl: "https://www.taiwannews.com.tw/en/news/6484322",
+            time: "17:41",
+            starred: true
+          },
+          {
+            id: "seed-2",
+            title: "美國 11 月 ADP 就業新增 7.6 萬人",
+            category: "經濟數據",
+            impact: "利空",
+            note: "大致符合預期；通膨偏高背景下，強化 Fed 12 月升息預期。",
+            sourceName: "Stockopedia",
+            sourceUrl: "https://www.stockopedia.com/content/daily-stock-market-report-2026-12-03-1061973/",
+            time: "15:30",
+            starred: false
+          },
+          {
+            id: "seed-3",
+            title: "12/4 將公布美國 11 月非農就業報告",
+            category: "央行政策",
+            impact: "中性",
+            note: "市場預期新增約 9 萬人，為 12/9 FOMC 決議前關鍵數據。",
+            sourceName: "FedRateCalc",
+            sourceUrl: "https://fedratecalc.com/us-economic-calendar/december-2026/",
+            time: "09:00",
+            starred: false
+          }
+        ]
+      }
+    };
+
+    const SEED_CHIPS = SEED_ARCHIVE[DEFAULT_DATE].chips;
+
+    let archive = {};
+    let calendarEvents = [];
+    let stocks = [];
+    let finnhubKey = "";
+    let editingStockId = null;
+    let autoRefreshTimer = null;
+    let isAutoRefreshOn = false;
+    let currentDate = DEFAULT_DATE;
+    let isDarkMode = false;
+    let selectedImpact = "中性";
+    let filterImpact = "全部";
+    let filterCategory = "全部";
+    let filterStarredOnly = false;
+    let searchKeyword = "";
+    let activeChartMetric = "foreignOiNet";
+    let trendChartInstance = null;
+    let modalPriceChart = null;
+    let modalKdChart = null;
+    let activeModalStockId = null;
+    let activeModalTf = "daily";
+    let toastTimer = null;
+
+    // DOM 元素
+    const quoteStatusBadge = document.getElementById("quote-status-badge");
+    const alertCountBadge = document.getElementById("alert-count-badge");
+    const alertCountText = document.getElementById("alert-count-text");
+    const refreshQuotesBtn = document.getElementById("refresh-quotes-btn");
+    const refreshIcon = document.getElementById("refresh-icon");
+    const autoRefreshBtn = document.getElementById("auto-refresh-btn");
+    const autoRefreshLabel = document.getElementById("auto-refresh-label");
+    const toggleApiConfigBtn = document.getElementById("toggle-api-config-btn");
+    const toggleStockFormBtn = document.getElementById("toggle-stock-form-btn");
+    const quoteFeedbackBar = document.getElementById("quote-feedback-bar");
+    const apiConfigForm = document.getElementById("api-config-form");
+    const finnhubKeyInput = document.getElementById("finnhub-key-input");
+    const stockForm = document.getElementById("stock-form");
+    const stockSymbolInput = document.getElementById("stock-symbol-input");
+    const stockNameInput = document.getElementById("stock-name-input");
+    const stockMarketSelect = document.getElementById("stock-market-select");
+    const stockPriceInput = document.getElementById("stock-price-input");
+    const stockChangeInput = document.getElementById("stock-change-input");
+    const stockPctInput = document.getElementById("stock-pct-input");
+    const stockTargetInput = document.getElementById("stock-target-input");
+    const stockStopInput = document.getElementById("stock-stop-input");
+    const stockSharesInput = document.getElementById("stock-shares-input");
+    const stockCostInput = document.getElementById("stock-cost-input");
+    const stockMa20Input = document.getElementById("stock-ma20-input");
+    const stockMa60Input = document.getElementById("stock-ma60-input");
+    const stockMa5Input = document.getElementById("stock-ma5-input");
+    const stockRsiInput = document.getElementById("stock-rsi-input");
+    const stockKInput = document.getElementById("stock-k-input");
+    const stockDInput = document.getElementById("stock-d-input");
+    const stockNoteInput = document.getElementById("stock-note-input");
+    const portfolioPnlBar = document.getElementById("portfolio-pnl-bar");
+    const stocksGrid = document.getElementById("stocks-grid");
+    const kdModal = document.getElementById("kd-modal");
+    const kdModalTitle = document.getElementById("kd-modal-title");
+    const kdModalSubtitle = document.getElementById("kd-modal-subtitle");
+    const kdModalStats = document.getElementById("kd-modal-stats");
+    const kdModalChartsWrap = document.getElementById("kd-modal-charts-wrap");
+    const kdModalEmpty = document.getElementById("kd-modal-empty");
+    const kdChartTitle = document.getElementById("kd-chart-title");
+    const closeKdModalBtn = document.getElementById("close-kd-modal-btn");
+    const modalTfButtons = document.querySelectorAll(".modal-tf-btn");
+    const modalPriceCanvas = document.getElementById("modal-price-chart");
+    const modalKdCanvas = document.getElementById("modal-kd-chart");
+
+    const themeToggleBtn = document.getElementById("theme-toggle-btn");
+    const themeIcon = document.getElementById("theme-icon");
+    const themeLabel = document.getElementById("theme-label");
+    const todayDateEl = document.getElementById("today-date");
+    const datePicker = document.getElementById("date-picker");
+    const savedDatesSelect = document.getElementById("saved-dates-select");
+    const archiveCountBadge = document.getElementById("archive-count-badge");
+    const copyBriefBtn = document.getElementById("copy-brief-btn");
+    const exportJsonBtn = document.getElementById("export-json-btn");
+    const importJsonBtn = document.getElementById("import-json-btn");
+    const importJsonInput = document.getElementById("import-json-input");
+    const resetSampleBtn = document.getElementById("reset-sample-btn");
+
+    const signalOverallBadge = document.getElementById("signal-overall-badge");
+    const signalScoreText = document.getElementById("signal-score-text");
+    const signalPills = document.getElementById("signal-pills");
+    const toggleCalFormBtn = document.getElementById("toggle-cal-form-btn");
+    const calendarForm = document.getElementById("calendar-form");
+    const calTitleInput = document.getElementById("cal-title-input");
+    const calDateInput = document.getElementById("cal-date-input");
+    const calTimeInput = document.getElementById("cal-time-input");
+    const calImportanceSelect = document.getElementById("cal-importance-select");
+    const calendarList = document.getElementById("calendar-list");
+
+    const chartTabButtons = document.querySelectorAll(".chart-tab-btn");
+    const chartRangeLabel = document.getElementById("chart-range-label");
+    const trendChartCanvas = document.getElementById("trend-chart");
+
+    const sentimentLabel = document.getElementById("sentiment-label");
+    const scoreButtons = document.querySelectorAll(".score-btn");
+    const reviewNoteInput = document.getElementById("review-note-input");
+    const saveReviewBtn = document.getElementById("save-review-btn");
+    const watchlistForm = document.getElementById("watchlist-form");
+    const watchlistInput = document.getElementById("watchlist-input");
+    const watchlistItemsEl = document.getElementById("watchlist-items");
+    const watchlistProgressEl = document.getElementById("watchlist-progress");
+
+    const entryForm = document.getElementById("entry-form");
+    const titleInput = document.getElementById("title-input");
+    const categorySelect = document.getElementById("category-select");
+    const noteInput = document.getElementById("note-input");
+    const urlInput = document.getElementById("url-input");
+    const formError = document.getElementById("form-error");
+    const impactButtons = document.querySelectorAll(".impact-btn");
+    const feedList = document.getElementById("feed-list");
+    const emptyState = document.getElementById("empty-state");
+    const emptyStateTitle = document.getElementById("empty-state-title");
+    const clearFiltersBtn = document.getElementById("clear-filters-btn");
+    const toastEl = document.getElementById("toast");
+
+    const countTotalEl = document.getElementById("count-total");
+    const countBullishEl = document.getElementById("count-bullish");
+    const countBearishEl = document.getElementById("count-bearish");
+    const countNeutralEl = document.getElementById("count-neutral");
+    const filterCountEl = document.getElementById("filter-count");
+    const searchInput = document.getElementById("search-input");
+    const filterCategorySelect = document.getElementById("filter-category");
+    const filterImpactButtons = document.querySelectorAll(".filter-impact-btn");
+    const filterStarredBtn = document.getElementById("filter-starred-btn");
+
+    const chipsDateBadge = document.getElementById("chips-date-badge");
+    const chipOiValue = document.getElementById("chip-oi-value");
+    const chipOiLabel = document.getElementById("chip-oi-label");
+    const chipOiChange = document.getElementById("chip-oi-change");
+    const chipMarginValue = document.getElementById("chip-margin-value");
+    const chipMarginChange = document.getElementById("chip-margin-change");
+    const chipInstTotal = document.getElementById("chip-inst-total");
+    const chipForeign = document.getElementById("chip-foreign");
+    const chipTrust = document.getElementById("chip-trust");
+    const chipDealer = document.getElementById("chip-dealer");
+    const chipMaintRatio = document.getElementById("chip-maint-ratio");
+    const chipMaintBadge = document.getElementById("chip-maint-badge");
+    const chipMaintNote = document.getElementById("chip-maint-note");
+    const chipVixValue = document.getElementById("chip-vix-value");
+    const chipVixBadge = document.getElementById("chip-vix-badge");
+    const chipVixChange = document.getElementById("chip-vix-change");
+    const chipUsdTwdValue = document.getElementById("chip-usdtwd-value");
+    const chipUsdTwdBadge = document.getElementById("chip-usdtwd-badge");
+    const chipUsdTwdChange = document.getElementById("chip-usdtwd-change");
+    const chipUs10yValue = document.getElementById("chip-us10y-value");
+    const chipUs10yBadge = document.getElementById("chip-us10y-badge");
+    const chipUs10yChange = document.getElementById("chip-us10y-change");
+
+    const toggleChipsEditBtn = document.getElementById("toggle-chips-edit-btn");
+    const chipsEditLabel = document.getElementById("chips-edit-label");
+    const cancelChipsEditBtn = document.getElementById("cancel-chips-edit-btn");
+    const chipsForm = document.getElementById("chips-form");
+    const chipsError = document.getElementById("chips-error");
+
+    const inputChipsDate = document.getElementById("input-chips-date");
+    const inputOiNet = document.getElementById("input-oi-net");
+    const inputOiChange = document.getElementById("input-oi-change");
+    const inputMarginBalance = document.getElementById("input-margin-balance");
+    const inputMarginChange = document.getElementById("input-margin-change");
+    const inputInstForeign = document.getElementById("input-inst-foreign");
+    const inputInstTrust = document.getElementById("input-inst-trust");
+    const inputInstDealer = document.getElementById("input-inst-dealer");
+    const inputMaintRatio = document.getElementById("input-maint-ratio");
+    const inputMaintDate = document.getElementById("input-maint-date");
+    const inputVixValue = document.getElementById("input-vix-value");
+    const inputVixChange = document.getElementById("input-vix-change");
+    const inputUsdTwd = document.getElementById("input-usdtwd");
+    const inputUsdTwdChange = document.getElementById("input-usdtwd-change");
+    const inputUs10y = document.getElementById("input-us10y");
+    const inputUs10yChange = document.getElementById("input-us10y-change");
+
+    function refreshIcons() {
+      if (typeof lucide !== "undefined" && lucide.createIcons) {
+        lucide.createIcons();
+      }
+    }
+
+    function cloneSeedArchive() { return JSON.parse(JSON.stringify(SEED_ARCHIVE)); }
+    function cloneSeedCalendar() { return JSON.parse(JSON.stringify(SEED_CALENDAR)); }
+    function cloneSeedStocks() { return JSON.parse(JSON.stringify(SEED_STOCKS)); }
+
+    function createEmptyDay(dateStr) {
+      return {
+        items: [],
+        review: { score: 3, note: "", watchlist: [] },
+        chips: { ...SEED_CHIPS, dateLabel: `${dateStr.slice(5).replace("-", "/")} 盤後`, maintDateLabel: dateStr.replace(/-/g, "/") }
+      };
+    }
+
+    function getCurrentDay() {
+      if (!archive[currentDate]) archive[currentDate] = createEmptyDay(currentDate);
+      if (!archive[currentDate].review) archive[currentDate].review = { score: 3, note: "", watchlist: [] };
+      if (!Array.isArray(archive[currentDate].review.watchlist)) archive[currentDate].review.watchlist = [];
+      return archive[currentDate];
+    }
+
+    function loadArchive() {
+      try {
+        const raw = localStorage.getItem(ARCHIVE_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) return parsed;
+        }
+      } catch (err) {}
+      return cloneSeedArchive();
+    }
+    function saveArchive() { try { localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(archive)); } catch (err) {} }
+
+    function loadCalendar() {
+      try {
+        const raw = localStorage.getItem(CALENDAR_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (err) {}
+      return cloneSeedCalendar();
+    }
+    function saveCalendar() { try { localStorage.setItem(CALENDAR_STORAGE_KEY, JSON.stringify(calendarEvents)); } catch (err) {} }
+
+    function loadStocks() {
+      try {
+        const raw = localStorage.getItem(STOCKS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (err) {}
+      return cloneSeedStocks();
+    }
+    function saveStocks() { try { localStorage.setItem(STOCKS_STORAGE_KEY, JSON.stringify(stocks)); } catch (err) {} }
+
+    function loadFinnhubKey() { try { return localStorage.getItem(FINNHUB_KEY_STORAGE) || ""; } catch (err) { return ""; } }
+    function saveFinnhubKey(val) { try { localStorage.setItem(FINNHUB_KEY_STORAGE, val); } catch (err) {} }
+
+    function loadTheme() { try { return localStorage.getItem(THEME_STORAGE_KEY) === "dark"; } catch (err) { return false; } }
+    function saveTheme(dark) { try { localStorage.setItem(THEME_STORAGE_KEY, dark ? "dark" : "light"); } catch (err) {} }
+
+    function applyTheme(dark) {
+      isDarkMode = Boolean(dark);
+      document.documentElement.classList.toggle("dark", isDarkMode);
+      themeToggleBtn.setAttribute("aria-pressed", String(isDarkMode));
+      themeLabel.textContent = isDarkMode ? "淺色" : "深色";
+      themeIcon.setAttribute("data-lucide", isDarkMode ? "sun" : "moon");
+      refreshIcons();
+      renderTrendChart();
+    }
+
+    function formatDisplayDate(dateStr) {
+      const parts = dateStr.split("-");
+      if (parts.length !== 3) return dateStr;
+      return `${Number(parts[0])}年${Number(parts[1])}月${Number(parts[2])}日`;
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function sanitizeUrl(url) {
+      const trimmed = (url || "").trim();
+      return /^https?:\/\//i.test(trimmed) ? trimmed : "";
+    }
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.remove("hidden");
+      toastEl.classList.add("toast-enter");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add("hidden");
+        toastEl.classList.remove("toast-enter");
+      }, 2200);
+    }
+
+    function formatSignedInt(num, unit) {
+      const val = Number(num) || 0;
+      return `${val > 0 ? "+" : ""}${val.toLocaleString("zh-TW")} ${unit}`;
+    }
+
+    function formatSignedDecimal(num, unit) {
+      const val = Number(num) || 0;
+      return `${val > 0 ? "+" : ""}${val.toLocaleString("zh-TW", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${unit}`;
+    }
+
+    function getDirectionColorClass(num) {
+      const val = Number(num) || 0;
+      if (val > 0) return "text-red-600 dark:text-red-400";
+      if (val < 0) return "text-emerald-600 dark:text-emerald-400";
+      return "text-slate-700 dark:text-slate-200";
+    }
+
+    // ========== 自選股到價狀態計算與渲染 ==========
+    function getStockAlertState(stk) {
+      const price = Number(stk.price) || 0;
+      const target = stk.targetPrice !== null && stk.targetPrice !== "" && stk.targetPrice !== undefined ? Number(stk.targetPrice) : null;
+      const stop = stk.stopPrice !== null && stk.stopPrice !== "" && stk.stopPrice !== undefined ? Number(stk.stopPrice) : null;
+
+      if (target !== null && !Number.isNaN(target) && target > 0 && price >= target) {
+        return { status: "target", label: "達目標價", icon: "target" };
+      }
+      if (stop !== null && !Number.isNaN(stop) && stop > 0 && price <= stop) {
+        return { status: "stop", label: "觸及停損", icon: "shield-alert" };
+      }
+      return { status: "normal", label: "", icon: "" };
+    }
+
+    function getStockDetailUrl(stk) {
+      const sym = encodeURIComponent(stk.symbol);
+      return stk.market === "TW" ? `https://www.wantgoo.com/stock/${sym}` : `https://finance.yahoo.com/quote/${sym}`;
+    }
+
+    function showQuoteFeedback(text, tone) {
+      quoteFeedbackBar.textContent = text;
+      quoteFeedbackBar.className = "mb-3 text-xs rounded-xl px-3 py-2 border";
+      if (tone === "success") {
+        quoteFeedbackBar.classList.add("bg-emerald-50", "dark:bg-emerald-950/40", "text-emerald-700", "dark:text-emerald-300", "border-emerald-200", "dark:border-emerald-900");
+      } else {
+        quoteFeedbackBar.classList.add("bg-amber-50", "dark:bg-amber-950/40", "text-amber-800", "dark:text-amber-300", "border-amber-200", "dark:border-amber-900");
+      }
+      quoteFeedbackBar.classList.remove("hidden");
+    }
+
+    function makeSignalMeta(score, reasons, shortLabelPrefix) {
+      if (score >= 2) {
+        return {
+          action: "buy",
+          label: "買進",
+          shortText: `${shortLabelPrefix} 買進`,
+          icon: "arrow-up-circle",
+          reason: reasons.join("・"),
+          cls: "bg-red-600 text-white",
+          pillCls: "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900"
+        };
+      }
+      if (score <= -2) {
+        return {
+          action: "sell",
+          label: "賣出",
+          shortText: `${shortLabelPrefix} 賣出`,
+          icon: "arrow-down-circle",
+          reason: reasons.join("・"),
+          cls: "bg-emerald-600 text-white",
+          pillCls: "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900"
+        };
+      }
+      return {
+        action: "hold",
+        label: "觀望",
+        shortText: `${shortLabelPrefix} 觀望`,
+        icon: "minus-circle",
+        reason: reasons.join("・") || "區間震盪",
+        cls: "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300",
+        pillCls: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+      };
+    }
+
+    function computeTechSignal(stk) {
+      const price = Number(stk.price) || 0;
+      const ma5 = Number(stk.ma5) || 0;
+      const ma20 = Number(stk.ma20) || 0;
+      const ma60 = Number(stk.ma60) || 0;
+      const rsi = Number(stk.rsi14) || 0;
+      const k = Number(stk.k9) || 0;
+      const d = Number(stk.d9) || 0;
+      const pct = Number(stk.pct) || 0;
+
+      // 1. 短線（MA5 + KD + 當日動能）
+      let sScore = 0;
+      const sReasons = [];
+      if (ma5 > 0) {
+        if (price >= ma5) { sScore += 1; sReasons.push("站上週線"); }
+        else { sScore -= 1; sReasons.push("跌破週線"); }
+      }
+      if (k > 0 && d > 0) {
+        if (k > d && k < 85) { sScore += 1; sReasons.push("KD金叉"); }
+        else if (k <= 25) { sScore += 1; sReasons.push("KD低檔超賣"); }
+        else if (k < d) { sScore -= 1; sReasons.push("KD死叉"); }
+        else if (k >= 85) { sScore -= 1; sReasons.push("KD高檔過熱"); }
+      }
+      if (pct >= 1.5) { sScore += 1; sReasons.push("短線轉強"); }
+      else if (pct <= -1.5) { sScore -= 1; sReasons.push("短線轉弱"); }
+      const shortSig = makeSignalMeta(sScore, sReasons, "短");
+
+      // 2. 中線（MA20 + RSI + KD 水位）
+      let mScore = 0;
+      const mReasons = [];
+      if (ma20 > 0) {
+        if (price >= ma20) { mScore += 1; mReasons.push("站上月線"); }
+        else { mScore -= 1; mReasons.push("跌破月線"); }
+      }
+      if (rsi > 0) {
+        if (rsi >= 75) { mScore -= 1; mReasons.push("RSI過熱"); }
+        else if (rsi >= 50) { mScore += 1; mReasons.push("RSI偏多"); }
+        else if (rsi <= 30) { mScore += 1; mReasons.push("RSI超賣"); }
+        else { mScore -= 1; mReasons.push("RSI偏弱"); }
+      }
+      if (k > 0 && d > 0) {
+        if (k >= 50 && k >= d) { mScore += 1; mReasons.push("KD偏多"); }
+        else if (k < 50 && k < d) { mScore -= 1; mReasons.push("KD偏空"); }
+      }
+      const midSig = makeSignalMeta(mScore, mReasons, "中");
+
+      // 3. 長線（MA60 + 月季線多空排列）
+      let lScore = 0;
+      const lReasons = [];
+      if (ma60 > 0) {
+        if (price >= ma60) { lScore += 1; lReasons.push("站上季線"); }
+        else { lScore -= 1; lReasons.push("季線之下"); }
+      }
+      if (ma20 > 0 && ma60 > 0) {
+        if (ma20 >= ma60) { lScore += 1; lReasons.push("月季多頭排列"); }
+        else { lScore -= 1; lReasons.push("月季空頭排列"); }
+      }
+      const longSig = makeSignalMeta(lScore, lReasons, "長");
+
+      // 綜合訊號（依短中長三週期加權）
+      const overallVal =
+        (shortSig.action === "buy" ? 1 : shortSig.action === "sell" ? -1 : 0) +
+        (midSig.action === "buy" ? 1 : midSig.action === "sell" ? -1 : 0) +
+        (longSig.action === "buy" ? 1 : longSig.action === "sell" ? -1 : 0);
+
+      const overallReasons = [
+        `短線(${shortSig.label})：${shortSig.reason}`,
+        `中線(${midSig.label})：${midSig.reason}`,
+        `長線(${longSig.label})：${longSig.reason}`
+      ];
+      const overall = makeSignalMeta(overallVal >= 1 ? 2 : overallVal <= -2 ? -2 : 0, overallReasons, "綜");
+      return { ...overall, shortSig, midSig, longSig };
+    }
+
+    function computeStockPnL(stk) {
+      const shares = Number(stk.shares) || 0;
+      const cost = Number(stk.avgCost) || 0;
+      const price = Number(stk.price) || 0;
+      if (shares <= 0 || cost <= 0) return null;
+      const totalCost = shares * cost;
+      const marketVal = shares * price;
+      const pnl = marketVal - totalCost;
+      const roi = totalCost > 0 ? (pnl / totalCost) * 100 : 0;
+      return { shares, cost, totalCost, marketVal, pnl, roi };
+    }
+
+    function renderPortfolioPnL() {
+      const buckets = {
+        TW: { label: "台股持倉", prefix: "NT$", cost: 0, val: 0, count: 0 },
+        US: { label: "美股持倉", prefix: "$", cost: 0, val: 0, count: 0 }
+      };
+      stocks.forEach((stk) => {
+        const res = computeStockPnL(stk);
+        if (!res) return;
+        const b = stk.market === "US" ? buckets.US : buckets.TW;
+        b.cost += res.totalCost;
+        b.val += res.marketVal;
+        b.count += 1;
+      });
+
+      const activeBuckets = [buckets.TW, buckets.US].filter((b) => b.count > 0);
+      if (activeBuckets.length === 0) {
+        portfolioPnlBar.classList.add("hidden");
+        portfolioPnlBar.innerHTML = "";
+        return;
+      }
+
+      portfolioPnlBar.classList.remove("hidden");
+      portfolioPnlBar.innerHTML = activeBuckets
+        .map((b) => {
+          const pnl = b.val - b.cost;
+          const roi = b.cost > 0 ? (pnl / b.cost) * 100 : 0;
+          const sign = pnl > 0 ? "+" : "";
+          const pnlColor = getDirectionColorClass(pnl);
+          const dec = b.prefix === "NT$" ? 0 : 2;
+          return `
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <i data-lucide="wallet" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>
+                <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">${b.label}</span>
+                <span class="text-[11px] text-slate-400 truncate">市值 ${b.prefix}${b.val.toLocaleString("zh-TW", { maximumFractionDigits: dec })}</span>
+              </div>
+              <span class="text-xs font-bold shrink-0 ${pnlColor}">
+                ${sign}${b.prefix}${pnl.toLocaleString("zh-TW", { minimumFractionDigits: dec, maximumFractionDigits: dec })} (${sign}${roi.toFixed(2)}%)
+              </span>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderStocks() {
+      renderPortfolioPnL();
+      const alertedCount = stocks.filter((s) => getStockAlertState(s).status !== "normal").length;
+      if (alertedCount > 0) {
+        alertCountText.textContent = `${alertedCount} 檔到價`;
+        alertCountBadge.classList.remove("hidden");
+      } else {
+        alertCountBadge.classList.add("hidden");
+      }
+
+      if (stocks.length === 0) {
+        stocksGrid.innerHTML = `<div class="sm:col-span-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center text-xs text-slate-400">尚無自選股</div>`;
+        refreshIcons();
+        return;
+      }
+
+      stocksGrid.innerHTML = stocks
+        .map((stk) => {
+          const chg = Number(stk.change) || 0;
+          const pct = Number(stk.pct) || 0;
+          const price = Number(stk.price) || 0;
+          const target = stk.targetPrice !== null && stk.targetPrice !== "" && stk.targetPrice !== undefined ? Number(stk.targetPrice) : "";
+          const stop = stk.stopPrice !== null && stk.stopPrice !== "" && stk.stopPrice !== undefined ? Number(stk.stopPrice) : "";
+          const currencyPrefix = stk.market === "US" ? "$" : "";
+          const marketBadge = stk.market === "TW" ? "台股" : "美股";
+          const colorCls = getDirectionColorClass(chg);
+          const pillCls = chg > 0
+            ? "bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300"
+            : chg < 0
+              ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
+          const arrow = chg > 0 ? "▲" : chg < 0 ? "▼" : "—";
+          const sign = chg > 0 ? "+" : "";
+          const detailUrl = getStockDetailUrl(stk);
+          const alert = getStockAlertState(stk);
+          const isEditing = editingStockId === stk.id;
+
+          if (isEditing) {
+            return `
+              <div class="rounded-xl border-2 border-indigo-400 dark:border-indigo-600 bg-indigo-50/40 dark:bg-slate-800/80 p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(stk.symbol)} ${escapeHtml(stk.name)}</span>
+                  <button type="button" data-stock-cancel-edit="true" class="text-[11px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">取消</button>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div><label class="block text-[10px] text-slate-500">現價</label><input type="number" step="0.01" data-edit-field="price" value="${price}" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500">漲跌</label><input type="number" step="0.01" data-edit-field="change" value="${chg}" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500">幅度%</label><input type="number" step="0.01" data-edit-field="pct" value="${pct}" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div><label class="block text-[10px] text-red-600 dark:text-red-400">目標價</label><input type="number" step="0.01" data-edit-field="targetPrice" value="${target}" placeholder="選填" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                  <div><label class="block text-[10px] text-emerald-600 dark:text-emerald-400">停損價</label><input type="number" step="0.01" data-edit-field="stopPrice" value="${stop}" placeholder="選填" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div><label class="block text-[10px] text-indigo-600 dark:text-indigo-400">持股數(股)</label><input type="number" step="1" min="0" data-edit-field="shares" value="${Number(stk.shares) || ""}" placeholder="0" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                  <div><label class="block text-[10px] text-indigo-600 dark:text-indigo-400">均價成本</label><input type="number" step="0.01" min="0" data-edit-field="avgCost" value="${Number(stk.avgCost) || ""}" placeholder="0" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div><label class="block text-[10px] text-slate-500">週線 MA5</label><input type="number" step="0.01" min="0" data-edit-field="ma5" value="${Number(stk.ma5) || ""}" placeholder="選填" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500">月線 MA20</label><input type="number" step="0.01" min="0" data-edit-field="ma20" value="${Number(stk.ma20) || ""}" placeholder="選填" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500">季線 MA60</label><input type="number" step="0.01" min="0" data-edit-field="ma60" value="${Number(stk.ma60) || ""}" placeholder="選填" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div><label class="block text-[10px] text-slate-500">RSI (14)</label><input type="number" step="0.1" min="0" max="100" data-edit-field="rsi14" value="${Number(stk.rsi14) || ""}" placeholder="0-100" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500">K 值 (9)</label><input type="number" step="0.1" min="0" max="100" data-edit-field="k9" value="${Number(stk.k9) || ""}" placeholder="0-100" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500">D 值 (9)</label><input type="number" step="0.1" min="0" max="100" data-edit-field="d9" value="${Number(stk.d9) || ""}" placeholder="0-100" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" /></div>
+                </div>
+                <input type="text" data-edit-field="note" value="${escapeHtml(stk.note || "")}" placeholder="備註" class="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs outline-none" />
+                <button type="button" data-stock-save-id="${escapeHtml(stk.id)}" class="w-full rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-1.5 transition cursor-pointer">儲存</button>
+              </div>
+            `;
+          }
+
+          let cardFrameCls = "border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50";
+          let alertBadgeHtml = "";
+          if (alert.status === "target") {
+            cardFrameCls = "border-red-400 dark:border-red-500/80 bg-red-50/40 dark:bg-red-950/20 ring-1 ring-red-200 dark:ring-red-900/60";
+            alertBadgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white"><i data-lucide="target" class="w-3 h-3"></i>達標</span>`;
+          } else if (alert.status === "stop") {
+            cardFrameCls = "border-emerald-500 dark:border-emerald-500/80 bg-emerald-50/40 dark:bg-emerald-950/20 ring-1 ring-emerald-200 dark:ring-emerald-900/60";
+            alertBadgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white"><i data-lucide="shield-alert" class="w-3 h-3"></i>觸及停損</span>`;
+          }
+
+          const targetChip = target !== "" ? `<span class="text-[11px] font-medium text-red-600 dark:text-red-400">🎯 ${currencyPrefix}${target}</span>` : "";
+          const stopChip = stop !== "" ? `<span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">🛡️ ${currencyPrefix}${stop}</span>` : "";
+          const tech = computeTechSignal(stk);
+          const extraParts = [];
+          if (Number(stk.rsi14) > 0) extraParts.push(`RSI ${Number(stk.rsi14).toFixed(0)}`);
+          if (Number(stk.ma20) > 0) extraParts.push(`月 ${Number(stk.ma20).toFixed(1)}`);
+          const kdLabel = Number(stk.k9) > 0 && Number(stk.d9) > 0 ? `KD ${Number(stk.k9).toFixed(0)}/${Number(stk.d9).toFixed(0)}` : "技術線圖";
+          const kdBtnHtml = `<button type="button" data-kd-modal-id="${escapeHtml(stk.id)}" title="點擊展開完整技術線型（日 KD / 60分 KD）" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 border border-indigo-200 dark:border-indigo-800 transition cursor-pointer"><i data-lucide="line-chart" class="w-3 h-3"></i><span>${kdLabel}</span></button>`;
+          const tfPillsHtml = `
+            <div class="mt-2 flex flex-wrap items-center gap-1.5">
+              <span title="${escapeHtml(tech.shortSig.reason)}" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${tech.shortSig.pillCls}">${tech.shortSig.shortText}</span>
+              <span title="${escapeHtml(tech.midSig.reason)}" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${tech.midSig.pillCls}">${tech.midSig.shortText}</span>
+              <span title="${escapeHtml(tech.longSig.reason)}" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${tech.longSig.pillCls}">${tech.longSig.shortText}</span>
+            </div>
+          `;
+          const techStripHtml = tfPillsHtml + `
+            <div class="mt-1.5 flex flex-wrap items-center gap-2">
+              ${kdBtnHtml}
+              ${extraParts.length > 0 ? `<span class="text-[11px] text-slate-400">${extraParts.join(" · ")}</span>` : ""}
+            </div>
+          `;
+          const pnlData = computeStockPnL(stk);
+          let pnlHtml = "";
+          if (pnlData) {
+            const pSign = pnlData.pnl > 0 ? "+" : "";
+            const pColor = getDirectionColorClass(pnlData.pnl);
+            const dec = stk.market === "US" ? 2 : 0;
+            pnlHtml = `
+              <div class="mt-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                <span class="text-slate-500 dark:text-slate-400">${pnlData.shares.toLocaleString("zh-TW")}股・均 ${currencyPrefix}${pnlData.cost.toFixed(2)}</span>
+                <span class="font-bold ${pColor}">${pSign}${currencyPrefix}${pnlData.pnl.toLocaleString("zh-TW", { minimumFractionDigits: dec, maximumFractionDigits: dec })} (${pSign}${pnlData.roi.toFixed(2)}%)</span>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="rounded-xl border p-3.5 flex flex-col justify-between transition-all ${cardFrameCls}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(stk.symbol)}</span>
+                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">${marketBadge}</span>
+                    ${alertBadgeHtml}
+                  </div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(stk.name)}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <a href="${escapeHtml(detailUrl)}" target="_blank" rel="noopener noreferrer" title="查看即時盤勢" aria-label="查看即時盤勢" class="p-1 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-700 rounded-md transition"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+                  <button type="button" data-stock-edit-id="${escapeHtml(stk.id)}" title="編輯價格與到價警示" aria-label="編輯自選股" class="p-1 text-slate-500 dark:text-slate-400 hover:text-indigo-600 hover:bg-slate-200/60 dark:hover:bg-slate-700 rounded-md transition cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-stock-delete-id="${escapeHtml(stk.id)}" title="移除" aria-label="移除自選股" class="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition cursor-pointer"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 mt-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl font-bold tracking-tight ${colorCls}">
+                    ${currencyPrefix}${price.toLocaleString("zh-TW", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                  <span title="${escapeHtml(tech.reason)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${tech.cls}">
+                    <i data-lucide="${tech.icon}" class="w-3.5 h-3.5"></i>
+                    ${tech.label}
+                  </span>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${pillCls}">
+                  ${arrow} ${sign}${pct.toFixed(2)}%
+                </span>
+              </div>
+              ${techStripHtml}
+
+              ${pnlHtml}
+              <div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  ${targetChip}
+                  ${stopChip}
+                  ${!targetChip && !stopChip ? `<span class="text-[11px] text-slate-400">${escapeHtml(stk.note || "未設警示價")}</span>` : ""}
+                </div>
+                <span class="text-[10px] text-slate-400">${escapeHtml(stk.updatedAt || "")}</span>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      refreshIcons();
+    }
+
+    async function refreshLiveQuotes() {
+      refreshIcon.classList.add("spinning");
+      refreshQuotesBtn.disabled = true;
+      quoteStatusBadge.textContent = "更新中...";
+
+      const now = new Date();
+      const timeStamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      let updatedCount = 0;
+
+      if (finnhubKey.trim()) {
+        const key = encodeURIComponent(finnhubKey.trim());
+        const usStocks = stocks.filter((s) => s.market === "US");
+        await Promise.all(
+          usStocks.map(async (stk) => {
+            try {
+              const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(stk.symbol)}&token=${key}`);
+              if (!res.ok) return;
+              const data = await res.json();
+              if (data && typeof data.c === "number" && data.c > 0) {
+                stk.price = Number(data.c.toFixed(2));
+                stk.change = typeof data.d === "number" ? Number(data.d.toFixed(2)) : 0;
+                stk.pct = typeof data.dp === "number" ? Number(data.dp.toFixed(2)) : 0;
+                stk.updatedAt = timeStamp;
+                updatedCount += 1;
+              }
+            } catch (err) {}
+          })
+        );
+      }
+
+      refreshIcon.classList.remove("spinning");
+      refreshQuotesBtn.disabled = false;
+
+      if (updatedCount > 0) {
+        saveStocks();
+        renderStocks();
+        quoteStatusBadge.textContent = `已更新 ${timeStamp}`;
+        showQuoteFeedback(`已更新 ${updatedCount} 檔美股即時報價（${timeStamp}）。`, "success");
+        showToast(`已更新 ${updatedCount} 檔報價`);
+      } else if (!finnhubKey.trim()) {
+        quoteStatusBadge.textContent = "12/03 收盤";
+        showQuoteFeedback("點齒輪設定 Finnhub 免費 Key 可抓美股即時報價，或點卡片筆圖示手動更新。", "info");
+      } else {
+        quoteStatusBadge.textContent = `重試 ${timeStamp}`;
+        showQuoteFeedback("暫時無法取得外部報價，已保留現有價格。", "info");
+      }
+    }
+
+    // ========== 籌碼總評與日曆 ==========
+    function computeMarketSignal(chips) {
+      const instTotal = Number(chips.instForeign || 0) + Number(chips.instTrust || 0) + Number(chips.instDealer || 0);
+      const oiChg = Number(chips.foreignOiChange || 0);
+      const maint = Number(chips.maintRatio || 0);
+      const vix = Number(chips.vixValue || 0);
+
+      const factors = [
+        { label: "期貨", score: oiChg > 0 ? 1 : oiChg < 0 ? -1 : 0, text: oiChg > 0 ? "回補" : oiChg < 0 ? "加空" : "平" },
+        { label: "法人", score: instTotal > 0 ? 1 : instTotal < 0 ? -1 : 0, text: instTotal > 0 ? "買超" : instTotal < 0 ? "賣超" : "平" },
+        { label: "維持率", score: maint >= 160 ? 1 : maint < 140 ? -1 : 0, text: maint >= 160 ? "健康" : maint < 140 ? "警戒" : "偏低" },
+        { label: "VIX", score: vix < 15 ? 1 : vix >= 25 ? -1 : 0, text: vix < 15 ? "平靜" : vix >= 25 ? "恐慌" : "正常" },
+        { label: "台幣", score: (Number(chips.usdTwdChange) || 0) < 0 ? 1 : (Number(chips.usdTwdChange) || 0) > 0.03 ? -1 : 0, text: (Number(chips.usdTwdChange) || 0) < 0 ? "升值" : (Number(chips.usdTwdChange) || 0) > 0 ? "貶值" : "平" },
+        { label: "美債", score: (Number(chips.us10y) || 0) < 4.3 ? 1 : (Number(chips.us10y) || 0) >= 5.0 ? -1 : 0, text: (Number(chips.us10y) || 0) >= 5.0 ? "高檔壓抑" : (Number(chips.us10y) || 0) < 4.3 ? "友善" : "中性" }
+      ];
+
+      const totalScore = factors.reduce((sum, f) => sum + f.score, 0);
+      let verdict = "震盪中性";
+      let badgeClass = "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300";
+      if (totalScore >= 2) {
+        verdict = "偏多訊號";
+        badgeClass = "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300";
+      } else if (totalScore <= -1) {
+        verdict = "保守警戒";
+        badgeClass = "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300";
+      }
+      return { totalScore, verdict, badgeClass, factors };
+    }
+
+    function renderMarketSignal(chips) {
+      const sig = computeMarketSignal(chips);
+      signalOverallBadge.textContent = sig.verdict;
+      signalOverallBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${sig.badgeClass}`;
+      signalScoreText.textContent = `${sig.totalScore > 0 ? "+" : ""}${sig.totalScore} / 6`;
+
+      signalPills.innerHTML = sig.factors
+        .map((f) => {
+          let cls = "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700";
+          if (f.score > 0) cls = "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/60";
+          else if (f.score < 0) cls = "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60";
+          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${cls}">${escapeHtml(f.label)}・${escapeHtml(f.text)}</span>`;
+        })
+        .join("");
+    }
+
+    function getDaysDiff(targetDateStr) {
+      const t = new Date(`${targetDateStr}T00:00:00`);
+      const ref = new Date(`${REFERENCE_TODAY}T00:00:00`);
+      if (Number.isNaN(t.getTime())) return 0;
+      return Math.round((t.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
+    }
+
+    function renderCalendar() {
+      const sorted = [...calendarEvents].sort((a, b) => a.date.localeCompare(b.date));
+      if (sorted.length === 0) {
+        calendarList.innerHTML = `<p class="text-xs text-slate-400 py-2">尚無提醒事件</p>`;
+        refreshIcons();
+        return;
+      }
+
+      calendarList.innerHTML = sorted
+        .map((ev) => {
+          const diff = getDaysDiff(ev.date);
+          let countdownText = diff === 0 ? "今天" : diff > 0 ? `${diff} 天` : "已公布";
+          let countdownCls = diff === 0
+            ? "bg-red-600 text-white"
+            : diff > 0 && diff <= 7
+              ? "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400";
+
+          return `
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2.5 flex items-center justify-between gap-2.5">
+              <div class="min-w-0 flex-1 flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold shrink-0 ${countdownCls}">${escapeHtml(countdownText)}</span>
+                <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(ev.title)}</span>
+                <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(ev.date.slice(5))} ${escapeHtml(ev.time || "")}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-cal-watch="${escapeHtml(ev.id)}" title="加入明日觀察清單" aria-label="加入觀察" class="p-1.5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950 rounded-lg transition cursor-pointer"><i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i></button>
+                <button type="button" data-cal-delete="${escapeHtml(ev.id)}" title="刪除" aria-label="刪除事件" class="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      refreshIcons();
+    }
+
+    function renderDateControls() {
+      todayDateEl.textContent = formatDisplayDate(currentDate);
+      datePicker.value = currentDate;
+
+      const sortedDates = Object.keys(archive).sort((a, b) => b.localeCompare(a));
+      archiveCountBadge.textContent = `${sortedDates.length} 天存檔`;
+
+      savedDatesSelect.innerHTML = sortedDates
+        .map((d) => {
+          const count = (archive[d] && Array.isArray(archive[d].items)) ? archive[d].items.length : 0;
+          return `<option value="${escapeHtml(d)}" ${d === currentDate ? "selected" : ""}>${escapeHtml(d)} (${count})</option>`;
+        })
+        .join("");
+    }
+
+    function renderTrendChart() {
+      if (typeof Chart === "undefined" || !trendChartCanvas) return;
+
+      const datesAsc = Object.keys(archive).sort((a, b) => a.localeCompare(b));
+      chartRangeLabel.textContent = `${datesAsc.length} 交易日`;
+
+      const labels = datesAsc.map((d) => d.slice(5).replace("-", "/"));
+      let dataValues = [];
+      let chartType = "line";
+      let datasetLabel = "";
+      let borderColor = "#4f46e5";
+      let bgColor = "rgba(79, 70, 229, 0.12)";
+      let unitSuffix = "";
+
+      if (activeChartMetric === "foreignOiNet") {
+        datasetLabel = "外資未平倉";
+        dataValues = datesAsc.map((d) => Number((archive[d].chips || SEED_CHIPS).foreignOiNet) || 0);
+        borderColor = isDarkMode ? "#34d399" : "#059669";
+        bgColor = isDarkMode ? "rgba(52, 211, 153, 0.14)" : "rgba(5, 150, 105, 0.12)";
+        unitSuffix = " 口";
+      } else if (activeChartMetric === "instTotal") {
+        chartType = "bar";
+        datasetLabel = "三大法人";
+        dataValues = datesAsc.map((d) => {
+          const c = archive[d].chips || SEED_CHIPS;
+          return Number((Number(c.instForeign || 0) + Number(c.instTrust || 0) + Number(c.instDealer || 0)).toFixed(2));
+        });
+        borderColor = dataValues.map((v) => (v >= 0 ? "#ef4444" : "#10b981"));
+        bgColor = dataValues.map((v) => (v >= 0 ? "rgba(239, 68, 68, 0.8)" : "rgba(16, 185, 129, 0.8)"));
+        unitSuffix = " 億";
+      } else if (activeChartMetric === "maintRatio") {
+        datasetLabel = "融資維持率";
+        dataValues = datesAsc.map((d) => Number((archive[d].chips || SEED_CHIPS).maintRatio) || 0);
+        borderColor = isDarkMode ? "#60a5fa" : "#2563eb";
+        bgColor = isDarkMode ? "rgba(96, 165, 250, 0.14)" : "rgba(37, 99, 235, 0.12)";
+        unitSuffix = "%";
+      } else if (activeChartMetric === "usdTwd") {
+        datasetLabel = "新臺幣匯率 (USD/TWD)";
+        dataValues = datesAsc.map((d) => Number((archive[d].chips || SEED_CHIPS).usdTwd) || 0);
+        borderColor = isDarkMode ? "#c084fc" : "#9333ea";
+        bgColor = isDarkMode ? "rgba(192, 132, 252, 0.14)" : "rgba(147, 51, 234, 0.12)";
+        unitSuffix = "";
+      } else if (activeChartMetric === "us10y") {
+        datasetLabel = "美債 10 年殖利率 (%)";
+        dataValues = datesAsc.map((d) => Number((archive[d].chips || SEED_CHIPS).us10y) || 0);
+        borderColor = isDarkMode ? "#fb7185" : "#e11d48";
+        bgColor = isDarkMode ? "rgba(251, 113, 133, 0.14)" : "rgba(225, 29, 72, 0.12)";
+        unitSuffix = "%";
+      } else {
+        datasetLabel = "VIX";
+        dataValues = datesAsc.map((d) => Number((archive[d].chips || SEED_CHIPS).vixValue) || 0);
+        borderColor = isDarkMode ? "#fbbf24" : "#d97706";
+        bgColor = isDarkMode ? "rgba(251, 191, 36, 0.15)" : "rgba(217, 119, 6, 0.14)";
+        unitSuffix = "";
+      }
+
+      const tickColor = isDarkMode ? "#94a3b8" : "#64748b";
+      const gridColor = isDarkMode ? "#1e293b" : "#f1f5f9";
+      const pointBg = isDarkMode ? "#0f172a" : "#ffffff";
+
+      if (trendChartInstance) trendChartInstance.destroy();
+
+      trendChartInstance = new Chart(trendChartCanvas, {
+        type: chartType,
+        data: {
+          labels,
+          datasets: [{
+            label: datasetLabel,
+            data: dataValues,
+            borderColor,
+            backgroundColor: bgColor,
+            borderWidth: chartType === "bar" ? 1 : 2.5,
+            borderRadius: chartType === "bar" ? 6 : 0,
+            fill: chartType === "line",
+            tension: 0.25,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBackgroundColor: pointBg,
+            pointBorderWidth: 2.5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => `${datasetLabel}: ${Number(ctx.parsed.y).toLocaleString("zh-TW")}${unitSuffix}` } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 12 } } },
+            y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 11 }, callback: (val) => `${Number(val).toLocaleString("zh-TW")}${unitSuffix}` } }
+          }
+        }
+      });
+    }
+
+    function updateChartTabStyles() {
+      chartTabButtons.forEach((btn) => {
+        const isActive = btn.getAttribute("data-chart-metric") === activeChartMetric;
+        btn.setAttribute("aria-selected", String(isActive));
+        btn.className = "chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer";
+        if (isActive) btn.classList.add("bg-indigo-600", "text-white");
+        else btn.classList.add("bg-slate-100", "dark:bg-slate-800", "text-slate-600", "dark:text-slate-300", "hover:bg-slate-200", "dark:hover:bg-slate-700");
+      });
+    }
+
+    function renderReview() {
+      const review = getCurrentDay().review;
+      const score = Number(review.score) || 3;
+      sentimentLabel.textContent = SCORE_LABELS[score] || SCORE_LABELS[3];
+
+      scoreButtons.forEach((btn) => {
+        const btnScore = Number(btn.getAttribute("data-score"));
+        const isActive = btnScore === score;
+        btn.setAttribute("aria-pressed", String(isActive));
+        btn.className = "score-btn py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer";
+        if (isActive && btnScore >= 4) btn.classList.add("border-red-600", "bg-red-600", "text-white");
+        else if (isActive && btnScore <= 2) btn.classList.add("border-emerald-600", "bg-emerald-600", "text-white");
+        else if (isActive) btn.classList.add("border-slate-800", "dark:border-indigo-500", "bg-slate-800", "dark:bg-indigo-600", "text-white");
+        else btn.classList.add("border-slate-200", "dark:border-slate-700", "bg-white", "dark:bg-slate-800", "text-slate-600", "dark:text-slate-300");
+      });
+
+      reviewNoteInput.value = review.note || "";
+
+      const list = review.watchlist || [];
+      const doneCount = list.filter((w) => w.done).length;
+      watchlistProgressEl.textContent = `${doneCount} / ${list.length} 完成`;
+
+      if (list.length === 0) {
+        watchlistItemsEl.innerHTML = `<li class="text-xs text-slate-400 py-1.5">尚無觀察項目</li>`;
+        refreshIcons();
+        return;
+      }
+
+      watchlistItemsEl.innerHTML = list
+        .map((w) => `
+          <li class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-3 py-2">
+            <label class="flex items-center gap-2.5 flex-1 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" data-watch-toggle="${escapeHtml(w.id)}" ${w.done ? "checked" : ""} class="w-4 h-4 rounded accent-indigo-600 cursor-pointer" />
+              <span class="${w.done ? "line-through text-slate-400" : "text-slate-700 dark:text-slate-200"}">${escapeHtml(w.text)}</span>
+            </label>
+            <button type="button" data-watch-delete="${escapeHtml(w.id)}" aria-label="刪除觀察項目" class="p-1 text-slate-400 hover:text-red-500 cursor-pointer"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+          </li>
+        `)
+        .join("");
+      refreshIcons();
+    }
+
+    function renderChips() {
+      const chips = { ...SEED_CHIPS, ...(getCurrentDay().chips || {}) };
+      chipsDateBadge.textContent = chips.dateLabel || "盤後";
+      renderMarketSignal(chips);
+
+      chipOiValue.textContent = `${Number(chips.foreignOiNet).toLocaleString("zh-TW")} 口`;
+      chipOiValue.className = `text-2xl font-bold mt-1.5 tracking-tight ${getDirectionColorClass(chips.foreignOiNet)}`;
+      chipOiLabel.textContent = chips.foreignOiNet < 0 ? "淨空單" : chips.foreignOiNet > 0 ? "淨多單" : "平衡";
+      chipOiChange.textContent = formatSignedInt(chips.foreignOiChange, "口");
+      chipOiChange.className = `font-semibold ${getDirectionColorClass(chips.foreignOiChange)}`;
+
+      chipMarginValue.textContent = `${Number(chips.marginBalance).toLocaleString("zh-TW", { maximumFractionDigits: 2 })} 億`;
+      chipMarginChange.textContent = formatSignedDecimal(chips.marginChange, "億");
+      chipMarginChange.className = `font-semibold ${getDirectionColorClass(chips.marginChange)}`;
+
+      const instTotal = Number(chips.instForeign) + Number(chips.instTrust) + Number(chips.instDealer);
+      chipInstTotal.textContent = formatSignedDecimal(instTotal, "億");
+      chipInstTotal.className = `text-2xl font-bold mt-1.5 tracking-tight ${getDirectionColorClass(instTotal)}`;
+
+      chipForeign.textContent = formatSignedDecimal(chips.instForeign, "億");
+      chipForeign.className = `font-semibold ${getDirectionColorClass(chips.instForeign)}`;
+      chipTrust.textContent = formatSignedDecimal(chips.instTrust, "億");
+      chipTrust.className = `font-semibold ${getDirectionColorClass(chips.instTrust)}`;
+      chipDealer.textContent = formatSignedDecimal(chips.instDealer, "億");
+      chipDealer.className = `font-semibold ${getDirectionColorClass(chips.instDealer)}`;
+
+      const ratio = Number(chips.maintRatio) || 0;
+      chipMaintRatio.textContent = `${ratio.toFixed(2)}%`;
+      if (ratio < 140) {
+        chipMaintBadge.textContent = "追繳警戒";
+        chipMaintBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300";
+      } else if (ratio < 160) {
+        chipMaintBadge.textContent = "偏低觀察";
+        chipMaintBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300";
+      } else {
+        chipMaintBadge.textContent = "水位健康";
+        chipMaintBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300";
+      }
+      chipMaintNote.textContent = `${chips.maintDateLabel || "最新"}・警戒 < 140%`;
+
+      const vix = Number(chips.vixValue) || 0;
+      const vixChg = Number(chips.vixChange) || 0;
+      chipVixValue.textContent = vix.toFixed(2);
+      if (vix >= 25) {
+        chipVixBadge.textContent = "恐慌升溫";
+        chipVixBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300";
+      } else if (vix >= 15) {
+        chipVixBadge.textContent = "正常波動";
+        chipVixBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300";
+      } else {
+        chipVixBadge.textContent = "市場平靜";
+        chipVixBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300";
+      }
+      const prevVix = vix - vixChg;
+      const pctText = prevVix > 0 ? ` (${vixChg >= 0 ? "+" : ""}${((vixChg / prevVix) * 100).toFixed(2)}%)` : "";
+      chipVixChange.textContent = `${vixChg > 0 ? "+" : ""}${vixChg.toFixed(2)}${pctText}`;
+      chipVixChange.className = `font-semibold ${getDirectionColorClass(vixChg)}`;
+
+      // 新臺幣匯率（USD/TWD 下降 = 台幣升值偏多紅，上升 = 台幣貶值偏空綠）
+      const fx = Number(chips.usdTwd) || 0;
+      const fxChg = Number(chips.usdTwdChange) || 0;
+      chipUsdTwdValue.textContent = fx.toFixed(3);
+      if (fxChg < 0) {
+        chipUsdTwdBadge.textContent = "台幣升值";
+        chipUsdTwdBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300";
+        chipUsdTwdChange.textContent = `${fxChg.toFixed(3)} (升${(Math.abs(fxChg) * 100).toFixed(1)}分)`;
+        chipUsdTwdChange.className = "font-semibold text-red-600 dark:text-red-400";
+      } else if (fxChg > 0) {
+        chipUsdTwdBadge.textContent = "台幣貶值";
+        chipUsdTwdBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300";
+        chipUsdTwdChange.textContent = `+${fxChg.toFixed(3)} (貶${(Math.abs(fxChg) * 100).toFixed(1)}分)`;
+        chipUsdTwdChange.className = "font-semibold text-emerald-600 dark:text-emerald-400";
+      } else {
+        chipUsdTwdBadge.textContent = "匯率持平";
+        chipUsdTwdBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
+        chipUsdTwdChange.textContent = "0.000";
+        chipUsdTwdChange.className = "font-semibold text-slate-600 dark:text-slate-300";
+      }
+
+      // 美國 10 年期公債殖利率（>= 5.0% 高檔壓抑、4.3-4.99% 中性、< 4.3% 利率友善）
+      const y10 = Number(chips.us10y) || 0;
+      const y10Chg = Number(chips.us10yChange) || 0;
+      chipUs10yValue.textContent = `${y10.toFixed(2)}%`;
+      if (y10 >= 5.0) {
+        chipUs10yBadge.textContent = "高檔壓抑";
+        chipUs10yBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300";
+      } else if (y10 < 4.3) {
+        chipUs10yBadge.textContent = "利率友善";
+        chipUs10yBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300";
+      } else {
+        chipUs10yBadge.textContent = "中性區間";
+        chipUs10yBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300";
+      }
+      // 殖利率回落對股市偏多（紅）、飆升對股市偏空（綠）
+      chipUs10yChange.textContent = `${y10Chg > 0 ? "+" : ""}${y10Chg.toFixed(2)}%`;
+      chipUs10yChange.className = `font-semibold ${y10Chg < 0 ? "text-red-600 dark:text-red-400" : y10Chg > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-slate-600 dark:text-slate-300"}`;
+    }
+
+    function fillChipsForm() {
+      const chips = { ...SEED_CHIPS, ...(getCurrentDay().chips || {}) };
+      inputChipsDate.value = chips.dateLabel;
+      inputOiNet.value = chips.foreignOiNet;
+      inputOiChange.value = chips.foreignOiChange;
+      inputMarginBalance.value = chips.marginBalance;
+      inputMarginChange.value = chips.marginChange;
+      inputInstForeign.value = chips.instForeign;
+      inputInstTrust.value = chips.instTrust;
+      inputInstDealer.value = chips.instDealer;
+      inputMaintRatio.value = chips.maintRatio;
+      inputMaintDate.value = chips.maintDateLabel || "";
+      inputVixValue.value = chips.vixValue;
+      inputVixChange.value = chips.vixChange;
+      inputUsdTwd.value = chips.usdTwd;
+      inputUsdTwdChange.value = chips.usdTwdChange;
+      inputUs10y.value = chips.us10y;
+      inputUs10yChange.value = chips.us10yChange;
+    }
+
+    function updateImpactButtons() {
+      impactButtons.forEach((btn) => {
+        const val = btn.getAttribute("data-impact");
+        const isActive = val === selectedImpact;
+        btn.setAttribute("aria-pressed", String(isActive));
+        btn.className = "impact-btn py-2 rounded-xl border text-xs font-semibold transition cursor-pointer";
+        if (isActive && val === "利多") btn.classList.add("border-red-600", "bg-red-600", "text-white");
+        else if (isActive && val === "利空") btn.classList.add("border-emerald-600", "bg-emerald-600", "text-white");
+        else if (isActive && val === "中性") btn.classList.add("border-slate-800", "dark:border-indigo-500", "bg-slate-800", "dark:bg-indigo-600", "text-white");
+        else btn.classList.add("border-slate-200", "dark:border-slate-700", "bg-white", "dark:bg-slate-800", "text-slate-600", "dark:text-slate-300");
+      });
+    }
+
+    function updateFilterButtons() {
+      filterImpactButtons.forEach((btn) => {
+        const val = btn.getAttribute("data-filter-impact");
+        const isActive = val === filterImpact;
+        btn.className = "filter-impact-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer";
+        if (isActive && val === "利多") btn.classList.add("bg-red-600", "text-white");
+        else if (isActive && val === "利空") btn.classList.add("bg-emerald-600", "text-white");
+        else if (isActive) btn.classList.add("bg-slate-900", "dark:bg-indigo-600", "text-white");
+        else btn.classList.add("bg-slate-100", "dark:bg-slate-800", "text-slate-600", "dark:text-slate-300");
+      });
+
+      filterStarredBtn.setAttribute("aria-pressed", String(filterStarredOnly));
+      if (filterStarredOnly) {
+        filterStarredBtn.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-amber-400 bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 transition cursor-pointer";
+      } else {
+        filterStarredBtn.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition cursor-pointer";
+      }
+    }
+
+    function getImpactBadgeClasses(impact) {
+      if (impact === "利多") return "bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900";
+      if (impact === "利空") return "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900";
+      return "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700";
+    }
+
+    function getCardAccentClass(impact) {
+      if (impact === "利多") return "border-l-4 border-l-red-500";
+      if (impact === "利空") return "border-l-4 border-l-emerald-500";
+      return "border-l-4 border-l-slate-400 dark:border-l-slate-500";
+    }
+
+    function getFilteredItems(items) {
+      const kw = searchKeyword.trim().toLowerCase();
+      return items
+        .filter((item) => {
+          if (filterImpact !== "全部" && item.impact !== filterImpact) return false;
+          if (filterCategory !== "全部" && item.category !== filterCategory) return false;
+          if (filterStarredOnly && !item.starred) return false;
+          if (kw && !`${item.title} ${item.note} ${item.category}`.toLowerCase().includes(kw)) return false;
+          return true;
+        })
+        .sort((a, b) => Number(Boolean(b.starred)) - Number(Boolean(a.starred)));
+    }
+
+    function render() {
+      const day = getCurrentDay();
+      const items = day.items || [];
+
+      countTotalEl.textContent = String(items.length);
+      countBullishEl.textContent = String(items.filter((i) => i.impact === "利多").length);
+      countBearishEl.textContent = String(items.filter((i) => i.impact === "利空").length);
+      countNeutralEl.textContent = String(items.filter((i) => i.impact === "中性").length);
+
+      renderDateControls();
+
+      const filtered = getFilteredItems(items);
+      filterCountEl.textContent = `${filtered.length} / ${items.length}`;
+
+      if (filtered.length === 0) {
+        feedList.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        const hasFilter = filterImpact !== "全部" || filterCategory !== "全部" || filterStarredOnly || searchKeyword.trim() !== "";
+        emptyStateTitle.textContent = hasFilter && items.length > 0 ? "無符合篩選條件的訊息" : "當日尚無紀錄";
+        clearFiltersBtn.classList.toggle("hidden", !(hasFilter && items.length > 0));
+        return;
+      }
+
+      emptyState.classList.add("hidden");
+      feedList.innerHTML = filtered
+        .map((item) => {
+          const safeUrl = sanitizeUrl(item.sourceUrl);
+          const sourceHtml = safeUrl
+            ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline mt-2"><i data-lucide="external-link" class="w-3 h-3"></i>${escapeHtml(item.sourceName || "來源")}</a>`
+            : "";
+
+          return `
+            <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-3.5 sm:p-4 transition-colors ${getCardAccentClass(item.impact)}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getImpactBadgeClasses(item.impact)}">${escapeHtml(item.impact)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300">${escapeHtml(item.category)}</span>
+                  <span class="text-[11px] text-slate-400">${escapeHtml(item.time)}</span>
+                </div>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button type="button" data-star-id="${escapeHtml(item.id)}" aria-label="重點星號" class="p-1 rounded-lg transition cursor-pointer ${item.starred ? "text-amber-500" : "text-slate-400 hover:text-amber-500"}">${item.starred ? "★" : "☆"}</button>
+                  <button type="button" data-delete-id="${escapeHtml(item.id)}" aria-label="刪除" class="p-1 text-slate-400 hover:text-red-500 rounded-lg transition cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-1.5">${escapeHtml(item.title)}</h3>
+              <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">${escapeHtml(item.note)}</p>
+              ${sourceHtml}
+            </article>
+          `;
+        })
+        .join("");
+
+      refreshIcons();
+    }
+
+    function buildDailyBriefText() {
+      const day = getCurrentDay();
+      const c = { ...SEED_CHIPS, ...(day.chips || {}) };
+      const sig = computeMarketSignal(c);
+      const rev = day.review || { score: 3, note: "", watchlist: [] };
+      const instTotal = Number(c.instForeign) + Number(c.instTrust) + Number(c.instDealer);
+      const sortedItems = [...(day.items || [])].sort((a, b) => Number(Boolean(b.starred)) - Number(Boolean(a.starred)));
+
+      const lines = [
+        `【每日股市簡報｜${currentDate}】總評：${sig.verdict}（${sig.totalScore > 0 ? "+" : ""}${sig.totalScore}/6）`,
+        "",
+        "■ 自選股報價"
+      ];
+      stocks.forEach((s) => {
+        const prefix = s.market === "US" ? "$" : "";
+        const sign = s.change > 0 ? "+" : "";
+        const alert = getStockAlertState(s);
+        const alertTag = alert.status !== "normal" ? ` 【${alert.label}】` : "";
+        const pnlData = computeStockPnL(s);
+        const pnlTag = pnlData ? `｜損益 ${pnlData.pnl > 0 ? "+" : ""}${prefix}${pnlData.pnl.toFixed(s.market === "US" ? 2 : 0)} (${pnlData.roi > 0 ? "+" : ""}${pnlData.roi.toFixed(2)}%)` : "";
+        const tech = computeTechSignal(s);
+        const kdStr = Number(s.k9) > 0 ? ` KD(${Number(s.k9).toFixed(0)}/${Number(s.d9).toFixed(0)})` : "";
+        lines.push(`- ${s.symbol} ${s.name}：${prefix}${Number(s.price).toFixed(2)}（${sign}${Number(s.pct).toFixed(2)}%）[${tech.shortSig.shortText}/${tech.midSig.shortText}/${tech.longSig.shortText}]${kdStr}${alertTag}${pnlTag}`);
+      });
+
+      lines.push(
+        "",
+        "■ 台股籌碼與風險",
+        `- 外資期貨：${Number(c.foreignOiNet).toLocaleString("zh-TW")} 口（${formatSignedInt(c.foreignOiChange, "口")}）`,
+        `- 融資餘額：${Number(c.marginBalance).toLocaleString("zh-TW")} 億（${formatSignedDecimal(c.marginChange, "億")}）`,
+        `- 三大法人：${formatSignedDecimal(instTotal, "億")}（外 ${formatSignedDecimal(c.instForeign, "億")}／投 ${formatSignedDecimal(c.instTrust, "億")}／自 ${formatSignedDecimal(c.instDealer, "億")}）`,
+        `- 融資維持率：${Number(c.maintRatio).toFixed(2)}%｜VIX：${Number(c.vixValue).toFixed(2)}｜台幣：${Number(c.usdTwd).toFixed(3)}｜美債10Y：${Number(c.us10y).toFixed(2)}%`,
+        "",
+        `■ 復盤（${SCORE_LABELS[rev.score] || SCORE_LABELS[3]}）：${rev.note || "無"}`
+      );
+
+      if (sortedItems.length > 0) {
+        lines.push("", `■ 財經訊息（${sortedItems.length} 則）`);
+        sortedItems.forEach((item, idx) => {
+          lines.push(`${idx + 1}. ${item.starred ? "★ " : ""}[${item.impact}] ${item.title} — ${item.note}`);
+        });
+      }
+      return lines.join("\n");
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast("已複製簡報"), () => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast("已複製簡報"); } catch (err) { showToast("請改用匯出備份"); }
+      document.body.removeChild(ta);
+    }
+
+    // ========== 事件綁定 ==========
+    refreshQuotesBtn.addEventListener("click", () => refreshLiveQuotes());
+
+    autoRefreshBtn.addEventListener("click", () => {
+      isAutoRefreshOn = !isAutoRefreshOn;
+      autoRefreshBtn.setAttribute("aria-pressed", String(isAutoRefreshOn));
+      if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
+      if (isAutoRefreshOn) {
+        autoRefreshLabel.textContent = "60s 開";
+        autoRefreshBtn.classList.add("bg-emerald-50", "dark:bg-emerald-950/60", "text-emerald-700", "dark:text-emerald-300", "border-emerald-300", "dark:border-emerald-800");
+        autoRefreshTimer = setInterval(() => refreshLiveQuotes(), 60000);
+        showToast("已開啟 60 秒自動更新");
+      } else {
+        autoRefreshLabel.textContent = "60s 關";
+        autoRefreshBtn.classList.remove("bg-emerald-50", "dark:bg-emerald-950/60", "text-emerald-700", "dark:text-emerald-300", "border-emerald-300", "dark:border-emerald-800");
+        showToast("已關閉自動更新");
+      }
+    });
+
+    toggleApiConfigBtn.addEventListener("click", () => {
+      const hidden = apiConfigForm.classList.contains("hidden");
+      apiConfigForm.classList.toggle("hidden", !hidden);
+      toggleApiConfigBtn.setAttribute("aria-expanded", String(hidden));
+      if (hidden) finnhubKeyInput.value = finnhubKey;
+    });
+
+    apiConfigForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      finnhubKey = finnhubKeyInput.value.trim();
+      saveFinnhubKey(finnhubKey);
+      apiConfigForm.classList.add("hidden");
+      toggleApiConfigBtn.setAttribute("aria-expanded", "false");
+      showToast(finnhubKey ? "已儲存 API Key" : "已清除 API Key");
+      if (finnhubKey) refreshLiveQuotes();
+    });
+
+    toggleStockFormBtn.addEventListener("click", () => {
+      const hidden = stockForm.classList.contains("hidden");
+      stockForm.classList.toggle("hidden", !hidden);
+      toggleStockFormBtn.setAttribute("aria-expanded", String(hidden));
+    });
+
+    stockForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const symbol = stockSymbolInput.value.trim().toUpperCase();
+      const name = stockNameInput.value.trim();
+      const market = stockMarketSelect.value;
+      const price = Number(stockPriceInput.value);
+      const change = Number(stockChangeInput.value) || 0;
+      const pct = Number(stockPctInput.value) || 0;
+      const targetPrice = stockTargetInput.value !== "" ? Number(stockTargetInput.value) : null;
+      const stopPrice = stockStopInput.value !== "" ? Number(stockStopInput.value) : null;
+      const shares = stockSharesInput.value !== "" ? Math.max(0, Number(stockSharesInput.value) || 0) : 0;
+      const avgCost = stockCostInput.value !== "" ? Math.max(0, Number(stockCostInput.value) || 0) : 0;
+      const ma5 = stockMa5Input.value !== "" ? Math.max(0, Number(stockMa5Input.value) || 0) : 0;
+      const ma20 = stockMa20Input.value !== "" ? Math.max(0, Number(stockMa20Input.value) || 0) : 0;
+      const ma60 = stockMa60Input.value !== "" ? Math.max(0, Number(stockMa60Input.value) || 0) : 0;
+      const rsi14 = stockRsiInput.value !== "" ? Math.min(100, Math.max(0, Number(stockRsiInput.value) || 0)) : 0;
+      const k9 = stockKInput.value !== "" ? Math.min(100, Math.max(0, Number(stockKInput.value) || 0)) : 0;
+      const d9 = stockDInput.value !== "" ? Math.min(100, Math.max(0, Number(stockDInput.value) || 0)) : 0;
+      const note = stockNoteInput.value.trim();
+
+      if (!symbol || !name || Number.isNaN(price) || price <= 0) {
+        showToast("請填入代號、名稱與有效現價");
+        return;
+      }
+
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      stocks.unshift({
+        id: "stk-" + Date.now(),
+        symbol, name, market, price, change, pct, targetPrice, stopPrice, shares, avgCost, ma5, ma20, ma60, rsi14, k9, d9, note,
+        updatedAt: hhmm
+      });
+      saveStocks();
+      renderStocks();
+      stockForm.reset();
+      stockForm.classList.add("hidden");
+      toggleStockFormBtn.setAttribute("aria-expanded", "false");
+      showToast(`已加入 ${symbol}`);
+    });
+
+    // ========== 技術線型與日 KD / 60分 KD 彈窗運算與繪製 ==========
+    function calcSeriesMA(arr, n) {
+      return arr.map((_, idx) => {
+        if (idx < n - 1) return null;
+        let sum = 0;
+        for (let j = idx - n + 1; j <= idx; j++) sum += arr[j];
+        return Number((sum / n).toFixed(2));
+      });
+    }
+
+    function calcSeriesKD(closes, period = 9) {
+      const kArr = [];
+      const dArr = [];
+      let k = 50;
+      let d = 50;
+      for (let i = 0; i < closes.length; i++) {
+        const start = Math.max(0, i - period + 1);
+        let hi = -Infinity;
+        let lo = Infinity;
+        for (let j = start; j <= i; j++) {
+          if (closes[j] > hi) hi = closes[j];
+          if (closes[j] < lo) lo = closes[j];
+        }
+        const rsv = hi === lo ? 50 : ((closes[i] - lo) / (hi - lo)) * 100;
+        k = (2 / 3) * k + (1 / 3) * rsv;
+        d = (2 / 3) * d + (1 / 3) * k;
+        kArr.push(Number(k.toFixed(1)));
+        dArr.push(Number(d.toFixed(1)));
+      }
+      return { kArr, dArr };
+    }
+
+    function updateModalTfButtons() {
+      modalTfButtons.forEach((btn) => {
+        const isActive = btn.getAttribute("data-modal-tf") === activeModalTf;
+        btn.setAttribute("aria-selected", String(isActive));
+        btn.className = "modal-tf-btn px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer";
+        if (isActive) btn.classList.add("bg-indigo-600", "text-white");
+        else btn.classList.add("text-slate-600", "dark:text-slate-300", "hover:text-slate-900", "dark:hover:text-white");
+      });
+    }
+
+    function renderKdModalCharts() {
+      const stk = stocks.find((item) => item.id === activeModalStockId);
+      if (!stk) return;
+      const prefix = stk.market === "US" ? "$" : "";
+      kdModalTitle.textContent = `${stk.symbol} ${stk.name}`;
+      kdModalSubtitle.textContent = `最新價 ${prefix}${Number(stk.price).toFixed(2)}（${stk.pct >= 0 ? "+" : ""}${Number(stk.pct).toFixed(2)}%）`;
+
+      const seriesPack = TECH_SERIES[stk.symbol];
+      if (!seriesPack || !seriesPack[activeModalTf]) {
+        kdModalChartsWrap.classList.add("hidden");
+        kdModalEmpty.classList.remove("hidden");
+        kdModalStats.innerHTML = `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">目前設定 K ${Number(stk.k9) || 0} / D ${Number(stk.d9) || 0}</span>`;
+        return;
+      }
+
+      kdModalChartsWrap.classList.remove("hidden");
+      kdModalEmpty.classList.add("hidden");
+
+      const { labels, closes } = seriesPack[activeModalTf];
+      const ma5Arr = calcSeriesMA(closes, 5);
+      const ma20Arr = calcSeriesMA(closes, 20);
+      const { kArr, dArr } = calcSeriesKD(closes, 9);
+
+      const lastK = kArr[kArr.length - 1];
+      const lastD = dArr[dArr.length - 1];
+      const prevK = kArr.length > 1 ? kArr[kArr.length - 2] : lastK;
+      const prevD = dArr.length > 1 ? dArr[dArr.length - 2] : lastD;
+
+      let kdStatus = "中性整理";
+      let kdBadgeCls = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
+      if (prevK <= prevD && lastK > lastD) {
+        kdStatus = "KD 黃金交叉";
+        kdBadgeCls = "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300";
+      } else if (prevK >= prevD && lastK < lastD) {
+        kdStatus = "KD 死亡交叉";
+        kdBadgeCls = "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300";
+      } else if (lastK >= 80) {
+        kdStatus = "高檔鈍化／過熱";
+        kdBadgeCls = "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300";
+      } else if (lastK <= 20) {
+        kdStatus = "低檔超賣區";
+        kdBadgeCls = "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300";
+      } else if (lastK > lastD) {
+        kdStatus = "多方動能延續";
+        kdBadgeCls = "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300";
+      } else {
+        kdStatus = "空方動能偏弱";
+        kdBadgeCls = "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300";
+      }
+
+      const tfName = activeModalTf === "daily" ? "日 KD (9,3,3)" : "60分 KD (9,3,3)";
+      kdChartTitle.textContent = tfName;
+
+      kdModalStats.innerHTML = `
+        <span class="px-2.5 py-1 rounded-lg font-bold ${kdBadgeCls}">${kdStatus}</span>
+        <span class="px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 font-semibold">K9：${lastK.toFixed(1)}</span>
+        <span class="px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-semibold">D9：${lastD.toFixed(1)}</span>
+        ${ma5Arr[ma5Arr.length - 1] !== null ? `<span class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">MA5：${prefix}${ma5Arr[ma5Arr.length - 1]}</span>` : ""}
+      `;
+
+      if (typeof Chart === "undefined") return;
+      const tickColor = isDarkMode ? "#94a3b8" : "#64748b";
+      const gridColor = isDarkMode ? "#1e293b" : "#e2e8f0";
+
+      if (modalPriceChart) modalPriceChart.destroy();
+      modalPriceChart = new Chart(modalPriceCanvas, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "收盤價", data: closes, borderColor: "#4f46e5", backgroundColor: "rgba(79,70,229,0.08)", fill: true, borderWidth: 2.2, pointRadius: 2.5, tension: 0.2 },
+            { label: "MA5", data: ma5Arr, borderColor: "#f59e0b", borderWidth: 1.6, pointRadius: 0, tension: 0.25 },
+            { label: "MA20", data: ma20Arr, borderColor: "#a855f7", borderWidth: 1.6, borderDash: [4, 3], pointRadius: 0, tension: 0.25 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 7, font: { size: 10 } } },
+            y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } }
+          }
+        }
+      });
+
+      if (modalKdChart) modalKdChart.destroy();
+      const line80 = labels.map(() => 80);
+      const line20 = labels.map(() => 20);
+      modalKdChart = new Chart(modalKdCanvas, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "K(9)", data: kArr, borderColor: "#ef4444", borderWidth: 2.2, pointRadius: 2, tension: 0.2 },
+            { label: "D(9)", data: dArr, borderColor: "#3b82f6", borderWidth: 2, pointRadius: 2, tension: 0.2 },
+            { label: "80超買", data: line80, borderColor: "rgba(148,163,184,0.6)", borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
+            { label: "20超賣", data: line20, borderColor: "rgba(148,163,184,0.6)", borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 7, font: { size: 10 } } },
+            y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, stepSize: 20, font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function openKdModal(stockId) {
+      activeModalStockId = stockId;
+      activeModalTf = "daily";
+      updateModalTfButtons();
+      kdModal.classList.remove("hidden");
+      renderKdModalCharts();
+      refreshIcons();
+    }
+
+    function closeKdModal() {
+      kdModal.classList.add("hidden");
+      activeModalStockId = null;
+    }
+
+    closeKdModalBtn.addEventListener("click", closeKdModal);
+    kdModal.addEventListener("click", (event) => {
+      if (event.target === kdModal) closeKdModal();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !kdModal.classList.contains("hidden")) closeKdModal();
+    });
+    modalTfButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeModalTf = btn.getAttribute("data-modal-tf") || "daily";
+        updateModalTfButtons();
+        renderKdModalCharts();
+      });
+    });
+
+    stocksGrid.addEventListener("click", (event) => {
+      const kdBtn = event.target.closest("[data-kd-modal-id]");
+      if (kdBtn) {
+        openKdModal(kdBtn.getAttribute("data-kd-modal-id"));
+        return;
+      }
+      const editBtn = event.target.closest("[data-stock-edit-id]");
+      if (editBtn) { editingStockId = editBtn.getAttribute("data-stock-edit-id"); renderStocks(); return; }
+      if (event.target.closest("[data-stock-cancel-edit]")) { editingStockId = null; renderStocks(); return; }
+
+      const saveBtn = event.target.closest("[data-stock-save-id]");
+      if (saveBtn) {
+        const id = saveBtn.getAttribute("data-stock-save-id");
+        const card = saveBtn.closest("div");
+        const pVal = Number(card.querySelector('[data-edit-field="price"]').value);
+        const cVal = Number(card.querySelector('[data-edit-field="change"]').value) || 0;
+        const pctVal = Number(card.querySelector('[data-edit-field="pct"]').value) || 0;
+        const tRaw = card.querySelector('[data-edit-field="targetPrice"]').value;
+        const sRaw = card.querySelector('[data-edit-field="stopPrice"]').value;
+        const tVal = tRaw !== "" ? Number(tRaw) : null;
+        const sVal = sRaw !== "" ? Number(sRaw) : null;
+        const shVal = Math.max(0, Number(card.querySelector('[data-edit-field="shares"]').value) || 0);
+        const costVal = Math.max(0, Number(card.querySelector('[data-edit-field="avgCost"]').value) || 0);
+        const ma5Val = Math.max(0, Number(card.querySelector('[data-edit-field="ma5"]').value) || 0);
+        const ma20Val = Math.max(0, Number(card.querySelector('[data-edit-field="ma20"]').value) || 0);
+        const ma60Val = Math.max(0, Number(card.querySelector('[data-edit-field="ma60"]').value) || 0);
+        const rsiVal = Math.min(100, Math.max(0, Number(card.querySelector('[data-edit-field="rsi14"]').value) || 0));
+        const kVal = Math.min(100, Math.max(0, Number(card.querySelector('[data-edit-field="k9"]').value) || 0));
+        const dVal = Math.min(100, Math.max(0, Number(card.querySelector('[data-edit-field="d9"]').value) || 0));
+        const nVal = card.querySelector('[data-edit-field="note"]').value.trim();
+        if (Number.isNaN(pVal) || pVal <= 0) { showToast("請輸入有效價格"); return; }
+
+        const now = new Date();
+        const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        stocks = stocks.map((s) =>
+          s.id === id ? { ...s, price: pVal, change: cVal, pct: pctVal, targetPrice: tVal, stopPrice: sVal, shares: shVal, avgCost: costVal, ma5: ma5Val, ma20: ma20Val, ma60: ma60Val, rsi14: rsiVal, k9: kVal, d9: dVal, note: nVal, updatedAt: hhmm } : s
+        );
+        editingStockId = null;
+        saveStocks();
+        renderStocks();
+        showToast("已更新報價與警示價");
+        return;
+      }
+
+      const delBtn = event.target.closest("[data-stock-delete-id]");
+      if (delBtn) {
+        const id = delBtn.getAttribute("data-stock-delete-id");
+        stocks = stocks.filter((s) => s.id !== id);
+        if (editingStockId === id) editingStockId = null;
+        saveStocks();
+        renderStocks();
+        showToast("已移除標的");
+      }
+    });
+
+    themeToggleBtn.addEventListener("click", () => {
+      const next = !isDarkMode;
+      saveTheme(next);
+      applyTheme(next);
+    });
+
+    toggleCalFormBtn.addEventListener("click", () => {
+      const hidden = calendarForm.classList.contains("hidden");
+      calendarForm.classList.toggle("hidden", !hidden);
+      toggleCalFormBtn.setAttribute("aria-expanded", String(hidden));
+    });
+
+    calendarForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const title = calTitleInput.value.trim();
+      const date = calDateInput.value;
+      if (!title || !date) { showToast("請填寫事件與日期"); return; }
+      calendarEvents.push({
+        id: "cal-" + Date.now(),
+        date,
+        time: calTimeInput.value.trim(),
+        title,
+        importance: calImportanceSelect.value || "高"
+      });
+      saveCalendar();
+      renderCalendar();
+      calendarForm.reset();
+      calDateInput.value = "2026-12-10";
+      calendarForm.classList.add("hidden");
+      toggleCalFormBtn.setAttribute("aria-expanded", "false");
+      showToast("已新增提醒");
+    });
+
+    calendarList.addEventListener("click", (event) => {
+      const watchBtn = event.target.closest("[data-cal-watch]");
+      if (watchBtn) {
+        const ev = calendarEvents.find((c) => c.id === watchBtn.getAttribute("data-cal-watch"));
+        if (!ev) return;
+        getCurrentDay().review.watchlist.push({ id: "w-" + Date.now(), text: `${ev.date.slice(5)} ${ev.time ? ev.time + " " : ""}${ev.title}`, done: false });
+        saveArchive();
+        renderReview();
+        showToast("已加入觀察清單");
+        return;
+      }
+      const delBtn = event.target.closest("[data-cal-delete]");
+      if (delBtn) {
+        calendarEvents = calendarEvents.filter((c) => c.id !== delBtn.getAttribute("data-cal-delete"));
+        saveCalendar();
+        renderCalendar();
+      }
+    });
+
+    function switchDate(newDate) {
+      if (!newDate) return;
+      currentDate = newDate;
+      if (!archive[currentDate]) { archive[currentDate] = createEmptyDay(currentDate); saveArchive(); }
+      chipsForm.classList.add("hidden");
+      toggleChipsEditBtn.setAttribute("aria-expanded", "false");
+      chipsEditLabel.textContent = "編輯";
+      renderChips();
+      renderTrendChart();
+      renderReview();
+      render();
+    }
+
+    datePicker.addEventListener("change", (event) => switchDate(event.target.value));
+    savedDatesSelect.addEventListener("change", (event) => switchDate(event.target.value));
+
+    chartTabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeChartMetric = btn.getAttribute("data-chart-metric") || "foreignOiNet";
+        updateChartTabStyles();
+        renderTrendChart();
+      });
+    });
+
+    copyBriefBtn.addEventListener("click", () => copyTextToClipboard(buildDailyBriefText()));
+
+    exportJsonBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(archive, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `daily-market-brief-${currentDate}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("已匯出備份");
+    });
+
+    importJsonBtn.addEventListener("click", () => { importJsonInput.value = ""; importJsonInput.click(); });
+    importJsonInput.addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ""));
+          const validKeys = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+            ? Object.keys(parsed).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+            : [];
+          if (validKeys.length === 0) { showToast("備份檔格式不正確"); return; }
+          validKeys.forEach((k) => {
+            const entry = parsed[k];
+            if (entry && typeof entry === "object") {
+              archive[k] = {
+                items: Array.isArray(entry.items) ? entry.items : [],
+                chips: { ...SEED_CHIPS, ...(entry.chips || {}) },
+                review: entry.review && typeof entry.review === "object"
+                  ? { score: Number(entry.review.score) || 3, note: String(entry.review.note || ""), watchlist: Array.isArray(entry.review.watchlist) ? entry.review.watchlist : [] }
+                  : { score: 3, note: "", watchlist: [] }
+              };
+            }
+          });
+          validKeys.sort((a, b) => b.localeCompare(a));
+          currentDate = validKeys[0];
+          saveArchive();
+          renderChips();
+          renderTrendChart();
+          renderReview();
+          render();
+          showToast(`已還原 ${validKeys.length} 天紀錄`);
+        } catch (err) {
+          showToast("讀取備份失敗");
+        }
+      };
+      reader.readAsText(file, "utf-8");
+    });
+
+    scoreButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        getCurrentDay().review.score = Number(btn.getAttribute("data-score")) || 3;
+        saveArchive();
+        renderReview();
+      });
+    });
+
+    saveReviewBtn.addEventListener("click", () => {
+      getCurrentDay().review.note = reviewNoteInput.value.trim();
+      saveArchive();
+      showToast("已儲存復盤筆記");
+    });
+
+    watchlistForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = watchlistInput.value.trim();
+      if (!text) return;
+      getCurrentDay().review.watchlist.push({ id: "w-" + Date.now(), text, done: false });
+      watchlistInput.value = "";
+      saveArchive();
+      renderReview();
+    });
+
+    watchlistItemsEl.addEventListener("change", (event) => {
+      const cb = event.target.closest("[data-watch-toggle]");
+      if (!cb) return;
+      const id = cb.getAttribute("data-watch-toggle");
+      getCurrentDay().review.watchlist = getCurrentDay().review.watchlist.map((w) => (w.id === id ? { ...w, done: cb.checked } : w));
+      saveArchive();
+      renderReview();
+    });
+
+    watchlistItemsEl.addEventListener("click", (event) => {
+      const del = event.target.closest("[data-watch-delete]");
+      if (!del) return;
+      getCurrentDay().review.watchlist = getCurrentDay().review.watchlist.filter((w) => w.id !== del.getAttribute("data-watch-delete"));
+      saveArchive();
+      renderReview();
+    });
+
+    toggleChipsEditBtn.addEventListener("click", () => {
+      const hidden = chipsForm.classList.contains("hidden");
+      if (hidden) { fillChipsForm(); chipsError.classList.add("hidden"); }
+      chipsForm.classList.toggle("hidden", !hidden);
+      toggleChipsEditBtn.setAttribute("aria-expanded", String(hidden));
+      chipsEditLabel.textContent = hidden ? "收合" : "編輯";
+    });
+
+    cancelChipsEditBtn.addEventListener("click", () => {
+      chipsForm.classList.add("hidden");
+      toggleChipsEditBtn.setAttribute("aria-expanded", "false");
+      chipsEditLabel.textContent = "編輯";
+    });
+
+    chipsForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const vals = [inputOiNet.value, inputOiChange.value, inputMarginBalance.value, inputMarginChange.value, inputInstForeign.value, inputInstTrust.value, inputInstDealer.value, inputMaintRatio.value, inputVixValue.value, inputVixChange.value, inputUsdTwd.value, inputUsdTwdChange.value, inputUs10y.value, inputUs10yChange.value];
+      if (vals.some((v) => v === "" || Number.isNaN(Number(v)))) {
+        chipsError.textContent = "請確認所有數值格式正確";
+        chipsError.classList.remove("hidden");
+        return;
+      }
+      chipsError.classList.add("hidden");
+      getCurrentDay().chips = {
+        dateLabel: inputChipsDate.value.trim() || `${currentDate.slice(5).replace("-", "/")} 盤後`,
+        foreignOiNet: Number(inputOiNet.value),
+        foreignOiChange: Number(inputOiChange.value),
+        marginBalance: Number(inputMarginBalance.value),
+        marginChange: Number(inputMarginChange.value),
+        instForeign: Number(inputInstForeign.value),
+        instTrust: Number(inputInstTrust.value),
+        instDealer: Number(inputInstDealer.value),
+        maintRatio: Number(inputMaintRatio.value),
+        maintDateLabel: inputMaintDate.value.trim() || currentDate.replace(/-/g, "/"),
+        vixValue: Number(inputVixValue.value),
+        vixChange: Number(inputVixChange.value),
+        usdTwd: Number(inputUsdTwd.value),
+        usdTwdChange: Number(inputUsdTwdChange.value),
+        us10y: Number(inputUs10y.value),
+        us10yChange: Number(inputUs10yChange.value)
+      };
+      saveArchive();
+      renderChips();
+      renderTrendChart();
+      chipsForm.classList.add("hidden");
+      toggleChipsEditBtn.setAttribute("aria-expanded", "false");
+      chipsEditLabel.textContent = "編輯";
+      showToast("已更新籌碼");
+    });
+
+    impactButtons.forEach((btn) => {
+      btn.addEventListener("click", () => { selectedImpact = btn.getAttribute("data-impact") || "中性"; updateImpactButtons(); });
+    });
+
+    entryForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const title = titleInput.value.trim();
+      const note = noteInput.value.trim();
+      const rawUrl = urlInput.value.trim();
+      if (!title || !note) { formError.textContent = "請填寫標題與摘要"; formError.classList.remove("hidden"); return; }
+      if (rawUrl && !sanitizeUrl(rawUrl)) { formError.textContent = "網址請以 http:// 或 https:// 開頭"; formError.classList.remove("hidden"); return; }
+      formError.classList.add("hidden");
+      const now = new Date();
+      getCurrentDay().items.unshift({
+        id: "item-" + Date.now(),
+        title,
+        category: categorySelect.value,
+        impact: selectedImpact,
+        note,
+        sourceName: rawUrl ? "來源" : "",
+        sourceUrl: sanitizeUrl(rawUrl),
+        time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+        starred: false
+      });
+      saveArchive();
+      render();
+      entryForm.reset();
+      selectedImpact = "中性";
+      updateImpactButtons();
+      showToast("已加入清單");
+    });
+
+    searchInput.addEventListener("input", (event) => { searchKeyword = event.target.value; render(); });
+    filterCategorySelect.addEventListener("change", (event) => { filterCategory = event.target.value; render(); });
+    filterImpactButtons.forEach((btn) => btn.addEventListener("click", () => { filterImpact = btn.getAttribute("data-filter-impact") || "全部"; updateFilterButtons(); render(); }));
+    filterStarredBtn.addEventListener("click", () => { filterStarredOnly = !filterStarredOnly; updateFilterButtons(); render(); });
+    clearFiltersBtn.addEventListener("click", () => {
+      filterImpact = "全部"; filterCategory = "全部"; filterStarredOnly = false; searchKeyword = "";
+      searchInput.value = ""; filterCategorySelect.value = "全部"; updateFilterButtons(); render();
+    });
+
+    feedList.addEventListener("click", (event) => {
+      const starBtn = event.target.closest("[data-star-id]");
+      if (starBtn) {
+        const id = starBtn.getAttribute("data-star-id");
+        getCurrentDay().items = getCurrentDay().items.map((item) => (item.id === id ? { ...item, starred: !item.starred } : item));
+        saveArchive();
+        render();
+        return;
+      }
+      const delBtn = event.target.closest("[data-delete-id]");
+      if (delBtn) {
+        getCurrentDay().items = getCurrentDay().items.filter((item) => item.id !== delBtn.getAttribute("data-delete-id"));
+        saveArchive();
+        render();
+      }
+    });
+
+    resetSampleBtn.addEventListener("click", () => {
+      archive = cloneSeedArchive();
+      calendarEvents = cloneSeedCalendar();
+      stocks = cloneSeedStocks();
+      editingStockId = null;
+      currentDate = DEFAULT_DATE;
+      saveArchive();
+      saveCalendar();
+      saveStocks();
+      renderStocks();
+      renderChips();
+      renderCalendar();
+      renderTrendChart();
+      renderReview();
+      render();
+      showToast("已重載預設資料");
+    });
+
+    // 初始化
+    archive = loadArchive();
+    calendarEvents = loadCalendar();
+    stocks = loadStocks();
+    finnhubKey = loadFinnhubKey();
+    if (!archive[currentDate]) {
+      const dates = Object.keys(archive).sort((a, b) => b.localeCompare(a));
+      currentDate = dates[0] || DEFAULT_DATE;
+    }
+    updateImpactButtons();
+    updateFilterButtons();
+    updateChartTabStyles();
+    renderStocks();
+    renderChips();
+    renderCalendar();
+    renderReview();
+    applyTheme(loadTheme());
+    render();
+    refreshIcons();
+  </script>
+</body>
+</html>

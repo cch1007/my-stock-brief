@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>每日股市財經收集站 — Step 24 手機大字體護眼版</title>
+  <title>每日股市財經收集站 — Step 26 內建 18:00 與 22:00 全數據自動更新版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
@@ -210,7 +210,7 @@
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">每日股市財經收集站</h1>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v24</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v26</span>
             </div>
             <div id="today-date" class="text-xs text-slate-500 dark:text-slate-400">2026年12月3日</div>
           </div>
@@ -282,10 +282,10 @@
             12/03 盤後
           </span>
         </div>
-        <button id="toggle-chips-edit-btn" type="button" aria-expanded="false" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+        <div class="flex items-center gap-1.5"><button id="sync-full-data-btn" type="button" title="立即同步全部籌碼、技術指標與報價（每日 18:00 與 22:00 自動執行）" class="inline-flex items-center gap-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-2.5 py-1.5 rounded-lg transition cursor-pointer"><i id="sync-full-icon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>全數據</span></button><button id="toggle-chips-edit-btn" type="button" aria-expanded="false" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
           <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
           <span id="chips-edit-label">編輯</span>
-        </button>
+        </button></div>
       </div>
 
       <!-- 綜合多空總評 -->
@@ -711,6 +711,7 @@
     const FINNHUB_KEY_STORAGE = "daily_market_brief_finnhub_key";
     const GAS_URL_STORAGE = "daily_market_brief_gas_url";
     const INDICES_STORAGE_KEY = "daily_market_brief_v19_indices";
+    const FULL_SYNC_STORAGE_KEY = "daily_market_brief_last_full_sync";
     const SEED_INDICES = [
       {
         id: "twii",
@@ -1860,7 +1861,8 @@
             ...stocks.filter((st) => st.market === "US").map((st) => st.symbol),
             ...marketIndices.map((idx) => idx.symbol),
             "TWD=X",
-            "^TNX"
+            "^TNX",
+            "^VIX"
           ].join(",");
           const sep = gasBridgeUrl.includes("?") ? "&" : "?";
           const url = `${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}&_=${Date.now()}`;
@@ -1873,6 +1875,13 @@
                 stk.price = Number(q.price.toFixed(2));
                 stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
                 stk.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
+                if (typeof q.extPrice === "number" && q.extPrice > 0) {
+                  stk.extPrice = Number(q.extPrice.toFixed(2));
+                  stk.extChange = typeof q.extChange === "number" ? Number(q.extChange.toFixed(2)) : 0;
+                  stk.extPct = typeof q.extPct === "number" ? Number(q.extPct.toFixed(2)) : 0;
+                  stk.extLabel = q.extLabel || "盤後";
+                  stk.extTime = timeStamp;
+                }
                 stk.updatedAt = timeStamp;
                 updatedCount += 1;
               }
@@ -1908,6 +1917,13 @@
               if (typeof qTnx.change === "number") curChips.us10yChange = Number(qTnx.change.toFixed(2));
               const tnxBadge = document.getElementById("chip-us10y-live-time");
               if (tnxBadge) { tnxBadge.textContent = timeStamp; tnxBadge.classList.remove("hidden"); }
+              macroUpdated = true;
+              updatedCount += 1;
+            }
+            const qVix = quotes["^VIX"];
+            if (curChips && qVix && typeof qVix.price === "number" && qVix.price > 0 && qVix.price < 150) {
+              curChips.vixValue = Number(qVix.price.toFixed(2));
+              if (typeof qVix.change === "number") curChips.vixChange = Number(qVix.change.toFixed(2));
               macroUpdated = true;
               updatedCount += 1;
             }
@@ -3366,6 +3382,172 @@
       showToast("已重載預設資料");
     });
 
+    // ========== 每日 18:00 與 22:00 內建全數據自動更新（籌碼＋技術指標＋大盤＋自選股） ==========
+    let isFullSyncRunning = false;
+
+    function getTaiwanDateSlot() {
+      const now = new Date();
+      const twMs = now.getTime() + (now.getTimezoneOffset() + 480) * 60000;
+      const tw = new Date(twMs);
+      const y = tw.getFullYear();
+      const m = String(tw.getMonth() + 1).padStart(2, "0");
+      const d = String(tw.getDate()).padStart(2, "0");
+      const hr = tw.getHours();
+      const dateStr = `${y}-${m}-${d}`;
+      let slot = null;
+      if (hr >= 22) slot = `${dateStr}-22`;
+      else if (hr >= 18) slot = `${dateStr}-18`;
+      return { dateStr, hr, slot };
+    }
+
+    async function refreshFullMarketData(options = {}) {
+      const silent = Boolean(options && options.silent);
+      if (isFullSyncRunning) return;
+      if (!gasBridgeUrl.trim() || !/^https:\/\//i.test(gasBridgeUrl.trim())) {
+        if (!silent) showToast("請先在齒輪設定專屬報價網址");
+        return;
+      }
+      isFullSyncRunning = true;
+      const syncBtn = document.getElementById("sync-full-data-btn");
+      const syncIcon = document.getElementById("sync-full-icon");
+      if (syncBtn) syncBtn.disabled = true;
+      if (syncIcon) syncIcon.classList.add("spinning");
+
+      try {
+        const twSyms = stocks.filter((st) => st.market === "TW").map((st) => st.symbol).join(",");
+        const usSyms = [
+          ...stocks.filter((st) => st.market === "US").map((st) => st.symbol),
+          ...marketIndices.map((idx) => idx.symbol),
+          "TWD=X",
+          "^TNX",
+          "^VIX"
+        ].join(",");
+        const sep = gasBridgeUrl.includes("?") ? "&" : "?";
+        const url = `${gasBridgeUrl.trim()}${sep}mode=full&tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}&_=${Date.now()}`;
+        const payload = await fetchJsonWithTimeout(url, 18000);
+        if (payload && typeof payload === "object") {
+          const now = new Date();
+          const timeStamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+          const { dateStr, slot } = getTaiwanDateSlot();
+
+          // 確保今天日期存在於 archive 並切換至最新資料
+          if (!archive[dateStr]) {
+            const latestPrev = getCurrentDay();
+            archive[dateStr] = {
+              chips: JSON.parse(JSON.stringify(latestPrev ? latestPrev.chips : SEED_CHIPS)),
+              review: { score: 3, note: "", watchlist: [] },
+              items: JSON.parse(JSON.stringify(latestPrev ? latestPrev.items : []))
+            };
+          }
+          currentDate = dateStr;
+          const curChips = archive[dateStr].chips;
+
+          // 1. 套用即時報價
+          const quotes = payload.quotes || {};
+          stocks.forEach((stk) => {
+            const q = quotes[stk.symbol] || quotes[`${stk.symbol}.TW`];
+            if (q && typeof q.price === "number" && q.price > 0) {
+              stk.price = Number(q.price.toFixed(2));
+              stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
+              stk.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
+              if (typeof q.extPrice === "number" && q.extPrice > 0) {
+                stk.extPrice = Number(q.extPrice.toFixed(2));
+                stk.extChange = typeof q.extChange === "number" ? Number(q.extChange.toFixed(2)) : 0;
+                stk.extPct = typeof q.extPct === "number" ? Number(q.extPct.toFixed(2)) : 0;
+                stk.extLabel = q.extLabel || "盤後";
+                stk.extTime = timeStamp;
+              }
+              stk.updatedAt = timeStamp;
+            }
+          });
+          marketIndices.forEach((idx) => {
+            const q = quotes[idx.symbol];
+            if (q && typeof q.price === "number" && q.price > 0) {
+              const newP = Number(q.price.toFixed(2));
+              idx.price = newP;
+              idx.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
+              idx.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
+              if (typeof idx.high === "number" && newP > idx.high) idx.high = newP;
+              if (typeof idx.low === "number" && newP < idx.low) idx.low = newP;
+              idx.updatedAt = timeStamp;
+            }
+          });
+          if (quotes["TWD=X"] && quotes["TWD=X"].price > 15) {
+            curChips.usdTwd = Number(quotes["TWD=X"].price.toFixed(3));
+            if (typeof quotes["TWD=X"].change === "number") curChips.usdTwdChange = Number(quotes["TWD=X"].change.toFixed(3));
+          }
+          if (quotes["^TNX"] && quotes["^TNX"].price > 0) {
+            curChips.us10y = Number(quotes["^TNX"].price.toFixed(2));
+            if (typeof quotes["^TNX"].change === "number") curChips.us10yChange = Number(quotes["^TNX"].change.toFixed(2));
+          }
+          if (quotes["^VIX"] && quotes["^VIX"].price > 0) {
+            curChips.vixValue = Number(quotes["^VIX"].price.toFixed(2));
+            if (typeof quotes["^VIX"].change === "number") curChips.vixChange = Number(quotes["^VIX"].change.toFixed(2));
+          }
+
+          // 2. 套用盤後三大法人與融資餘額
+          const ch = payload.chips || {};
+          if (typeof ch.instForeign === "number") curChips.instForeign = ch.instForeign;
+          if (typeof ch.instTrust === "number") curChips.instTrust = ch.instTrust;
+          if (typeof ch.instDealer === "number") curChips.instDealer = ch.instDealer;
+          if (typeof ch.marginBalance === "number" && ch.marginBalance > 0) curChips.marginBalance = ch.marginBalance;
+          if (typeof ch.marginChange === "number") curChips.marginChange = ch.marginChange;
+
+          // 3. 套用最新技術指標（MA5/MA20/MA60/RSI14/KD）
+          const techMap = payload.tech || {};
+          stocks.forEach((stk) => {
+            const t = techMap[stk.symbol];
+            if (t && typeof t.ma5 === "number") {
+              stk.ma5 = t.ma5;
+              if (t.ma20 > 0) stk.ma20 = t.ma20;
+              if (t.ma60 > 0) stk.ma60 = t.ma60;
+              if (typeof t.rsi14 === "number") stk.rsi14 = t.rsi14;
+              if (typeof t.k9 === "number") stk.k9 = t.k9;
+              if (typeof t.d9 === "number") stk.d9 = t.d9;
+            }
+          });
+
+          if (slot) {
+            try { localStorage.setItem(FULL_SYNC_STORAGE_KEY, slot); } catch (e) {}
+          }
+          saveMarketIndices();
+          saveStocks();
+          saveArchive();
+          renderMarketIndices();
+          renderStocks();
+          renderChips();
+          renderTrendChart();
+          render();
+          refreshIcons();
+          const chipsBadge = document.getElementById("chips-date-badge");
+          if (chipsBadge) chipsBadge.textContent = `已同步 ${timeStamp}`;
+          if (!silent) showToast(`已同步全部籌碼、技術指標與報價（${timeStamp}）`);
+        }
+      } catch (err) {
+        if (!silent) showToast("全數據同步暫時失敗，請稍後重試");
+      } finally {
+        isFullSyncRunning = false;
+        if (syncBtn) syncBtn.disabled = false;
+        if (syncIcon) syncIcon.classList.remove("spinning");
+      }
+    }
+
+    function checkScheduledFullSync() {
+      if (!gasBridgeUrl.trim()) return;
+      const { slot } = getTaiwanDateSlot();
+      if (!slot) return;
+      let lastSlot = "";
+      try { lastSlot = localStorage.getItem(FULL_SYNC_STORAGE_KEY) || ""; } catch (e) {}
+      if (lastSlot !== slot) {
+        refreshFullMarketData({ silent: true });
+      }
+    }
+
+    const syncFullDataBtn = document.getElementById("sync-full-data-btn");
+    if (syncFullDataBtn) {
+      syncFullDataBtn.addEventListener("click", () => refreshFullMarketData({ silent: false }));
+    }
+
     // 初始化
     archive = loadArchive();
     calendarEvents = loadCalendar();
@@ -3390,7 +3572,11 @@
     refreshIcons();
     if (typeof window !== "undefined" && /^https?:/i.test(window.location.protocol)) {
       refreshLiveQuotes({ silent: true });
-      if (gasBridgeUrl.trim()) setAutoRefreshState(true, true);
+      if (gasBridgeUrl.trim()) {
+        setAutoRefreshState(true, true);
+        checkScheduledFullSync();
+        setInterval(checkScheduledFullSync, 60000);
+      }
     }
   </script>
 </body>

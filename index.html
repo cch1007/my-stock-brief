@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>每日股市財經收集站 — Step 15 免設定台美股即時報價版</title>
+  <title>每日股市財經收集站 — Step 18 多節點即時報價強化版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
@@ -34,6 +34,13 @@
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200">
   <div class="max-w-3xl mx-auto px-4 py-5 sm:py-7">
+
+    <!-- ========== 置頂看板：台灣加權指數 ＆ 韓國綜合指數（KOSPI）即時報價 ========== -->
+    <section id="market-indices-section" class="mb-4" aria-label="台韓大盤即時指數">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3" id="market-indices-grid">
+        <!-- 由 JS 動態渲染台灣加權指數與韓國 KOSPI -->
+      </div>
+    </section>
 
     <!-- ========== 區塊 0（最頂端）：自選股即時報價＋目標／停損到價提醒 ========== -->
     <section id="stocks-section" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 mb-5 transition-colors" aria-label="自選股即時報價">
@@ -192,7 +199,7 @@
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">每日股市財經收集站</h1>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v15</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v18</span>
             </div>
             <div id="today-date" class="text-xs text-slate-500 dark:text-slate-400">2026年12月3日</div>
           </div>
@@ -692,6 +699,55 @@
     const STOCKS_STORAGE_KEY = "daily_market_brief_v11_stocks";
     const FINNHUB_KEY_STORAGE = "daily_market_brief_finnhub_key";
     const GAS_URL_STORAGE = "daily_market_brief_gas_url";
+    const INDICES_STORAGE_KEY = "daily_market_brief_v17_indices";
+    const SEED_INDICES = [
+      {
+        id: "twii",
+        symbol: "^TWII",
+        twseChannel: "tse_t00.tw",
+        detailUrl: "https://www.google.com/finance/quote/TAIEX:TPE",
+        flag: "🇹🇼",
+        name: "台灣加權指數",
+        shortLabel: "TAIEX",
+        price: 42043.09,
+        change: 791.08,
+        pct: 1.92,
+        high: 42212.98,
+        low: 41034.21,
+        updatedAt: "12/03 收盤"
+      },
+      {
+        id: "ks11",
+        symbol: "^KS11",
+        twseChannel: "",
+        detailUrl: "https://www.google.com/finance/quote/KOSPI:KRX",
+        flag: "🇰🇷",
+        name: "韓國綜合指數",
+        shortLabel: "KOSPI",
+        price: 5518.27,
+        change: 169.41,
+        pct: 3.17,
+        high: 5548.02,
+        low: 5351.82,
+        updatedAt: "12/03 收盤"
+      },
+      {
+        id: "txf",
+        symbol: "TXF",
+        twseChannel: "",
+        isTaifex: true,
+        detailUrl: "https://mis.taifex.com.tw/futures/",
+        flag: "⚡",
+        name: "台指期近月",
+        shortLabel: "TXF",
+        price: 42261,
+        change: 239,
+        pct: 0.57,
+        high: 42440,
+        low: 41033,
+        updatedAt: "12/04 夜盤"
+      }
+    ];
     const THEME_STORAGE_KEY = "daily_market_brief_theme";
     const DEFAULT_DATE = "2026-12-03";
     const REFERENCE_TODAY = "2026-12-04";
@@ -767,6 +823,11 @@
         rsi14: 39.2,
         k9: 64.9,
         d9: 59.2,
+        extLabel: "盤後",
+        extPrice: 149.63,
+        extChange: -0.86,
+        extPct: -0.57,
+        extTime: "12/03 盤後",
         note: "AI 指標股",
         updatedAt: "12/03"
       },
@@ -788,6 +849,11 @@
         rsi14: 48.8,
         k9: 84.1,
         d9: 68.5,
+        extLabel: "盤後",
+        extPrice: 376.50,
+        extChange: 0.45,
+        extPct: 0.12,
+        extTime: "12/03 盤後",
         note: "台股先行指標",
         updatedAt: "12/03"
       }
@@ -949,6 +1015,7 @@
     let archive = {};
     let calendarEvents = [];
     let stocks = [];
+    let marketIndices = [];
     let finnhubKey = "";
     let gasBridgeUrl = "";
     let editingStockId = null;
@@ -979,6 +1046,7 @@
     const autoRefreshLabel = document.getElementById("auto-refresh-label");
     const toggleApiConfigBtn = document.getElementById("toggle-api-config-btn");
     const toggleStockFormBtn = document.getElementById("toggle-stock-form-btn");
+    const marketIndicesGrid = document.getElementById("market-indices-grid");
     const quoteFeedbackBar = document.getElementById("quote-feedback-bar");
     const apiConfigForm = document.getElementById("api-config-form");
     const finnhubKeyInput = document.getElementById("finnhub-key-input");
@@ -1163,7 +1231,17 @@
         const raw = localStorage.getItem(CALENDAR_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed.map((item) => {
+              if (item.market === "US" && item.extPrice === undefined) {
+                const seed = SEED_STOCKS.find((s) => s.symbol === item.symbol);
+                if (seed && seed.extPrice) {
+                  return { ...item, extLabel: seed.extLabel, extPrice: seed.extPrice, extChange: seed.extChange, extPct: seed.extPct, extTime: seed.extTime };
+                }
+              }
+              return item;
+            });
+          }
         }
       } catch (err) {}
       return cloneSeedCalendar();
@@ -1186,6 +1264,75 @@
     function saveFinnhubKey(val) { try { localStorage.setItem(FINNHUB_KEY_STORAGE, val); } catch (err) {} }
     function loadGasUrl() { try { return localStorage.getItem(GAS_URL_STORAGE) || ""; } catch (err) { return ""; } }
     function saveGasUrl(val) { try { localStorage.setItem(GAS_URL_STORAGE, val); } catch (err) {} }
+
+    function cloneSeedIndices() { return JSON.parse(JSON.stringify(SEED_INDICES)); }
+    function loadMarketIndices() {
+      try {
+        const raw = localStorage.getItem(INDICES_STORAGE_KEY);
+        if (!raw) return cloneSeedIndices();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || parsed.length < 3) return cloneSeedIndices();
+        return parsed;
+      } catch (err) {
+        return cloneSeedIndices();
+      }
+    }
+    function saveMarketIndices() {
+      try { localStorage.setItem(INDICES_STORAGE_KEY, JSON.stringify(marketIndices)); } catch (err) {}
+    }
+
+    function renderMarketIndices() {
+      if (!marketIndicesGrid) return;
+      marketIndicesGrid.innerHTML = marketIndices.map((idx) => {
+        const isUp = idx.change > 0;
+        const isDown = idx.change < 0;
+        const toneText = isUp
+          ? "text-red-600 dark:text-red-400"
+          : isDown
+            ? "text-emerald-600 dark:text-emerald-400"
+            : "text-slate-600 dark:text-slate-300";
+        const toneBadge = isUp
+          ? "bg-red-50 dark:bg-red-950/70 text-red-700 dark:text-red-300 border-red-200/70 dark:border-red-900/60"
+          : isDown
+            ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-900/60"
+            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700";
+        const arrow = isUp ? "▲" : isDown ? "▼" : "—";
+        const sign = isUp ? "+" : "";
+        const priceStr = Number(idx.price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const chgStr = `${sign}${Number(idx.change).toFixed(2)}`;
+        const pctStr = `${sign}${Number(idx.pct).toFixed(2)}%`;
+        const rangeHtml = (idx.high && idx.low)
+          ? `<div class="mt-1.5 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500 tabular-nums"><span>高 ${Math.round(idx.high).toLocaleString("en-US")}</span><span>低 ${Math.round(idx.low).toLocaleString("en-US")}</span></div>`
+          : "";
+        const spanCls = idx.isTaifex ? "col-span-2 sm:col-span-1" : "";
+        const priceFmt = idx.isTaifex
+          ? Math.round(Number(idx.price)).toLocaleString("en-US")
+          : Number(idx.price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const chgFmt = idx.isTaifex
+          ? `${sign}${Math.round(Number(idx.change))}`
+          : `${sign}${Number(idx.change).toFixed(2)}`;
+        const linkHtml = idx.detailUrl
+          ? `<a href="${idx.detailUrl}" target="_blank" rel="noopener noreferrer" title="開啟期交所即時行情" class="text-indigo-500 hover:text-indigo-600 dark:text-indigo-400 shrink-0"><i data-lucide="external-link" class="w-3 h-3"></i></a>`
+          : "";
+        return `
+          <div class="${spanCls} bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm px-3.5 py-3 transition-colors">
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-sm leading-none">${idx.flag}</span>
+                <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${idx.name}</span>
+                ${linkHtml}
+              </div>
+              <span class="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${idx.updatedAt}</span>
+            </div>
+            <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+              <span class="text-lg sm:text-xl font-extrabold tracking-tight tabular-nums ${toneText}">${priceFmt}</span>
+              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-bold border tabular-nums ${toneBadge}">${arrow} ${chgFmt} (${pctStr})</span>
+            </div>
+            ${rangeHtml}
+          </div>
+        `;
+      }).join("");
+    }
 
     function loadTheme() { try { return localStorage.getItem(THEME_STORAGE_KEY) === "dark"; } catch (err) { return false; } }
     function saveTheme(dark) { try { localStorage.setItem(THEME_STORAGE_KEY, dark ? "dark" : "light"); } catch (err) {} }
@@ -1548,6 +1695,27 @@
               ${extraParts.length > 0 ? `<span class="text-[11px] text-slate-400">${extraParts.join(" · ")}</span>` : ""}
             </div>
           `;
+          let extQuoteHtml = "";
+          if (stk.market === "US" && Number(stk.extPrice) > 0) {
+            const ePrice = Number(stk.extPrice);
+            const eChg = Number(stk.extChange) || 0;
+            const ePct = Number(stk.extPct) || 0;
+            const eSign = eChg > 0 ? "+" : "";
+            const eArrow = eChg > 0 ? "▲" : eChg < 0 ? "▼" : "—";
+            const eColor = getDirectionColorClass(eChg);
+            const eLabel = escapeHtml(stk.extLabel || "盤後");
+            extQuoteHtml = `
+              <div class="mt-1.5 rounded-lg bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 px-2.5 py-1 flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                <span class="inline-flex items-center gap-1 font-medium text-slate-500 dark:text-slate-400">
+                  <i data-lucide="moon" class="w-3 h-3 text-indigo-400"></i>
+                  <span>${eLabel}</span>
+                </span>
+                <span class="font-bold ${eColor}">
+                  $${ePrice.toFixed(2)} <span class="font-semibold">${eArrow} ${eSign}${eChg.toFixed(2)} (${eSign}${ePct.toFixed(2)}%)</span>
+                </span>
+              </div>
+            `;
+          }
           const pnlData = computeStockPnL(stk);
           let pnlHtml = "";
           if (pnlData) {
@@ -1594,6 +1762,7 @@
                   ${arrow} ${sign}${pct.toFixed(2)}%
                 </span>
               </div>
+              ${extQuoteHtml}
               ${techStripHtml}
 
               ${pnlHtml}
@@ -1629,13 +1798,24 @@
 
     async function fetchJsonViaPublicProxy(targetUrl) {
       const encoded = encodeURIComponent(targetUrl);
-      const rawData = await fetchJsonWithTimeout(`https://api.allorigins.win/raw?url=${encoded}`, 8500);
+      const codetabsData = await fetchJsonWithTimeout(`https://api.codetabs.com/v1/proxy/?quest=${encoded}`, 7500);
+      if (codetabsData) return codetabsData;
+      const rawData = await fetchJsonWithTimeout(`https://api.allorigins.win/raw?url=${encoded}`, 7500);
       if (rawData) return rawData;
-      const wrapped = await fetchJsonWithTimeout(`https://api.allorigins.win/get?url=${encoded}`, 8500);
+      const wrapped = await fetchJsonWithTimeout(`https://api.allorigins.win/get?url=${encoded}`, 7500);
       if (wrapped && typeof wrapped.contents === "string") {
         try { return JSON.parse(wrapped.contents); } catch (err) { return null; }
       }
       return null;
+    }
+
+    async function fetchYahooChart(symbol, queryParams) {
+      const encSym = encodeURIComponent(symbol);
+      const url1 = `https://query1.finance.yahoo.com/v8/finance/chart/${encSym}?${queryParams}&_=${Date.now()}`;
+      const d1 = await fetchJsonViaPublicProxy(url1);
+      if (d1 && d1.chart && d1.chart.result && d1.chart.result[0]) return d1;
+      const url2 = `https://query2.finance.yahoo.com/v8/finance/chart/${encSym}?${queryParams}&_=${Date.now()}`;
+      return await fetchJsonViaPublicProxy(url2);
     }
 
     async function refreshLiveQuotes(options = {}) {
@@ -1653,7 +1833,7 @@
       if (gasBridgeUrl.trim() && /^https:\/\//i.test(gasBridgeUrl.trim())) {
         try {
           const twSyms = stocks.filter((st) => st.market === "TW").map((st) => st.symbol).join(",");
-          const usSyms = stocks.filter((st) => st.market === "US").map((st) => st.symbol).join(",");
+          const usSyms = [...stocks.filter((st) => st.market === "US").map((st) => st.symbol), ...marketIndices.map((idx) => idx.symbol)].join(",");
           const sep = gasBridgeUrl.includes("?") ? "&" : "?";
           const url = `${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}`;
           const payload = await fetchJsonWithTimeout(url, 9000);
@@ -1669,8 +1849,116 @@
                 updatedCount += 1;
               }
             });
+            marketIndices.forEach((idx) => {
+              const q = quotes[idx.symbol];
+              if (q && typeof q.price === "number" && q.price > 0) {
+                idx.price = Number(q.price.toFixed(2));
+                idx.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
+                idx.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
+                idx.updatedAt = stampTag;
+                updatedCount += 1;
+              }
+            });
           }
         } catch (err) {}
+      }
+
+      // 1.5 免設定抓取置頂台韓大盤即時指數（台灣加權 tse_t00.tw / ^TWII、韓國 KOSPI ^KS11）
+      const pendingIndices = marketIndices.filter((idx) => idx.updatedAt !== stampTag);
+      if (pendingIndices.length > 0) {
+        await Promise.all(
+          pendingIndices.map(async (idx) => {
+            if (idx.isTaifex) {
+              try {
+                const nowHr = new Date().getHours();
+                const isNight = nowHr >= 15 || nowHr < 8;
+                const payloadBody = JSON.stringify({
+                  MarketType: isNight ? "1" : "0",
+                  SymbolType: "F",
+                  KindID: "1",
+                  CID: "TXF",
+                  ExpireMonth: "",
+                  RowSize: "全部",
+                  PageNo: "",
+                  SortColumn: "",
+                  AscDesc: "A"
+                });
+                const controller = new AbortController();
+                const tmr = setTimeout(() => controller.abort(), 7000);
+                const tRes = await fetch("https://mis.taifex.com.tw/futures/api/getQuoteList", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: payloadBody,
+                  signal: controller.signal
+                });
+                clearTimeout(tmr);
+                if (tRes.ok) {
+                  const tJson = await tRes.json();
+                  const list = tJson && tJson.RtData && Array.isArray(tJson.RtData.QuoteList) ? tJson.RtData.QuoteList : [];
+                  const near = list.find((q) => q && q.CLastPrice && q.CLastPrice !== "-" && !String(q.SymbolID || "").includes("/"));
+                  if (near) {
+                    const price = parseFloat(near.CLastPrice);
+                    const prev = parseFloat(near.CRefPrice);
+                    const hi = parseFloat(near.CHighPrice);
+                    const lo = parseFloat(near.CLowPrice);
+                    if (!isNaN(price) && price > 0) {
+                      const change = !isNaN(prev) ? Math.round(price - prev) : 0;
+                      const pct = (!isNaN(prev) && prev > 0) ? Number(((change / prev) * 100).toFixed(2)) : 0;
+                      idx.price = Math.round(price);
+                      idx.change = change;
+                      idx.pct = pct;
+                      if (!isNaN(hi) && hi > 0) idx.high = Math.round(hi);
+                      if (!isNaN(lo) && lo > 0) idx.low = Math.round(lo);
+                      idx.updatedAt = isNight ? `夜盤 ${timeStamp}` : stampTag;
+                      updatedCount += 1;
+                      return;
+                    }
+                  }
+                }
+              } catch (err) {}
+              return;
+            }
+            if (idx.twseChannel) {
+              const twIdxUrl = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(idx.twseChannel)}&json=1&delay=0&_=${Date.now()}`;
+              const twIdxJson = await fetchJsonViaPublicProxy(twIdxUrl);
+              const item = twIdxJson && Array.isArray(twIdxJson.msgArray) && twIdxJson.msgArray[0];
+              if (item) {
+                const prev = parseFloat(item.y);
+                let price = parseFloat(item.z);
+                if (isNaN(price)) price = prev;
+                const hi = parseFloat(item.h);
+                const lo = parseFloat(item.l);
+                if (!isNaN(price) && price > 0) {
+                  const change = !isNaN(prev) ? Number((price - prev).toFixed(2)) : 0;
+                  const pct = (!isNaN(prev) && prev > 0) ? Number(((change / prev) * 100).toFixed(2)) : 0;
+                  idx.price = Number(price.toFixed(2));
+                  idx.change = change;
+                  idx.pct = pct;
+                  if (!isNaN(hi) && hi > 0) idx.high = Number(hi.toFixed(2));
+                  if (!isNaN(lo) && lo > 0) idx.low = Number(lo.toFixed(2));
+                  idx.updatedAt = stampTag;
+                  updatedCount += 1;
+                  return;
+                }
+              }
+            }
+            const yfJson = await fetchYahooChart(idx.symbol, "interval=1m&range=1d");
+            const meta = yfJson && yfJson.chart && yfJson.chart.result && yfJson.chart.result[0] && yfJson.chart.result[0].meta;
+            if (meta && typeof meta.regularMarketPrice === "number" && meta.regularMarketPrice > 0) {
+              const price = meta.regularMarketPrice;
+              const prev = meta.chartPreviousClose || meta.previousClose || price;
+              const change = Number((price - prev).toFixed(2));
+              const pct = prev > 0 ? Number(((change / prev) * 100).toFixed(2)) : 0;
+              idx.price = Number(price.toFixed(2));
+              idx.change = change;
+              idx.pct = pct;
+              if (typeof meta.regularMarketDayHigh === "number" && meta.regularMarketDayHigh > 0) idx.high = Number(meta.regularMarketDayHigh.toFixed(2));
+              if (typeof meta.regularMarketDayLow === "number" && meta.regularMarketDayLow > 0) idx.low = Number(meta.regularMarketDayLow.toFixed(2));
+              idx.updatedAt = stampTag;
+              updatedCount += 1;
+            }
+          })
+        );
       }
 
       // 2. 免設定預設通道：自動透過公開中繼抓取尚未更新的台股（證交所即時）與美股（Yahoo Finance）
@@ -1713,9 +2001,9 @@
       if (pendingUs.length > 0) {
         await Promise.all(
           pendingUs.map(async (stk) => {
-            const usTarget = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(stk.symbol)}?interval=1d&range=1d&_=${Date.now()}`;
-            const usJson = await fetchJsonViaPublicProxy(usTarget);
-            const meta = usJson && usJson.chart && usJson.chart.result && usJson.chart.result[0] && usJson.chart.result[0].meta;
+            const usJson = await fetchYahooChart(stk.symbol, "interval=5m&range=1d&includePrePost=true");
+            const result = usJson && usJson.chart && usJson.chart.result && usJson.chart.result[0];
+            const meta = result && result.meta;
             if (meta && typeof meta.regularMarketPrice === "number" && meta.regularMarketPrice > 0) {
               const price = meta.regularMarketPrice;
               const prev = meta.chartPreviousClose || meta.previousClose || price;
@@ -1725,6 +2013,45 @@
               stk.change = change;
               stk.pct = pct;
               stk.updatedAt = stampTag;
+
+              let extPrice = null;
+              let extLabel = "盤後";
+              if (typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0) {
+                extPrice = meta.postMarketPrice;
+                extLabel = "盤後";
+              } else if (typeof meta.preMarketPrice === "number" && meta.preMarketPrice > 0) {
+                extPrice = meta.preMarketPrice;
+                extLabel = "盤前";
+              } else if (Array.isArray(result.timestamp) && result.indicators && result.indicators.quote && result.indicators.quote[0]) {
+                const closes = result.indicators.quote[0].close || [];
+                const reg = meta.currentTradingPeriod && meta.currentTradingPeriod.regular;
+                const regEnd = reg && reg.end ? reg.end : 0;
+                const regStart = reg && reg.start ? reg.start : 0;
+                for (let i = result.timestamp.length - 1; i >= 0; i--) {
+                  const cVal = closes[i];
+                  const ts = result.timestamp[i];
+                  if (typeof cVal === "number" && cVal > 0) {
+                    if (regEnd && ts >= regEnd) {
+                      extPrice = cVal;
+                      extLabel = "盤後";
+                      break;
+                    } else if (regStart && ts < regStart) {
+                      extPrice = cVal;
+                      extLabel = "盤前";
+                      break;
+                    }
+                  }
+                }
+              }
+              if (typeof extPrice === "number" && extPrice > 0) {
+                const eChg = Number((extPrice - price).toFixed(2));
+                const ePct = price > 0 ? Number(((eChg / price) * 100).toFixed(2)) : 0;
+                stk.extLabel = extLabel;
+                stk.extPrice = Number(extPrice.toFixed(2));
+                stk.extChange = eChg;
+                stk.extPct = ePct;
+                stk.extTime = stampTag;
+              }
               updatedCount += 1;
             }
           })
@@ -1753,6 +2080,8 @@
       refreshQuotesBtn.disabled = false;
 
       if (updatedCount > 0) {
+        saveMarketIndices();
+        renderMarketIndices();
         saveStocks();
         renderStocks();
         quoteStatusBadge.textContent = stampTag;
@@ -2916,6 +3245,9 @@
     resetSampleBtn.addEventListener("click", () => {
       archive = cloneSeedArchive();
       calendarEvents = cloneSeedCalendar();
+      marketIndices = cloneSeedIndices();
+      saveMarketIndices();
+      renderMarketIndices();
       stocks = cloneSeedStocks();
       editingStockId = null;
       currentDate = DEFAULT_DATE;
@@ -2934,6 +3266,7 @@
     // 初始化
     archive = loadArchive();
     calendarEvents = loadCalendar();
+    marketIndices = loadMarketIndices();
     stocks = loadStocks();
     finnhubKey = loadFinnhubKey();
     gasBridgeUrl = loadGasUrl();
@@ -2944,6 +3277,7 @@
     updateImpactButtons();
     updateFilterButtons();
     updateChartTabStyles();
+    renderMarketIndices();
     renderStocks();
     renderChips();
     renderCalendar();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>每日股市財經收集站 — Step 21 平行極速 10 秒即時更新版</title>
+  <title>每日股市財經收集站 — Step 22 零卡頓 10 秒穩定即時版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
@@ -199,7 +199,7 @@
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">每日股市財經收集站</h1>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v21</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v22</span>
             </div>
             <div id="today-date" class="text-xs text-slate-500 dark:text-slate-400">2026年12月3日</div>
           </div>
@@ -1837,10 +1837,11 @@
       const timeStamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
       const stampTag = `即時 ${timeStamp}`;
       let updatedCount = 0;
-      let gasSucceeded = false;
+      const hasGasUrl = Boolean(gasBridgeUrl.trim() && /^https:\/\//i.test(gasBridgeUrl.trim()));
 
-      // 1. 若有填個人 Google Apps Script 網址，優先走專屬高速通道（同時帶入台股 .TW 備援，免重設 GAS）
-      if (gasBridgeUrl.trim() && /^https:\/\//i.test(gasBridgeUrl.trim())) {
+      try {
+      // 1. 若有填個人 Google Apps Script 網址，只走專屬高速通道（絕不退回慢速公開中繼，避免卡住 2-3 分鐘）
+      if (hasGasUrl) {
         try {
           const twStockList = stocks.filter((st) => st.market === "TW");
           const twSyms = twStockList.map((st) => st.symbol).join(",");
@@ -1849,18 +1850,17 @@
             ...marketIndices.map((idx) => idx.symbol)
           ].join(",");
           const sep = gasBridgeUrl.includes("?") ? "&" : "?";
-          const url = `${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}`;
-          const payload = await fetchJsonWithTimeout(url, 10000);
+          const url = `${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}&_=${Date.now()}`;
+          const payload = await fetchJsonWithTimeout(url, 9500);
           const quotes = (payload && payload.quotes) ? payload.quotes : payload;
           if (quotes && typeof quotes === "object" && Object.keys(quotes).length > 0) {
-            gasSucceeded = true;
             stocks.forEach((stk) => {
               const q = quotes[stk.symbol] || quotes[`${stk.symbol}.TW`] || quotes[`${stk.symbol}.TWO`];
               if (q && typeof q.price === "number" && q.price > 0) {
                 stk.price = Number(q.price.toFixed(2));
                 stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
                 stk.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
-                stk.updatedAt = stampTag;
+                stk.updatedAt = timeStamp;
                 updatedCount += 1;
               }
             });
@@ -1873,7 +1873,7 @@
                 idx.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
                 if (typeof idx.high === "number" && newP > idx.high) idx.high = newP;
                 if (typeof idx.low === "number" && newP < idx.low) idx.low = newP;
-                idx.updatedAt = stampTag;
+                idx.updatedAt = timeStamp;
                 updatedCount += 1;
               }
             });
@@ -1881,8 +1881,8 @@
         } catch (err) {}
       }
 
-      // 1.5 免設定抓取置頂台韓大盤即時指數（若專屬通道已成功則跳過慢速公開中繼）
-      const pendingIndices = gasSucceeded ? [] : marketIndices.filter((idx) => idx.updatedAt !== stampTag);
+      // 1.5 免設定抓取置頂台韓大盤即時指數（只要已設定專屬網址，完全跳過慢速公開中繼）
+      const pendingIndices = hasGasUrl ? [] : marketIndices.filter((idx) => idx.updatedAt !== stampTag);
       if (pendingIndices.length > 0) {
         await Promise.all(
           pendingIndices.map(async (idx) => {
@@ -2018,7 +2018,7 @@
       }
 
       // 2. 免設定預設通道：自動透過公開中繼抓取尚未更新的台股（證交所即時）與美股（Yahoo Finance）
-      const pendingTw = gasSucceeded ? [] : stocks.filter((st) => st.market === "TW" && st.updatedAt !== stampTag);
+      const pendingTw = hasGasUrl ? [] : stocks.filter((st) => st.market === "TW" && st.updatedAt !== stampTag);
       if (pendingTw.length > 0) {
         const channels = [];
         pendingTw.forEach((st) => {
@@ -2055,7 +2055,7 @@
         }
       }
 
-      const pendingUs = gasSucceeded ? [] : stocks.filter((st) => st.market === "US" && st.updatedAt !== stampTag);
+      const pendingUs = hasGasUrl ? [] : stocks.filter((st) => st.market === "US" && st.updatedAt !== stampTag);
       if (pendingUs.length > 0) {
         await Promise.all(
           pendingUs.map(async (stk) => {
@@ -2134,9 +2134,11 @@
         );
       }
 
-      isRefreshingQuotes = false;
-      refreshIcon.classList.remove("spinning");
-      refreshQuotesBtn.disabled = false;
+      } finally {
+        isRefreshingQuotes = false;
+        refreshIcon.classList.remove("spinning");
+        refreshQuotesBtn.disabled = false;
+      }
 
       if (updatedCount > 0) {
         saveMarketIndices();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>每日股市財經收集站 — Step 18 多節點即時報價強化版</title>
+  <title>每日股市財經收集站 — Step 19 韓國 Naver 真即時＋手機排版修復版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
@@ -199,7 +199,7 @@
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">每日股市財經收集站</h1>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v18</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v19</span>
             </div>
             <div id="today-date" class="text-xs text-slate-500 dark:text-slate-400">2026年12月3日</div>
           </div>
@@ -699,7 +699,7 @@
     const STOCKS_STORAGE_KEY = "daily_market_brief_v11_stocks";
     const FINNHUB_KEY_STORAGE = "daily_market_brief_finnhub_key";
     const GAS_URL_STORAGE = "daily_market_brief_gas_url";
-    const INDICES_STORAGE_KEY = "daily_market_brief_v17_indices";
+    const INDICES_STORAGE_KEY = "daily_market_brief_v19_indices";
     const SEED_INDICES = [
       {
         id: "twii",
@@ -707,7 +707,7 @@
         twseChannel: "tse_t00.tw",
         detailUrl: "https://www.google.com/finance/quote/TAIEX:TPE",
         flag: "🇹🇼",
-        name: "台灣加權指數",
+        name: "台灣加權",
         shortLabel: "TAIEX",
         price: 42043.09,
         change: 791.08,
@@ -719,10 +719,11 @@
       {
         id: "ks11",
         symbol: "^KS11",
+        naverIndexCode: "KOSPI",
         twseChannel: "",
         detailUrl: "https://www.google.com/finance/quote/KOSPI:KRX",
         flag: "🇰🇷",
-        name: "韓國綜合指數",
+        name: "韓國KOSPI",
         shortLabel: "KOSPI",
         price: 5518.27,
         change: 169.41,
@@ -1233,6 +1234,10 @@
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
             return parsed.map((item) => {
+              if (item.market === "TW" && Number(item.change) === 0 && Number(item.pct) === 0) {
+                const seedTw = SEED_STOCKS.find((s) => s.symbol === item.symbol && Math.abs(s.price - Number(item.price)) < 0.01);
+                if (seedTw) item = { ...item, change: seedTw.change, pct: seedTw.pct, updatedAt: seedTw.updatedAt };
+              }
               if (item.market === "US" && item.extPrice === undefined) {
                 const seed = SEED_STOCKS.find((s) => s.symbol === item.symbol);
                 if (seed && seed.extPrice) {
@@ -1317,12 +1322,12 @@
         return `
           <div class="${spanCls} bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm px-3.5 py-3 transition-colors">
             <div class="flex items-center justify-between gap-1 mb-1">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="text-sm leading-none">${idx.flag}</span>
-                <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${idx.name}</span>
+              <div class="flex items-center gap-1 min-w-0">
+                <span class="text-xs leading-none shrink-0">${idx.flag}</span>
+                <span class="text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">${idx.name}</span>
                 ${linkHtml}
               </div>
-              <span class="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${idx.updatedAt}</span>
+              <span class="shrink-0 text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 whitespace-nowrap">${idx.updatedAt}</span>
             </div>
             <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
               <span class="text-lg sm:text-xl font-extrabold tracking-tight tabular-nums ${toneText}">${priceFmt}</span>
@@ -1918,14 +1923,52 @@
               } catch (err) {}
               return;
             }
+            if (idx.naverIndexCode) {
+              const parseNum = (v) => {
+                if (typeof v === "number") return v;
+                if (typeof v !== "string") return NaN;
+                return parseFloat(v.replace(/,/g, "").trim());
+              };
+              const naverUrl = `https://polling.finance.naver.com/api/realtime/domestic/index/${idx.naverIndexCode}`;
+              let nJson = await fetchJsonWithTimeout(naverUrl, 5000);
+              if (!nJson || !Array.isArray(nJson.datas) || !nJson.datas[0]) {
+                nJson = await fetchJsonViaPublicProxy(naverUrl);
+              }
+              const d = nJson && Array.isArray(nJson.datas) && nJson.datas[0];
+              if (d) {
+                const price = parseNum(d.closePrice);
+                let change = parseNum(d.compareToPreviousClosePrice);
+                let pct = parseNum(d.fluctuationsRatio);
+                const hi = parseNum(d.highPrice);
+                const lo = parseNum(d.lowPrice);
+                const dirCode = d.compareToPreviousPrice && String(d.compareToPreviousPrice.code || "");
+                if (!isNaN(change)) {
+                  if (dirCode === "5" || dirCode === "4") change = -Math.abs(change);
+                  else if (dirCode === "2" || dirCode === "1") change = Math.abs(change);
+                }
+                if (!isNaN(pct)) {
+                  if (change < 0) pct = -Math.abs(pct);
+                  else if (change > 0) pct = Math.abs(pct);
+                }
+                if (!isNaN(price) && price > 0) {
+                  idx.price = Number(price.toFixed(2));
+                  if (!isNaN(change)) idx.change = Number(change.toFixed(2));
+                  if (!isNaN(pct)) idx.pct = Number(pct.toFixed(2));
+                  if (!isNaN(hi) && hi > 0) idx.high = Number(hi.toFixed(2));
+                  if (!isNaN(lo) && lo > 0) idx.low = Number(lo.toFixed(2));
+                  idx.updatedAt = d.marketStatus === "OPEN" ? `盤中 ${timeStamp}` : `即時 ${timeStamp}`;
+                  updatedCount += 1;
+                  return;
+                }
+              }
+            }
             if (idx.twseChannel) {
               const twIdxUrl = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(idx.twseChannel)}&json=1&delay=0&_=${Date.now()}`;
               const twIdxJson = await fetchJsonViaPublicProxy(twIdxUrl);
               const item = twIdxJson && Array.isArray(twIdxJson.msgArray) && twIdxJson.msgArray[0];
               if (item) {
                 const prev = parseFloat(item.y);
-                let price = parseFloat(item.z);
-                if (isNaN(price)) price = prev;
+                const price = parseFloat(item.z);
                 const hi = parseFloat(item.h);
                 const lo = parseFloat(item.l);
                 if (!isNaN(price) && price > 0) {
@@ -1980,9 +2023,11 @@
             if (!targetStk) return;
             const prev = parseFloat(item.y);
             let price = parseFloat(item.z);
-            if (isNaN(price) && item.b) price = parseFloat(String(item.b).split("_")[0]);
-            if (isNaN(price) && item.a) price = parseFloat(String(item.a).split("_")[0]);
-            if (isNaN(price)) price = prev;
+            const nowMin = now.getHours() * 60 + now.getMinutes();
+            if (isNaN(price) && nowMin >= 540) {
+              if (item.b) price = parseFloat(String(item.b).split("_")[0]);
+              if (isNaN(price) && item.a) price = parseFloat(String(item.a).split("_")[0]);
+            }
             if (!isNaN(price) && price > 0) {
               const change = !isNaN(prev) ? Number((price - prev).toFixed(2)) : 0;
               const pct = (!isNaN(prev) && prev > 0) ? Number(((change / prev) * 100).toFixed(2)) : 0;
@@ -2084,6 +2129,7 @@
         renderMarketIndices();
         saveStocks();
         renderStocks();
+        refreshIcons();
         quoteStatusBadge.textContent = stampTag;
         if (!silent) {
           showQuoteFeedback(`已即時更新 ${updatedCount} 檔自選股報價（${timeStamp}）。`, "success");

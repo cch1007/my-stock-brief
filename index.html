@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>每日股市財經收集站 — Step 19 韓國 Naver 真即時＋手機排版修復版</title>
+  <title>每日股市財經收集站 — Step 20 極速 30 秒即時更新版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
@@ -64,9 +64,9 @@
             <i id="refresh-icon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
             <span>更新</span>
           </button>
-          <button id="auto-refresh-btn" type="button" aria-pressed="false" title="切換 60 秒自動更新" class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+          <button id="auto-refresh-btn" type="button" aria-pressed="false" title="切換 30 秒自動更新" class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
             <i data-lucide="timer" class="w-3.5 h-3.5"></i>
-            <span id="auto-refresh-label">60s 關</span>
+            <span id="auto-refresh-label">30s 關</span>
           </button>
           <button id="toggle-api-config-btn" type="button" aria-expanded="false" title="設定美股即時 API Key" class="inline-flex items-center justify-center w-8 h-8 text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition cursor-pointer" aria-label="報價設定">
             <i data-lucide="settings" class="w-4 h-4"></i>
@@ -199,7 +199,7 @@
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">每日股市財經收集站</h1>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v19</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v20</span>
             </div>
             <div id="today-date" class="text-xs text-slate-500 dark:text-slate-400">2026年12月3日</div>
           </div>
@@ -1833,19 +1833,27 @@
       const timeStamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
       const stampTag = `即時 ${timeStamp}`;
       let updatedCount = 0;
+      let gasSucceeded = false;
 
-      // 1. 若有填個人 Google Apps Script 網址，優先走專屬通道
+      // 1. 若有填個人 Google Apps Script 網址，優先走專屬高速通道（同時帶入台股 .TW 備援，免重設 GAS）
       if (gasBridgeUrl.trim() && /^https:\/\//i.test(gasBridgeUrl.trim())) {
         try {
-          const twSyms = stocks.filter((st) => st.market === "TW").map((st) => st.symbol).join(",");
-          const usSyms = [...stocks.filter((st) => st.market === "US").map((st) => st.symbol), ...marketIndices.map((idx) => idx.symbol)].join(",");
+          const twStockList = stocks.filter((st) => st.market === "TW");
+          const twSyms = twStockList.map((st) => st.symbol).join(",");
+          const twYahooFallback = twStockList.map((st) => `${st.symbol}.TW`);
+          const usSyms = [
+            ...stocks.filter((st) => st.market === "US").map((st) => st.symbol),
+            ...twYahooFallback,
+            ...marketIndices.map((idx) => idx.symbol)
+          ].join(",");
           const sep = gasBridgeUrl.includes("?") ? "&" : "?";
           const url = `${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}`;
-          const payload = await fetchJsonWithTimeout(url, 9000);
+          const payload = await fetchJsonWithTimeout(url, 10000);
           const quotes = (payload && payload.quotes) ? payload.quotes : payload;
-          if (quotes && typeof quotes === "object") {
+          if (quotes && typeof quotes === "object" && Object.keys(quotes).length > 0) {
+            gasSucceeded = true;
             stocks.forEach((stk) => {
-              const q = quotes[stk.symbol];
+              const q = quotes[stk.symbol] || quotes[`${stk.symbol}.TW`] || quotes[`${stk.symbol}.TWO`];
               if (q && typeof q.price === "number" && q.price > 0) {
                 stk.price = Number(q.price.toFixed(2));
                 stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
@@ -1857,9 +1865,12 @@
             marketIndices.forEach((idx) => {
               const q = quotes[idx.symbol];
               if (q && typeof q.price === "number" && q.price > 0) {
-                idx.price = Number(q.price.toFixed(2));
+                const newP = Number(q.price.toFixed(2));
+                idx.price = newP;
                 idx.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
                 idx.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
+                if (typeof idx.high === "number" && newP > idx.high) idx.high = newP;
+                if (typeof idx.low === "number" && newP < idx.low) idx.low = newP;
                 idx.updatedAt = stampTag;
                 updatedCount += 1;
               }
@@ -1868,8 +1879,8 @@
         } catch (err) {}
       }
 
-      // 1.5 免設定抓取置頂台韓大盤即時指數（台灣加權 tse_t00.tw / ^TWII、韓國 KOSPI ^KS11）
-      const pendingIndices = marketIndices.filter((idx) => idx.updatedAt !== stampTag);
+      // 1.5 免設定抓取置頂台韓大盤即時指數（若專屬通道已成功則跳過慢速公開中繼）
+      const pendingIndices = gasSucceeded ? [] : marketIndices.filter((idx) => idx.updatedAt !== stampTag);
       if (pendingIndices.length > 0) {
         await Promise.all(
           pendingIndices.map(async (idx) => {
@@ -2005,7 +2016,7 @@
       }
 
       // 2. 免設定預設通道：自動透過公開中繼抓取尚未更新的台股（證交所即時）與美股（Yahoo Finance）
-      const pendingTw = stocks.filter((st) => st.market === "TW" && st.updatedAt !== stampTag);
+      const pendingTw = gasSucceeded ? [] : stocks.filter((st) => st.market === "TW" && st.updatedAt !== stampTag);
       if (pendingTw.length > 0) {
         const channels = [];
         pendingTw.forEach((st) => {
@@ -2042,7 +2053,7 @@
         }
       }
 
-      const pendingUs = stocks.filter((st) => st.market === "US" && st.updatedAt !== stampTag);
+      const pendingUs = gasSucceeded ? [] : stocks.filter((st) => st.market === "US" && st.updatedAt !== stampTag);
       if (pendingUs.length > 0) {
         await Promise.all(
           pendingUs.map(async (stk) => {
@@ -2690,21 +2701,23 @@
     // ========== 事件綁定 ==========
     refreshQuotesBtn.addEventListener("click", () => refreshLiveQuotes());
 
-    autoRefreshBtn.addEventListener("click", () => {
-      isAutoRefreshOn = !isAutoRefreshOn;
+    function setAutoRefreshState(on, silentToast = false) {
+      isAutoRefreshOn = Boolean(on);
       autoRefreshBtn.setAttribute("aria-pressed", String(isAutoRefreshOn));
       if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
       if (isAutoRefreshOn) {
-        autoRefreshLabel.textContent = "60s 開";
+        autoRefreshLabel.textContent = "30s 開";
         autoRefreshBtn.classList.add("bg-emerald-50", "dark:bg-emerald-950/60", "text-emerald-700", "dark:text-emerald-300", "border-emerald-300", "dark:border-emerald-800");
-        autoRefreshTimer = setInterval(() => refreshLiveQuotes(), 60000);
-        showToast("已開啟 60 秒自動更新");
+        autoRefreshTimer = setInterval(() => refreshLiveQuotes({ silent: true }), 30000);
+        if (!silentToast) showToast("已開啟 30 秒自動更新");
       } else {
-        autoRefreshLabel.textContent = "60s 關";
+        autoRefreshLabel.textContent = "30s 關";
         autoRefreshBtn.classList.remove("bg-emerald-50", "dark:bg-emerald-950/60", "text-emerald-700", "dark:text-emerald-300", "border-emerald-300", "dark:border-emerald-800");
-        showToast("已關閉自動更新");
+        if (!silentToast) showToast("已關閉自動更新");
       }
-    });
+    }
+
+    autoRefreshBtn.addEventListener("click", () => setAutoRefreshState(!isAutoRefreshOn));
 
     toggleApiConfigBtn.addEventListener("click", () => {
       const hidden = apiConfigForm.classList.contains("hidden");
@@ -3333,6 +3346,7 @@
     refreshIcons();
     if (typeof window !== "undefined" && /^https?:/i.test(window.location.protocol)) {
       refreshLiveQuotes({ silent: true });
+      if (gasBridgeUrl.trim()) setAutoRefreshState(true, true);
     }
   </script>
 </body>

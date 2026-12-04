@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>每日股市財經收集站 — Step 22 零卡頓 10 秒穩定即時版</title>
+  <title>每日股市財經收集站 — Step 24 手機大字體護眼版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
@@ -29,6 +29,17 @@
     }
     .spinning {
       animation: spinSlow 0.9s linear infinite;
+    }
+    /* 手機版大字體護眼優化 */
+    @media (max-width: 640px) {
+      html { font-size: 17px; }
+      body { line-height: 1.5; }
+      .text-\[9px\] { font-size: 11px !important; line-height: 1.3 !important; }
+      .text-\[10px\] { font-size: 12px !important; line-height: 1.35 !important; }
+      .text-\[11px\] { font-size: 13px !important; line-height: 1.4 !important; }
+      .text-xs { font-size: 14px !important; line-height: 1.45 !important; }
+      .text-sm { font-size: 15.5px !important; line-height: 1.45 !important; }
+      input, select, textarea { font-size: 16px !important; }
     }
   </style>
 </head>
@@ -199,7 +210,7 @@
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">每日股市財經收集站</h1>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v22</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v24</span>
             </div>
             <div id="today-date" class="text-xs text-slate-500 dark:text-slate-400">2026年12月3日</div>
           </div>
@@ -367,7 +378,7 @@
 
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-3.5">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">新臺幣匯率 (USD/TWD)</span>
+            <div class="flex items-center gap-1.5 min-w-0"><span class="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate">新臺幣匯率</span><span id="chip-fx-live-time" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 tabular-nums"></span></div>
             <a href="https://money.udn.com/money/story/12509/9918384" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80" title="經濟日報" aria-label="前往經濟日報"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
           </div>
           <div class="flex items-baseline gap-2 mt-1.5">
@@ -382,7 +393,7 @@
 
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-3.5">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">美債 10 年殖利率</span>
+            <div class="flex items-center gap-1.5 min-w-0"><span class="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate">美債 10 年殖利率</span><span id="chip-us10y-live-time" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 tabular-nums"></span></div>
             <a href="https://tradingeconomics.com/united-states/government-bond-yield" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80" title="Trading Economics" aria-label="前往 Trading Economics"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
           </div>
           <div class="flex items-baseline gap-2 mt-1.5">
@@ -1321,17 +1332,17 @@
           : "";
         return `
           <div class="${spanCls} bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm px-3.5 py-3 transition-colors">
-            <div class="flex items-center justify-between gap-1 mb-1">
+            <div class="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 mb-1.5">
               <div class="flex items-center gap-1 min-w-0">
-                <span class="text-xs leading-none shrink-0">${idx.flag}</span>
-                <span class="text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">${idx.name}</span>
+                <span class="text-sm leading-none shrink-0">${idx.flag}</span>
+                <span class="text-sm font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">${idx.name}</span>
                 ${linkHtml}
               </div>
-              <span class="shrink-0 text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 whitespace-nowrap">${idx.updatedAt}</span>
+              <span class="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">${idx.updatedAt}</span>
             </div>
-            <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-              <span class="text-lg sm:text-xl font-extrabold tracking-tight tabular-nums ${toneText}">${priceFmt}</span>
-              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-bold border tabular-nums ${toneBadge}">${arrow} ${chgFmt} (${pctStr})</span>
+            <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1.5">
+              <span class="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums ${toneText}">${priceFmt}</span>
+              <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-xs font-bold border tabular-nums ${toneBadge}">${arrow} ${chgFmt} (${pctStr})</span>
             </div>
             ${rangeHtml}
           </div>
@@ -1755,7 +1766,7 @@
 
               <div class="flex items-center justify-between gap-2 mt-2">
                 <div class="flex items-center gap-2">
-                  <span class="text-2xl font-bold tracking-tight ${colorCls}">
+                  <span class="text-3xl font-extrabold tracking-tight tabular-nums ${colorCls}">
                     ${currencyPrefix}${price.toLocaleString("zh-TW", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                   <span title="${escapeHtml(tech.reason)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${tech.cls}">
@@ -1847,7 +1858,9 @@
           const twSyms = twStockList.map((st) => st.symbol).join(",");
           const usSyms = [
             ...stocks.filter((st) => st.market === "US").map((st) => st.symbol),
-            ...marketIndices.map((idx) => idx.symbol)
+            ...marketIndices.map((idx) => idx.symbol),
+            "TWD=X",
+            "^TNX"
           ].join(",");
           const sep = gasBridgeUrl.includes("?") ? "&" : "?";
           const url = `${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}&_=${Date.now()}`;
@@ -1877,6 +1890,32 @@
                 updatedCount += 1;
               }
             });
+            // 即時更新新臺幣匯率（TWD=X）與美國 10 年期公債殖利率（^TNX）
+            const curChips = getCurrentDay() && getCurrentDay().chips;
+            let macroUpdated = false;
+            const qFx = quotes["TWD=X"];
+            if (curChips && qFx && typeof qFx.price === "number" && qFx.price > 15 && qFx.price < 60) {
+              curChips.usdTwd = Number(qFx.price.toFixed(3));
+              if (typeof qFx.change === "number") curChips.usdTwdChange = Number(qFx.change.toFixed(3));
+              const fxBadge = document.getElementById("chip-fx-live-time");
+              if (fxBadge) { fxBadge.textContent = timeStamp; fxBadge.classList.remove("hidden"); }
+              macroUpdated = true;
+              updatedCount += 1;
+            }
+            const qTnx = quotes["^TNX"];
+            if (curChips && qTnx && typeof qTnx.price === "number" && qTnx.price > 0 && qTnx.price < 20) {
+              curChips.us10y = Number(qTnx.price.toFixed(2));
+              if (typeof qTnx.change === "number") curChips.us10yChange = Number(qTnx.change.toFixed(2));
+              const tnxBadge = document.getElementById("chip-us10y-live-time");
+              if (tnxBadge) { tnxBadge.textContent = timeStamp; tnxBadge.classList.remove("hidden"); }
+              macroUpdated = true;
+              updatedCount += 1;
+            }
+            if (macroUpdated) {
+              saveArchive();
+              renderChips();
+              renderTrendChart();
+            }
           }
         } catch (err) {}
       }

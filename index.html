@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>每日股市財經收集站 — Step 13 互動技術線型與 KD 圖表版</title>
+  <title>每日股市財經收集站 — Step 15 免設定台美股即時報價版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
@@ -73,16 +73,24 @@
 
       <div id="quote-feedback-bar" class="hidden mb-3 text-xs rounded-xl px-3 py-2 border"></div>
 
-      <!-- 報價 API 設定 -->
-      <form id="api-config-form" class="hidden mb-3.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2" novalidate>
-        <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-          <i data-lucide="key-round" class="w-3.5 h-3.5 text-indigo-500"></i>
-          <span>美股即時報價 Key（Finnhub 免費版，選填）</span>
+      <!-- 報價 API 設定（Google Apps Script 台美股即時報價 + 選填 Finnhub） -->
+      <form id="api-config-form" class="hidden mb-3.5 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5" novalidate>
+        <div>
+          <label for="gas-url-input" class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+            <span>進階選填：Google Apps Script 專屬報價網址（預設已內建免設定抓取）</span>
+          </label>
+          <input id="gas-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-1.5 text-xs outline-none focus:border-indigo-500" />
         </div>
-        <div class="flex flex-wrap gap-2">
-          <label for="finnhub-key-input" class="sr-only">Finnhub API Key</label>
-          <input id="finnhub-key-input" type="text" placeholder="貼上 Finnhub API Key（僅存於本機）" class="flex-1 min-w-[200px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-1.5 text-xs outline-none focus:border-indigo-500" />
-          <button type="submit" class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-1.5 transition cursor-pointer">儲存</button>
+        <div>
+          <label for="finnhub-key-input" class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+            <i data-lucide="key-round" class="w-3 h-3"></i>
+            <span>備用：美股 Finnhub API Key（選填）</span>
+          </label>
+          <div class="flex flex-wrap gap-2">
+            <input id="finnhub-key-input" type="text" placeholder="選填 Finnhub API Key" class="flex-1 min-w-[200px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-1.5 text-xs outline-none focus:border-indigo-500" />
+            <button type="submit" class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-1.5 transition cursor-pointer">儲存</button>
+          </div>
         </div>
       </form>
 
@@ -184,7 +192,7 @@
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">每日股市財經收集站</h1>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v13</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">v15</span>
             </div>
             <div id="today-date" class="text-xs text-slate-500 dark:text-slate-400">2026年12月3日</div>
           </div>
@@ -683,6 +691,7 @@
     const CALENDAR_STORAGE_KEY = "daily_market_brief_v6_calendar";
     const STOCKS_STORAGE_KEY = "daily_market_brief_v11_stocks";
     const FINNHUB_KEY_STORAGE = "daily_market_brief_finnhub_key";
+    const GAS_URL_STORAGE = "daily_market_brief_gas_url";
     const THEME_STORAGE_KEY = "daily_market_brief_theme";
     const DEFAULT_DATE = "2026-12-03";
     const REFERENCE_TODAY = "2026-12-04";
@@ -941,6 +950,7 @@
     let calendarEvents = [];
     let stocks = [];
     let finnhubKey = "";
+    let gasBridgeUrl = "";
     let editingStockId = null;
     let autoRefreshTimer = null;
     let isAutoRefreshOn = false;
@@ -972,6 +982,7 @@
     const quoteFeedbackBar = document.getElementById("quote-feedback-bar");
     const apiConfigForm = document.getElementById("api-config-form");
     const finnhubKeyInput = document.getElementById("finnhub-key-input");
+    const gasUrlInput = document.getElementById("gas-url-input");
     const stockForm = document.getElementById("stock-form");
     const stockSymbolInput = document.getElementById("stock-symbol-input");
     const stockNameInput = document.getElementById("stock-name-input");
@@ -1173,6 +1184,8 @@
 
     function loadFinnhubKey() { try { return localStorage.getItem(FINNHUB_KEY_STORAGE) || ""; } catch (err) { return ""; } }
     function saveFinnhubKey(val) { try { localStorage.setItem(FINNHUB_KEY_STORAGE, val); } catch (err) {} }
+    function loadGasUrl() { try { return localStorage.getItem(GAS_URL_STORAGE) || ""; } catch (err) { return ""; } }
+    function saveGasUrl(val) { try { localStorage.setItem(GAS_URL_STORAGE, val); } catch (err) {} }
 
     function loadTheme() { try { return localStorage.getItem(THEME_STORAGE_KEY) === "dark"; } catch (err) { return false; } }
     function saveTheme(dark) { try { localStorage.setItem(THEME_STORAGE_KEY, dark ? "dark" : "light"); } catch (err) {} }
@@ -1600,32 +1613,138 @@
       refreshIcons();
     }
 
-    async function refreshLiveQuotes() {
+    async function fetchJsonWithTimeout(url, timeoutMs = 8000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (err) {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchJsonViaPublicProxy(targetUrl) {
+      const encoded = encodeURIComponent(targetUrl);
+      const rawData = await fetchJsonWithTimeout(`https://api.allorigins.win/raw?url=${encoded}`, 8500);
+      if (rawData) return rawData;
+      const wrapped = await fetchJsonWithTimeout(`https://api.allorigins.win/get?url=${encoded}`, 8500);
+      if (wrapped && typeof wrapped.contents === "string") {
+        try { return JSON.parse(wrapped.contents); } catch (err) { return null; }
+      }
+      return null;
+    }
+
+    async function refreshLiveQuotes(options = {}) {
+      const silent = Boolean(options && options.silent);
       refreshIcon.classList.add("spinning");
       refreshQuotesBtn.disabled = true;
-      quoteStatusBadge.textContent = "更新中...";
+      if (!silent) quoteStatusBadge.textContent = "更新中...";
 
       const now = new Date();
       const timeStamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const stampTag = `即時 ${timeStamp}`;
       let updatedCount = 0;
 
-      if (finnhubKey.trim()) {
-        const key = encodeURIComponent(finnhubKey.trim());
-        const usStocks = stocks.filter((s) => s.market === "US");
-        await Promise.all(
-          usStocks.map(async (stk) => {
-            try {
-              const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(stk.symbol)}&token=${key}`);
-              if (!res.ok) return;
-              const data = await res.json();
-              if (data && typeof data.c === "number" && data.c > 0) {
-                stk.price = Number(data.c.toFixed(2));
-                stk.change = typeof data.d === "number" ? Number(data.d.toFixed(2)) : 0;
-                stk.pct = typeof data.dp === "number" ? Number(data.dp.toFixed(2)) : 0;
-                stk.updatedAt = timeStamp;
+      // 1. 若有填個人 Google Apps Script 網址，優先走專屬通道
+      if (gasBridgeUrl.trim() && /^https:\/\//i.test(gasBridgeUrl.trim())) {
+        try {
+          const twSyms = stocks.filter((st) => st.market === "TW").map((st) => st.symbol).join(",");
+          const usSyms = stocks.filter((st) => st.market === "US").map((st) => st.symbol).join(",");
+          const sep = gasBridgeUrl.includes("?") ? "&" : "?";
+          const url = `${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}`;
+          const payload = await fetchJsonWithTimeout(url, 9000);
+          const quotes = (payload && payload.quotes) ? payload.quotes : payload;
+          if (quotes && typeof quotes === "object") {
+            stocks.forEach((stk) => {
+              const q = quotes[stk.symbol];
+              if (q && typeof q.price === "number" && q.price > 0) {
+                stk.price = Number(q.price.toFixed(2));
+                stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
+                stk.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
+                stk.updatedAt = stampTag;
                 updatedCount += 1;
               }
-            } catch (err) {}
+            });
+          }
+        } catch (err) {}
+      }
+
+      // 2. 免設定預設通道：自動透過公開中繼抓取尚未更新的台股（證交所即時）與美股（Yahoo Finance）
+      const pendingTw = stocks.filter((st) => st.market === "TW" && st.updatedAt !== stampTag);
+      if (pendingTw.length > 0) {
+        const channels = [];
+        pendingTw.forEach((st) => {
+          channels.push(`tse_${st.symbol}.tw`);
+          channels.push(`otc_${st.symbol}.tw`);
+        });
+        const twTarget = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(channels.join("|"))}&json=1&delay=0&_=${Date.now()}`;
+        const twJson = await fetchJsonViaPublicProxy(twTarget);
+        if (twJson && Array.isArray(twJson.msgArray)) {
+          const seen = new Set();
+          twJson.msgArray.forEach((item) => {
+            const sym = String(item.c || "").toUpperCase();
+            if (!sym || seen.has(sym)) return;
+            const targetStk = pendingTw.find((s) => s.symbol === sym);
+            if (!targetStk) return;
+            const prev = parseFloat(item.y);
+            let price = parseFloat(item.z);
+            if (isNaN(price) && item.b) price = parseFloat(String(item.b).split("_")[0]);
+            if (isNaN(price) && item.a) price = parseFloat(String(item.a).split("_")[0]);
+            if (isNaN(price)) price = prev;
+            if (!isNaN(price) && price > 0) {
+              const change = !isNaN(prev) ? Number((price - prev).toFixed(2)) : 0;
+              const pct = (!isNaN(prev) && prev > 0) ? Number(((change / prev) * 100).toFixed(2)) : 0;
+              targetStk.price = Number(price.toFixed(2));
+              targetStk.change = change;
+              targetStk.pct = pct;
+              targetStk.updatedAt = stampTag;
+              seen.add(sym);
+              updatedCount += 1;
+            }
+          });
+        }
+      }
+
+      const pendingUs = stocks.filter((st) => st.market === "US" && st.updatedAt !== stampTag);
+      if (pendingUs.length > 0) {
+        await Promise.all(
+          pendingUs.map(async (stk) => {
+            const usTarget = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(stk.symbol)}?interval=1d&range=1d&_=${Date.now()}`;
+            const usJson = await fetchJsonViaPublicProxy(usTarget);
+            const meta = usJson && usJson.chart && usJson.chart.result && usJson.chart.result[0] && usJson.chart.result[0].meta;
+            if (meta && typeof meta.regularMarketPrice === "number" && meta.regularMarketPrice > 0) {
+              const price = meta.regularMarketPrice;
+              const prev = meta.chartPreviousClose || meta.previousClose || price;
+              const change = Number((price - prev).toFixed(2));
+              const pct = prev > 0 ? Number(((change / prev) * 100).toFixed(2)) : 0;
+              stk.price = Number(price.toFixed(2));
+              stk.change = change;
+              stk.pct = pct;
+              stk.updatedAt = stampTag;
+              updatedCount += 1;
+            }
+          })
+        );
+      }
+
+      // 3. 備用：若有填 Finnhub Key 且美股仍未更新，補抓美股即時報價
+      if (finnhubKey.trim()) {
+        const key = encodeURIComponent(finnhubKey.trim());
+        const stillPendingUs = stocks.filter((st) => st.market === "US" && st.updatedAt !== stampTag);
+        await Promise.all(
+          stillPendingUs.map(async (stk) => {
+            const data = await fetchJsonWithTimeout(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(stk.symbol)}&token=${key}`, 8000);
+            if (data && typeof data.c === "number" && data.c > 0) {
+              stk.price = Number(data.c.toFixed(2));
+              stk.change = typeof data.d === "number" ? Number(data.d.toFixed(2)) : 0;
+              stk.pct = typeof data.dp === "number" ? Number(data.dp.toFixed(2)) : 0;
+              stk.updatedAt = stampTag;
+              updatedCount += 1;
+            }
           })
         );
       }
@@ -1636,15 +1755,14 @@
       if (updatedCount > 0) {
         saveStocks();
         renderStocks();
-        quoteStatusBadge.textContent = `已更新 ${timeStamp}`;
-        showQuoteFeedback(`已更新 ${updatedCount} 檔美股即時報價（${timeStamp}）。`, "success");
-        showToast(`已更新 ${updatedCount} 檔報價`);
-      } else if (!finnhubKey.trim()) {
-        quoteStatusBadge.textContent = "12/03 收盤";
-        showQuoteFeedback("點齒輪設定 Finnhub 免費 Key 可抓美股即時報價，或點卡片筆圖示手動更新。", "info");
-      } else {
+        quoteStatusBadge.textContent = stampTag;
+        if (!silent) {
+          showQuoteFeedback(`已即時更新 ${updatedCount} 檔自選股報價（${timeStamp}）。`, "success");
+          showToast(`已更新 ${updatedCount} 檔即時報價`);
+        }
+      } else if (!silent) {
         quoteStatusBadge.textContent = `重試 ${timeStamp}`;
-        showQuoteFeedback("暫時無法取得外部報價，已保留現有價格。", "info");
+        showQuoteFeedback("暫時無法連線取得即時報價（公開中繼可能忙碌），請稍後再按「更新」，或在齒輪設定個人 Apps Script 網址。", "info");
       }
     }
 
@@ -2217,17 +2335,19 @@
       const hidden = apiConfigForm.classList.contains("hidden");
       apiConfigForm.classList.toggle("hidden", !hidden);
       toggleApiConfigBtn.setAttribute("aria-expanded", String(hidden));
-      if (hidden) finnhubKeyInput.value = finnhubKey;
+      if (hidden) { gasUrlInput.value = gasBridgeUrl; finnhubKeyInput.value = finnhubKey; }
     });
 
     apiConfigForm.addEventListener("submit", (event) => {
       event.preventDefault();
+      gasBridgeUrl = gasUrlInput.value.trim();
       finnhubKey = finnhubKeyInput.value.trim();
+      saveGasUrl(gasBridgeUrl);
       saveFinnhubKey(finnhubKey);
       apiConfigForm.classList.add("hidden");
       toggleApiConfigBtn.setAttribute("aria-expanded", "false");
-      showToast(finnhubKey ? "已儲存 API Key" : "已清除 API Key");
-      if (finnhubKey) refreshLiveQuotes();
+      showToast((gasBridgeUrl || finnhubKey) ? "已儲存即時報價設定，立即更新..." : "已清除報價設定");
+      if (gasBridgeUrl || finnhubKey) refreshLiveQuotes();
     });
 
     toggleStockFormBtn.addEventListener("click", () => {
@@ -2816,6 +2936,7 @@
     calendarEvents = loadCalendar();
     stocks = loadStocks();
     finnhubKey = loadFinnhubKey();
+    gasBridgeUrl = loadGasUrl();
     if (!archive[currentDate]) {
       const dates = Object.keys(archive).sort((a, b) => b.localeCompare(a));
       currentDate = dates[0] || DEFAULT_DATE;
@@ -2830,6 +2951,9 @@
     applyTheme(loadTheme());
     render();
     refreshIcons();
+    if (typeof window !== "undefined" && /^https?:/i.test(window.location.protocol)) {
+      refreshLiveQuotes({ silent: true });
+    }
   </script>
 </body>
 </html>

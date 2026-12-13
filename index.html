@@ -161,7 +161,7 @@
             <a href="#sec-calendar" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">重要經濟數據</a>
           </nav>
           <div id="hub-bg-coverage" class="hidden lg:block text-[11px] text-slate-500 dark:text-slate-400 truncate shrink-0">
-            智慧節能待命：大盤與自選 10s｜ETF 盤中分層・休市停更｜快訊籌碼 06/18/22 點同步
+            智慧節能：開盤 10s 報價（TSM/NVDA 含盤前盤後）・休市停更｜籌碼 06/18/22 點同步
           </div>
         </div>
       </div>
@@ -997,7 +997,7 @@
       { id: "stk-00663L", symbol: "00663L", name: "國泰臺灣加權正2", market: "TW", price: 60.45, change: -8.95, pct: -12.90, targetPrice: 85, stopPrice: 58, shares: 0, avgCost: 0, ma5: 67.28, ma20: 71.78, ma60: 93.30, rsi14: 34.5, k9: 28.4, d9: 38.2, updatedAt: "12/11 收盤" },
       { id: "stk-0050", symbol: "0050", name: "元大台灣50", market: "TW", price: 86.15, change: -4.95, pct: -5.43, targetPrice: 102, stopPrice: 84, shares: 0, avgCost: 0, ma5: 90.13, ma20: 91.80, ma60: 99.50, rsi14: 36.8, k9: 31.2, d9: 40.5, updatedAt: "12/11 收盤" },
       { id: "stk-NVDA", symbol: "NVDA", name: "NVIDIA 輝達", market: "US", price: 127.53, change: 1.96, pct: 1.56, extLabel: "盤後", extPrice: 128.29, extChange: 0.76, extPct: 0.60, targetPrice: 160, stopPrice: 120, shares: 0, avgCost: 0, ma5: 129.0, ma20: 145.5, ma60: 185.0, rsi14: 38.5, k9: 42.0, d9: 46.5, updatedAt: "12/11 收盤" },
-      { id: "stk-TSM", symbol: "TSM", name: "台積電 ADR", market: "US", price: 330.97, change: 6.67, pct: 2.06, extLabel: "盤後", extPrice: 331.97, extChange: 1.00, extPct: 0.30, targetPrice: 380, stopPrice: 315, shares: 0, avgCost: 0, ma5: 334.9, ma20: 352.0, ma60: 390.5, rsi14: 44.0, k9: 48.5, d9: 52.0, updatedAt: "12/11 收盤" }
+      { id: "stk-TSM", symbol: "TSM", name: "台積電 ADR", market: "US", price: 330.97, change: 6.71, pct: 2.07, extLabel: "盤後", extPrice: 331.97, extChange: 1.00, extPct: 0.30, targetPrice: 380, stopPrice: 315, shares: 0, avgCost: 0, ma5: 334.9, ma20: 352.0, ma60: 390.5, rsi14: 44.0, k9: 48.5, d9: 52.0, updatedAt: "12/11 收盤" }
     ];
 
     const SEED_ARCHIVE = {
@@ -1279,7 +1279,7 @@
         const absChg = Math.abs(chg).toFixed(2);
         const absPct = Math.abs(pct).toFixed(2);
         const mobSubMeta = (stk.market === "US" && Number(stk.extPrice) > 0)
-          ? `<span class="truncate text-[10px] font-semibold ${dirColor(Number(stk.extChange) || 0)}">盤後 $${Number(stk.extPrice).toFixed(2)}</span>`
+          ? `<span class="truncate text-[10px] font-semibold ${dirColor(Number(stk.extChange) || 0)}">${escapeHtml(stk.extLabel || "盤後")} $${Number(stk.extPrice).toFixed(2)}</span>`
           : (Number(stk.shares) > 0 && Number(stk.avgCost) > 0)
             ? (() => {
                 const roi = ((price - stk.avgCost) / stk.avgCost) * 100;
@@ -1731,10 +1731,6 @@
             stk.extChange = typeof q.extChange === "number" ? Number(q.extChange.toFixed(2)) : 0;
             stk.extPct = typeof q.extPct === "number" ? Number(q.extPct.toFixed(2)) : 0;
             stk.extLabel = q.extLabel || "盤後";
-          } else if (q.extPrice === 0) {
-            stk.extPrice = 0;
-            stk.extChange = 0;
-            stk.extPct = 0;
           }
           stk.updatedAt = timeStamp;
           count++;
@@ -1773,18 +1769,57 @@
       return { count, macroChanged };
     }
 
+    const EXT_AFTER_HOURS_SYMS = new Set(["TSM", "NVDA"]);
+    function getActiveMarketFlags() {
+      const twNow = new Date(Date.now() + 8 * 3600000);
+      const d = twNow.getUTCDay(), m = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+      return {
+        twOpen: (d >= 1 && d <= 5 && m >= 535 && m <= 815),
+        krOpen: (d >= 1 && d <= 5 && m >= 475 && m <= 875),
+        txfOpen: (d >= 1 && d <= 5 && m >= 520 && m <= 830) || (d >= 1 && d <= 5 && m >= 895) || (d >= 2 && d <= 6 && m <= 305),
+        usRegularOpen: (d >= 1 && d <= 5 && m >= 1285) || (d >= 2 && d <= 6 && m <= 305),
+        usExtOpen: (d >= 1 && d <= 5 && m >= 955) || (d >= 2 && d <= 6 && m <= 545),
+        macroOpen: (d >= 2 && d <= 5) || (d === 1 && m >= 360) || (d === 6 && m <= 305)
+      };
+    }
+
     async function refreshLiveQuotes(options = {}) {
       if (isLiveRefreshing || !gasBridgeUrl.trim()) return;
-      isLiveRefreshing = true;
       const silent = Boolean(options.silent);
+      const mk = getActiveMarketFlags();
+      let twList = [], usList = [];
+      if (silent) {
+        if (mk.twOpen) twList = stocks.filter((s) => s.market === "TW").map((s) => s.symbol);
+        stocks.filter((s) => s.market === "US").forEach((s) => {
+          const isExtSym = EXT_AFTER_HOURS_SYMS.has(String(s.symbol || "").toUpperCase());
+          if ((isExtSym && mk.usExtOpen) || (!isExtSym && mk.usRegularOpen)) usList.push(s.symbol);
+        });
+        marketIndices.forEach((i) => {
+          if (i.symbol === "^TWII" && mk.twOpen) usList.push(i.symbol);
+          else if (i.symbol === "^KS11" && mk.krOpen) usList.push(i.symbol);
+          else if (i.symbol === "TXF" && mk.txfOpen) usList.push(i.symbol);
+        });
+        if (mk.macroOpen) usList.push("TWD=X", "^TNX", "^VIX");
+        if (twList.length === 0 && usList.length === 0) {
+          const badge = document.getElementById("quote-status-badge");
+          if (badge) badge.textContent = "休市暫停";
+          return;
+        }
+      } else {
+        twList = stocks.filter((s) => s.market === "TW").map((s) => s.symbol);
+        usList = [...stocks.filter((s) => s.market === "US").map((s) => s.symbol), ...marketIndices.map((i) => i.symbol), "TWD=X", "^TNX", "^VIX"];
+      }
+
+      isLiveRefreshing = true;
       const icon = document.getElementById("refresh-icon");
       icon.classList.add("spinning");
       try {
         const { timeStamp } = getTaiwanTimeParts();
-        const twSyms = stocks.filter((s) => s.market === "TW").map((s) => s.symbol).join(",");
-        const usSyms = [...stocks.filter((s) => s.market === "US").map((s) => s.symbol), ...marketIndices.map((i) => i.symbol), "TWD=X", "^TNX", "^VIX"].join(",");
+        const twSyms = twList.join(",");
+        const usSyms = usList.join(",");
         const sep = gasBridgeUrl.includes("?") ? "&" : "?";
-        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}&_=${Date.now()}`, 9500);
+        const forceParam = silent ? "" : "&force=1";
+        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}${forceParam}&_=${Date.now()}`, 9500);
         if (payload && payload.quotes) {
           const { count, macroChanged } = applyQuotesPayload(payload.quotes, timeStamp);
           if (count > 0) {
@@ -4035,10 +4070,36 @@
   var us = (p.us || "").split(",").map(function(s){return s.trim().toUpperCase();}).filter(function(s){return /^[A-Z0-9^.=_-]{1,12}$/.test(s);}).slice(0, 20);
   var q = {}, chips = {}, tech = {}, news = [], etfList = [], etfDetail = null;
   var h = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "zh-TW,zh;q=0.9,en-US;q=0.8"};
+  var nsqH = {"User-Agent": h["User-Agent"], "Accept": "application/json, text/plain, */*", "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"};
   function n(v){return typeof v==="number"?v:(typeof v==="string"?parseFloat(v.replace(/,/g,"").replace(/\\+/g,"").trim()):NaN);}
 
-  // Mode: etf_list -> 同步證交所上市與櫃買上櫃最新 ETF 清單
+  // 伺服器端快取（CacheService）：大幅降低重複刷新與多裝置連線的 UrlFetchApp 用量
+  var cache = CacheService.getScriptCache();
+  var bypassCache = String(p.nocache || "") === "1";
+  function makeCacheKey(prefix, raw) {
+    var s = prefix + ":" + raw;
+    if (s.length <= 220) return s;
+    var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s);
+    return prefix + ":" + digest.map(function(b){ return ("0" + ((b + 256) % 256).toString(16)).slice(-2); }).join("");
+  }
+  function cacheGet(key) {
+    if (bypassCache) return null;
+    try { return cache.get(key); } catch(err) { return null; }
+  }
+  function cachePut(key, jsonStr, ttlSec) {
+    try {
+      if (jsonStr && jsonStr.length < 95000) cache.put(key, jsonStr, ttlSec);
+    } catch(err) {}
+  }
+  function jsonOut(str) {
+    return ContentService.createTextOutput(str).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // Mode: etf_list -> 同步證交所上市與櫃買上櫃最新 ETF 清單（快取 5 分鐘）
   if (mode === "etf_list") {
+    var ckList = "v10:etf_list";
+    var hitList = cacheGet(ckList);
+    if (hitList) return jsonOut(hitList);
     var reqsL = [
       {url:"https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", muteHttpExceptions:true, headers:h},
       {url:"https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes", muteHttpExceptions:true, headers:h}
@@ -4056,15 +4117,20 @@
         if (/^00\\d{2,4}[A-Z]?$/.test(c)) etfList.push({code:c, name:String(r.CompanyName||"").trim(), market:"上櫃", price:n(r.Close)||0, vol:Math.round((n(r.TradingShares)||0)/1000)});
       });
     } catch(err){}
-    return ContentService.createTextOutput(JSON.stringify({etfList: etfList, updated: new Date().toISOString()})).setMimeType(ContentService.MimeType.JSON);
+    var outList = JSON.stringify({etfList: etfList, updated: new Date().toISOString()});
+    if (etfList.length > 0) cachePut(ckList, outList, 300);
+    return jsonOut(outList);
   }
 
   // Mode: etf_detail -> 抓單檔 ETF 近10日三大法人買賣超與配息（FinMind）
   if (mode === "etf_detail" && p.code) {
     var code = String(p.code).trim().toUpperCase();
     if (!/^[0-9A-Z]{2,8}$/.test(code)) {
-      return ContentService.createTextOutput(JSON.stringify({etfDetail: null, error: "invalid_code"})).setMimeType(ContentService.MimeType.JSON);
+      return jsonOut(JSON.stringify({etfDetail: null, error: "invalid_code"}));
     }
+    var ckDet = "v10:etf_detail:" + code;
+    var hitDet = cacheGet(ckDet);
+    if (hitDet) return jsonOut(hitDet);
     var d30 = new Date(Date.now() - 35*86400000);
     var sd30 = d30.getUTCFullYear()+"-"+String(d30.getUTCMonth()+1).padStart(2,"0")+"-"+String(d30.getUTCDate()).padStart(2,"0");
     var d2y = new Date(Date.now() - 730*86400000);
@@ -4094,42 +4160,51 @@
       });
     } catch(err){}
     etfDetail = {code: code, chips: instArr, dividends: divs};
-    return ContentService.createTextOutput(JSON.stringify({etfDetail: etfDetail})).setMimeType(ContentService.MimeType.JSON);
+    var outDet = JSON.stringify({etfDetail: etfDetail});
+    cachePut(ckDet, outDet, 300);
+    return jsonOut(outDet);
   }
 
-  // Investing.com 熱門美股對應路徑（盤前／盤後報價交叉比對）
-  var INV_MAP = {
-    "NVDA": "https://www.investing.com/equities/nvidia-corp",
-    "TSM": "https://www.investing.com/equities/taiwan-semicond.manufacturing-co",
-    "AAPL": "https://www.investing.com/equities/apple-computer-inc",
-    "MSFT": "https://www.investing.com/equities/microsoft-corp",
-    "TSLA": "https://www.investing.com/equities/tesla-motors",
-    "AMD": "https://www.investing.com/equities/adv-micro-device",
-    "AVGO": "https://www.investing.com/equities/avago-technologies",
-    "AMZN": "https://www.investing.com/equities/amazon-com-inc",
-    "GOOGL": "https://www.investing.com/equities/google-inc",
-    "META": "https://www.investing.com/equities/facebook-inc"
-  };
+  // 各市場開盤時段判斷（台灣時間 UTC+8）：僅開盤時段自動抓即時報價；手動更新（force=1）或 mode=full 全放行
+  var forceAll = (String(p.force || "") === "1" || mode === "full");
+  var twNow = new Date(Date.now() + 8*3600000);
+  var twDay = twNow.getUTCDay(), twMin = twNow.getUTCHours()*60 + twNow.getUTCMinutes();
+  var isTwOpen = forceAll || (twDay >= 1 && twDay <= 5 && twMin >= 535 && twMin <= 815); // 08:55-13:35
+  var isKrOpen = forceAll || (twDay >= 1 && twDay <= 5 && twMin >= 475 && twMin <= 875); // 07:55-14:35
+  var isTxfDay = (twDay >= 1 && twDay <= 5 && twMin >= 520 && twMin <= 830);              // 08:40-13:50
+  var isTxfNight = (twDay >= 1 && twDay <= 5 && twMin >= 895) || (twDay >= 2 && twDay <= 6 && twMin <= 305); // 14:55-05:05
+  var isTxfOpen = forceAll || isTxfDay || isTxfNight;
+  var isUsRegularOpen = forceAll || (twDay >= 1 && twDay <= 5 && twMin >= 1285) || (twDay >= 2 && twDay <= 6 && twMin <= 305); // 21:25-05:05 (含夏冬令)
+  var isUsExtOpen = forceAll || (twDay >= 1 && twDay <= 5 && twMin >= 955) || (twDay >= 2 && twDay <= 6 && twMin <= 545);      // 15:55-09:05 (盤前+盤中+盤後)
+  var isMacroOpen = forceAll || (twDay >= 2 && twDay <= 5) || (twDay === 1 && twMin >= 360) || (twDay === 6 && twMin <= 305);  // 週一06:00-週六05:05
+
+  // 僅 TSM 與 NVDA 需要抓盤前／盤後價格；其他美股僅於正規開盤時報價
+  var EXT_SYMS = { "TSM": true, "NVDA": true };
+
+  // 報價／完整資料快取檢查（即時報價 10 秒；full 籌碼快訊 3 分鐘）
+  var ckMain = makeCacheKey(mode === "full" ? "v10:full" : "v10:q", (forceAll ? "F:" : "A:") + tw.join(",") + "|" + us.join(","));
+  var hitMain = cacheGet(ckMain);
+  if (hitMain) return jsonOut(hitMain);
+
   var GF_EXCH = { "TSM": "NYSE", "BRK.B": "NYSE", "JPM": "NYSE", "V": "NYSE", "MA": "NYSE", "KO": "NYSE" };
 
-  // 1. 即時報價：台股、韓國KOSPI、台指期近月（日／夜盤自動偵測）、美股（Investing＋Google＋Yahoo）
+  // 1. 即時報價：僅抓取目前開盤市場（TSM/NVDA 含盤前盤後；其他僅開盤時報價）
   var reqs = [], tags = [], twCh = [];
-  if (us.indexOf("^TWII")>=0) twCh.push("tse_t00.tw");
-  tw.forEach(function(s){twCh.push("tse_"+s+".tw","otc_"+s+".tw");});
+  if (isTwOpen) {
+    if (us.indexOf("^TWII")>=0) twCh.push("tse_t00.tw");
+    tw.forEach(function(s){twCh.push("tse_"+s+".tw","otc_"+s+".tw");});
+  }
   if (twCh.length) {
     reqs.push({url:"https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch="+encodeURIComponent(twCh.join("|"))+"&json=1&delay=0",muteHttpExceptions:true,headers:h});
     tags.push({t:"TW"});
   }
-  if (us.indexOf("^KS11")>=0) {
+  if (isKrOpen && us.indexOf("^KS11")>=0) {
     reqs.push({url:"https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI",muteHttpExceptions:true,headers:h});
     tags.push({t:"KR"});
   }
-  if (us.indexOf("TXF")>=0) {
-    var twNow = new Date(Date.now() + 8*3600000);
-    var twDay = twNow.getUTCDay(), twMin = twNow.getUTCHours()*60 + twNow.getUTCMinutes();
-    var isDaySession = (twDay >= 1 && twDay <= 5 && twMin >= 525 && twMin <= 840);
-    var primaryMkt = isDaySession ? "0" : "1";
-    var fallbackMkt = isDaySession ? "1" : "0";
+  if (isTxfOpen && us.indexOf("TXF")>=0) {
+    var primaryMkt = isTxfDay ? "0" : "1";
+    var fallbackMkt = isTxfDay ? "1" : "0";
     reqs.push({url:"https://mis.taifex.com.tw/futures/api/getQuoteList",method:"post",contentType:"application/json",muteHttpExceptions:true,headers:h,payload:JSON.stringify({MarketType:primaryMkt,SymbolType:"F",KindID:"1",CID:"TXF",ExpireMonth:"",RowSize:"全部",PageNo:"",SortColumn:"",AscDesc:"A"})});
     tags.push({t:"TXF", prio:1});
     reqs.push({url:"https://mis.taifex.com.tw/futures/api/getQuoteList",method:"post",contentType:"application/json",muteHttpExceptions:true,headers:h,payload:JSON.stringify({MarketType:fallbackMkt,SymbolType:"F",KindID:"1",CID:"TXF",ExpireMonth:"",RowSize:"全部",PageNo:"",SortColumn:"",AscDesc:"A"})});
@@ -4138,22 +4213,31 @@
   us.forEach(function(s){
     if(s==="^TWII"||s==="^KS11"||s==="TXF"||/\\.TWO?$/.test(s)) return;
     var isM=(s==="TWD=X"||s==="^TNX"||s==="^VIX");
-    var qs=isM?"interval=1d&range=5d":"interval=5m&range=5d&includePrePost=true";
+    var wantExt = !!EXT_SYMS[s];
+    if (isM) {
+      if (!isMacroOpen) return;
+    } else if (wantExt) {
+      if (!isUsExtOpen) return;
+    } else {
+      if (!isUsRegularOpen) return;
+    }
+    var qs=(isM || !wantExt)?"interval=1d&range=5d":"interval=5m&range=5d&includePrePost=true";
     reqs.push({url:"https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(s)+"?"+qs,muteHttpExceptions:true,headers:h});
-    tags.push({t:"US",s:s,isM:isM});
-    if (!isM) {
-      if (INV_MAP[s]) {
-        reqs.push({url:INV_MAP[s], muteHttpExceptions:true, headers:h});
-        tags.push({t:"US_INV", s:s});
-      }
+    tags.push({t:"US",s:s,isM:isM,wantExt:wantExt});
+    if (!isM && wantExt) {
+      reqs.push({url:"https://api.nasdaq.com/api/quote/"+encodeURIComponent(s)+"/info?assetclass=stocks", muteHttpExceptions:true, headers:nsqH});
+      tags.push({t:"US_NSQ", s:s});
       var ex = GF_EXCH[s] || "NASDAQ";
       reqs.push({url:"https://www.google.com/finance/quote/"+encodeURIComponent(s)+":"+ex, muteHttpExceptions:true, headers:h});
       tags.push({t:"US_GF", s:s});
     }
   });
+  if (!reqs.length && mode !== "full") {
+    return jsonOut(JSON.stringify({quotes:{}, marketClosed:true}));
+  }
 
   var resList = reqs.length ? UrlFetchApp.fetchAll(reqs) : [];
-  var invExt = {}, gfExt = {}, txfParsed = {};
+  var nsqExt = {}, gfExt = {}, txfParsed = {};
 
   for (var i=0; i<resList.length; i++) {
     try {
@@ -4210,7 +4294,7 @@
           var uc = +(up - pv2).toFixed(3), upct = pv2 ? +((uc / pv2) * 100).toFixed(2) : 0;
           var item = {price:+up.toFixed(2), change:+uc.toFixed(2), pct:upct, high:meta.regularMarketDayHigh||up, low:meta.regularMarketDayLow||up};
 
-          if (!tg.isM) {
+          if (!tg.isM && tg.wantExt) {
             var extPrice = 0, extLabel = "盤後";
             var ts = resObj.timestamp || [];
             var closes = (((resObj.indicators || {}).quote || [])[0] || {}).close || [];
@@ -4234,13 +4318,23 @@
           }
           q[tg.s] = item;
         }
-      } else if (tg.t==="US_INV") {
-        var mInv = txt.match(/data-test="(after-hours|pre-market)-price"[^>]*>([\\d,]+\\.\\d+)/i)
-          || txt.match(/(After\\s*Hours|Pre-Market)[\\s\\S]{0,250}?([\\d,]+\\.\\d{2})\\s*([+-][\\d,]+\\.\\d{2})\\s*\\(\\s*([+-]?\\d+\\.\\d+)%\\s*\\)/i);
-        if (mInv) {
-          var isPre = /pre/i.test(mInv[1]);
-          var ip = n(mInv[2]);
-          if (!isNaN(ip) && ip > 0) invExt[tg.s] = { price: ip, label: isPre ? "盤前" : "盤後" };
+      } else if (tg.t==="US_NSQ") {
+        var nd = (JSON.parse(txt) || {}).data || {};
+        var sec = nd.secondaryData || {};
+        var pri = nd.primaryData || {};
+        var mStat = String(nd.marketStatus || "").toLowerCase();
+        var secP = n(String(sec.lastSalePrice || "").replace(/\\$/g, ""));
+        var priP = n(String(pri.lastSalePrice || "").replace(/\\$/g, ""));
+        if (!isNaN(secP) && secP > 0) {
+          var isPreN = mStat.indexOf("pre") >= 0 || /pre/i.test(String(sec.lastTradeTimestamp || ""));
+          var secChg = n(String(sec.netChange || "").replace(/\\$/g, ""));
+          var secPct = n(String(sec.percentageChange || "").replace(/%/g, ""));
+          nsqExt[tg.s] = {
+            price: secP,
+            change: !isNaN(secChg) ? secChg : (!isNaN(priP) && priP > 0 ? +(secP - priP).toFixed(2) : NaN),
+            pct: !isNaN(secPct) ? secPct : NaN,
+            label: isPreN ? "盤前" : "盤後"
+          };
         }
       } else if (tg.t==="US_GF") {
         var mGf = txt.match(/(After\\s*hours|Pre-market|盤後|盤前)[\\s\\S]{0,350}?\\$([\\d,]+\\.\\d{2})/i);
@@ -4257,13 +4351,14 @@
   else if (txfParsed[2]) q["TXF"] = txfParsed[2];
 
   Object.keys(q).forEach(function(sym){
-    var extSrc = invExt[sym] || gfExt[sym];
+    var extSrc = nsqExt[sym] || gfExt[sym];
     if (extSrc && q[sym] && q[sym].price > 0) {
       var ep = extSrc.price;
-      var ec = +(ep - q[sym].price).toFixed(2);
+      var ec = (typeof extSrc.change === "number" && !isNaN(extSrc.change)) ? +extSrc.change.toFixed(2) : +(ep - q[sym].price).toFixed(2);
+      var epct = (typeof extSrc.pct === "number" && !isNaN(extSrc.pct)) ? +extSrc.pct.toFixed(2) : +((ec / q[sym].price) * 100).toFixed(2);
       q[sym].extPrice = +ep.toFixed(2);
       q[sym].extChange = ec;
-      q[sym].extPct = +((ec / q[sym].price) * 100).toFixed(2);
+      q[sym].extPct = epct;
       q[sym].extLabel = extSrc.label;
     }
   });
@@ -4551,7 +4646,11 @@
     } catch(err){}
   }
 
-  return ContentService.createTextOutput(JSON.stringify({quotes:q,chips:chips,tech:tech,news:news,sentiment:sentiment})).setMimeType(ContentService.MimeType.JSON);
+  var outMain = JSON.stringify({quotes:q,chips:chips,tech:tech,news:news,sentiment:sentiment});
+  if (Object.keys(q).length > 0 || Object.keys(chips).length > 0) {
+    cachePut(ckMain, outMain, mode === "full" ? 180 : 10);
+  }
+  return jsonOut(outMain);
 }`;
 
   function updateLiveIndicator() {
@@ -4652,7 +4751,7 @@
       for (let i = 0; i < codes.length; i += 25) {
         if (i > 0) await new Promise(r => setTimeout(r, 280));
         const chunk = codes.slice(i, i + 25);
-        const url = `${state.gasUrl}${sep}tw=${encodeURIComponent(chunk.join(','))}`;
+        const url = `${state.gasUrl}${sep}tw=${encodeURIComponent(chunk.join(','))}${(manual || fullSweep || isOnDemand) ? '&force=1' : ''}`;
         let data = null;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -4723,7 +4822,7 @@
     if (state.gasUrl && state.autoRefresh) {
       state.liveTimer = setInterval(() => {
         if (!document.hidden) fetchLiveQuotesFromGAS(false, false);
-      }, 15000);
+      }, 10000);
     }
     updateLiveIndicator();
     updateEtfCoverageUI();

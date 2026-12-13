@@ -986,8 +986,8 @@
     const SEED_STOCKS = [
       { id: "stk-00663L", symbol: "00663L", name: "國泰臺灣加權正2", market: "TW", price: 76.70, change: -4.65, pct: -5.72, targetPrice: 85, stopPrice: 74, shares: 0, avgCost: 0, ma5: 77.5, ma20: 76.8, ma60: 96.5, rsi14: 44.2, k9: 68.5, d9: 70.8, updatedAt: "12/04 收盤" },
       { id: "stk-0050", symbol: "0050", name: "元大台灣50", market: "TW", price: 96.40, change: -2.80, pct: -2.82, targetPrice: 102, stopPrice: 92, shares: 0, avgCost: 0, ma5: 96.8, ma20: 95.3, ma60: 104.2, rsi14: 47.6, k9: 71.2, d9: 73.7, updatedAt: "12/04 收盤" },
-      { id: "stk-NVDA", symbol: "NVDA", name: "NVIDIA 輝達", market: "US", price: 138.81, change: -11.76, pct: -7.81, extLabel: "盤後", extPrice: 133.62, extChange: -5.19, extPct: -3.74, targetPrice: 160, stopPrice: 135, shares: 0, avgCost: 0, ma5: 149.2, ma20: 158.1, ma60: 198.4, rsi14: 32.5, k9: 46.1, d9: 54.8, updatedAt: "12/04 收盤" },
-      { id: "stk-TSM", symbol: "TSM", name: "台積電 ADR", market: "US", price: 358.41, change: -17.34, pct: -4.61, extLabel: "盤後", extPrice: 352.09, extChange: -6.32, extPct: -1.76, targetPrice: 380, stopPrice: 345, shares: 0, avgCost: 0, ma5: 366.1, ma20: 369.2, ma60: 412.5, rsi14: 41.3, k9: 62.4, d9: 66.5, updatedAt: "12/04 收盤" }
+      { id: "stk-NVDA", symbol: "NVDA", name: "NVIDIA 輝達", market: "US", price: 127.53, change: 1.96, pct: 1.56, extLabel: "盤後", extPrice: 128.29, extChange: 0.76, extPct: 0.60, targetPrice: 160, stopPrice: 120, shares: 0, avgCost: 0, ma5: 129.0, ma20: 145.5, ma60: 185.0, rsi14: 38.5, k9: 42.0, d9: 46.5, updatedAt: "12/11 收盤" },
+      { id: "stk-TSM", symbol: "TSM", name: "台積電 ADR", market: "US", price: 330.97, change: 6.67, pct: 2.06, extLabel: "盤後", extPrice: 331.97, extChange: 1.00, extPct: 0.30, targetPrice: 380, stopPrice: 315, shares: 0, avgCost: 0, ma5: 334.9, ma20: 352.0, ma60: 390.5, rsi14: 44.0, k9: 48.5, d9: 52.0, updatedAt: "12/11 收盤" }
     ];
 
     const SEED_ARCHIVE = {
@@ -1716,6 +1716,10 @@
             stk.extChange = typeof q.extChange === "number" ? Number(q.extChange.toFixed(2)) : 0;
             stk.extPct = typeof q.extPct === "number" ? Number(q.extPct.toFixed(2)) : 0;
             stk.extLabel = q.extLabel || "盤後";
+          } else if (q.extPrice === 0) {
+            stk.extPrice = 0;
+            stk.extChange = 0;
+            stk.extPct = 0;
           }
           stk.updatedAt = timeStamp;
           count++;
@@ -3114,6 +3118,11 @@
     renderCategoryGrid();
     switchView('category');
     window.scrollTo({ top: 0, behavior: 'instant' });
+    // 進入商品分類頁時，若分類內有尚未抓過即時／收盤價的 ETF，立即補抓一次（休市也只抓這一次，不耗電）
+    if (state.gasUrl) {
+      const stale = list.filter(e => !state.liveUpdatedCodes.has(e.code)).map(e => e.code);
+      if (stale.length > 0) fetchLiveQuotesFromGAS(false, false, stale);
+    }
   }
 
   function openDetailPage(code, fromView) {
@@ -3126,6 +3135,9 @@
     renderDetailPage(code);
     switchView('detail');
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if (state.gasUrl && !state.liveUpdatedCodes.has(code)) {
+      fetchLiveQuotesFromGAS(false, false, [code]);
+    }
   }
 
   function goBackFromDetail() {
@@ -3948,7 +3960,7 @@
   var h = {"User-Agent": "Mozilla/5.0"};
   function n(v){return typeof v==="number"?v:(typeof v==="string"?parseFloat(v.replace(/,/g,"").trim()):NaN);}
 
-  // Mode: etf_list -> 同步證交所上市與櫃買上櫃最新 ETF 清單（支援自動新上市/下市）
+  // Mode: etf_list -> 同步證交所上市與櫃買上櫃最新 ETF 清單
   if (mode === "etf_list") {
     var reqsL = [
       {url:"https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", muteHttpExceptions:true, headers:h},
@@ -3958,13 +3970,13 @@
     try {
       (JSON.parse(resL[0].getContentText()) || []).forEach(function(r){
         var c = String(r.Code || "").trim();
-        if (/^00\d{2,4}[A-Z]?$/.test(c)) etfList.push({code:c, name:String(r.Name||"").trim(), market:"上市", price:n(r.ClosingPrice)||0, vol:Math.round((n(r.TradeVolume)||0)/1000)});
+        if (/^00\\d{2,4}[A-Z]?$/.test(c)) etfList.push({code:c, name:String(r.Name||"").trim(), market:"上市", price:n(r.ClosingPrice)||0, vol:Math.round((n(r.TradeVolume)||0)/1000)});
       });
     } catch(err){}
     try {
       (JSON.parse(resL[1].getContentText()) || []).forEach(function(r){
         var c = String(r.SecuritiesCompanyCode || "").trim();
-        if (/^00\d{2,4}[A-Z]?$/.test(c)) etfList.push({code:c, name:String(r.CompanyName||"").trim(), market:"上櫃", price:n(r.Close)||0, vol:Math.round((n(r.TradingShares)||0)/1000)});
+        if (/^00\\d{2,4}[A-Z]?$/.test(c)) etfList.push({code:c, name:String(r.CompanyName||"").trim(), market:"上櫃", price:n(r.Close)||0, vol:Math.round((n(r.TradingShares)||0)/1000)});
       });
     } catch(err){}
     return ContentService.createTextOutput(JSON.stringify({etfList: etfList, updated: new Date().toISOString()})).setMimeType(ContentService.MimeType.JSON);
@@ -4005,24 +4017,31 @@
     return ContentService.createTextOutput(JSON.stringify({etfDetail: etfDetail})).setMimeType(ContentService.MimeType.JSON);
   }
 
-  // 原有「每日股市財經收集站 2.0」即時報價、三大法人、技術指標、新聞完全保留相容
+  // 即時報價：台股、韓國KOSPI、台指期近月、美股（含盤前／盤後）＆總經
   var reqs = [], tags = [], twCh = [];
   if (us.indexOf("^TWII")>=0) twCh.push("tse_t00.tw");
   tw.forEach(function(s){twCh.push("tse_"+s+".tw","otc_"+s+".tw");});
-  if (twCh.length) { reqs.push({url:"https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch="+encodeURIComponent(twCh.join("|"))+"&json=1&delay=0",muteHttpExceptions:true,headers:h}); tags.push({t:"TW"}); }
-  if (us.indexOf("^KS11")>=0) { reqs.push({url:"https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI",muteHttpExceptions:true,headers:h}); tags.push({t:"KR"}); }
+  if (twCh.length) {
+    reqs.push({url:"https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch="+encodeURIComponent(twCh.join("|"))+"&json=1&delay=0",muteHttpExceptions:true,headers:h});
+    tags.push({t:"TW"});
+  }
+  if (us.indexOf("^KS11")>=0) {
+    reqs.push({url:"https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI",muteHttpExceptions:true,headers:h});
+    tags.push({t:"KR"});
+  }
   if (us.indexOf("TXF")>=0) {
     var hr=(new Date().getUTCHours()+8)%24, nt=(hr>=15||hr<8);
     reqs.push({url:"https://mis.taifex.com.tw/futures/api/getQuoteList",method:"post",contentType:"application/json",muteHttpExceptions:true,payload:JSON.stringify({MarketType:nt?"1":"0",SymbolType:"F",KindID:"1",CID:"TXF",ExpireMonth:"",RowSize:"全部",PageNo:"",SortColumn:"",AscDesc:"A"})});
     tags.push({t:"TXF"});
   }
   us.forEach(function(s){
-    if(s==="^TWII"||s==="^KS11"||s==="TXF"||/\.TWO?$/.test(s)) return;
+    if(s==="^TWII"||s==="^KS11"||s==="TXF"||/\\.TWO?$/.test(s)) return;
     var isM=(s==="TWD=X"||s==="^TNX"||s==="^VIX");
     var qs=isM?"interval=1d&range=1d":"interval=5m&range=1d&includePrePost=true";
     reqs.push({url:"https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(s)+"?"+qs,muteHttpExceptions:true,headers:h});
     tags.push({t:"US",s:s,isM:isM});
   });
+
   var resList = reqs.length ? UrlFetchApp.fetchAll(reqs) : [];
   for (var i=0; i<resList.length; i++) {
     try {
@@ -4034,16 +4053,68 @@
           var pv=n(it.y), pr=n(it.z);
           if(isNaN(pr)&&it.b) pr=n(String(it.b).split("_")[0]);
           if(isNaN(pr)&&it.a) pr=n(String(it.a).split("_")[0]);
+          if(isNaN(pr)&&!isNaN(pv)&&pv>0) pr=pv;
           if(!isNaN(pr)&&pr>0){
             var chg=!isNaN(pv)?+(pr-pv).toFixed(2):0;
             var vol=n(it.v);
-            q[key]={price:+pr.toFixed(2),change:chg,pct:(!isNaN(pv)&&pv>0)?+((chg/pv)*100).toFixed(2):0,vol:isNaN(vol)?undefined:Math.round(vol)};
+            q[key]={price:+pr.toFixed(2),change:chg,pct:(!isNaN(pv)&&pv>0)?+((chg/pv)*100).toFixed(2):0,high:n(it.h)||pr,low:n(it.l)||pr,vol:isNaN(vol)?undefined:Math.round(vol)};
           }
         });
+      } else if (tg.t==="KR") {
+        var kd = (JSON.parse(txt).datas || [])[0];
+        if (kd) {
+          var kp = n(kd.closePrice), kc = n(kd.compareToPreviousClosePrice), kpct = n(kd.fluctuationsRatio);
+          if (!isNaN(kp) && kp > 0) q["^KS11"] = {price:+kp.toFixed(2), change:isNaN(kc)?0:+kc.toFixed(2), pct:isNaN(kpct)?0:+kpct.toFixed(2), high:n(kd.highPrice)||kp, low:n(kd.lowPrice)||kp};
+        }
+      } else if (tg.t==="TXF") {
+        var tlist = ((JSON.parse(txt).RtData || {}).QuoteList) || [];
+        var near = tlist.filter(function(r){ return /^TXF[A-Z]\\d$/.test(r.SymbolID || "") && n(r.CLastPrice) > 0; })[0];
+        if (near) {
+          var tp = n(near.CLastPrice), tc = n(near.CDiff), tpct = n(near.CDiffRate);
+          q["TXF"] = {price:Math.round(tp), change:isNaN(tc)?0:Math.round(tc), pct:isNaN(tpct)?0:+tpct.toFixed(2), high:Math.round(n(near.CHighPrice)||tp), low:Math.round(n(near.CLowPrice)||tp)};
+        }
+      } else if (tg.t==="US") {
+        var resObj = ((JSON.parse(txt).chart || {}).result || [])[0] || {};
+        var meta = resObj.meta;
+        if (meta && typeof meta.regularMarketPrice === "number") {
+          var up = meta.regularMarketPrice, pv2 = meta.chartPreviousClose || meta.previousClose || up;
+          var uc = +(up - pv2).toFixed(3), upct = pv2 ? +((uc / pv2) * 100).toFixed(2) : 0;
+          var item = {price:+up.toFixed(2), change:+uc.toFixed(2), pct:upct, high:meta.regularMarketDayHigh||up, low:meta.regularMarketDayLow||up};
+
+          // 解析美股盤後／盤前真實最新報價（Yahoo 5m includePrePost 時間序列）
+          if (!tg.isM) {
+            var extPrice = 0, extLabel = "盤後";
+            var ts = resObj.timestamp || [];
+            var closes = (((resObj.indicators || {}).quote || [])[0] || {}).close || [];
+            var ctp = meta.currentTradingPeriod || {};
+            var postP = ctp.post || {}, preP = ctp.pre || {};
+            for (var k = ts.length - 1; k >= 0; k--) {
+              var cv = closes[k];
+              if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
+              if (postP.start && ts[k] >= postP.start) {
+                extPrice = cv; extLabel = "盤後"; break;
+              }
+              if (preP.start && preP.end && ts[k] >= preP.start && ts[k] < preP.end) {
+                extPrice = cv; extLabel = "盤前"; break;
+              }
+            }
+            if (extPrice > 0) {
+              var ec = +(extPrice - up).toFixed(2);
+              item.extPrice = +extPrice.toFixed(2);
+              item.extChange = ec;
+              item.extPct = up > 0 ? +((ec / up) * 100).toFixed(2) : 0;
+              item.extLabel = extLabel;
+            } else {
+              item.extPrice = 0;
+            }
+          }
+          q[tg.s] = item;
+        }
       }
     } catch(err){}
   }
-  // Mode: full -> 優先從凱基證券（kgieworld.moneydj.com / kgi.com.tw）擷取外資台指期未平倉空單與日變動（附期交所備援）
+
+  // Mode: full -> 凱基證券外資台指期未平倉空單（附期交所備援）
   if (mode === "full") {
     try {
       var kgiUrls = [
@@ -4053,22 +4124,21 @@
       var kgiRes = UrlFetchApp.fetchAll(kgiUrls.map(function(u){ return {url:u, muteHttpExceptions:true, headers:h}; }));
       var html0 = "";
       try { html0 = kgiRes[0].getContentText("Big5"); } catch(_) { html0 = kgiRes[0].getContentText(); }
-      var mRow = html0.match(/臺股期貨[\s\S]{0,1200}?外資[\s\S]{0,600}?<\/tr>/i) || html0.match(/台指期[\s\S]{0,1200}?外資[\s\S]{0,600}?<\/tr>/i);
+      var mRow = html0.match(/臺股期貨[\\s\\S]{0,1200}?外資[\\s\\S]{0,600}?<\\/tr>/i) || html0.match(/台指期[\\s\\S]{0,1200}?外資[\\s\\S]{0,600}?<\\/tr>/i);
       if (mRow) {
-        var nums = (mRow[0].replace(/<[^>]+>/g, " ").match(/-?\d[\d,]*/g) || []).map(function(x){ return parseInt(x.replace(/,/g, ""), 10); });
+        var nums = (mRow[0].replace(/<[^>]+>/g, " ").match(/-?\\d[\\d,]*/g) || []).map(function(x){ return parseInt(x.replace(/,/g, ""), 10); });
         if (nums.length >= 6) {
           chips.foreignOiNet = nums[nums.length - 2];
           chips.foreignOiChange = nums.length >= 8 ? nums[nums.length - 4] : 0;
           chips.foreignOiSource = "凱基證券";
         }
       }
-      // 備援：若凱基版面異動，改查期交所官方外資臺股期貨未平倉淨口數
       if (typeof chips.foreignOiNet !== "number" || isNaN(chips.foreignOiNet)) {
         var tfRes = UrlFetchApp.fetch("https://www.taifex.com.tw/cht/3/futContractsDate", {muteHttpExceptions:true, headers:h});
         var tfHtml = tfRes.getContentText();
-        var mTf = tfHtml.match(/臺股期貨[\s\S]{0,2500}?外資[\s\S]{0,1200}?<\/tr>/i);
+        var mTf = tfHtml.match(/臺股期貨[\\s\\S]{0,2500}?外資[\\s\\S]{0,1200}?<\\/tr>/i);
         if (mTf) {
-          var tfNums = (mTf[0].replace(/<[^>]+>/g, " ").match(/-?\d[\d,]*/g) || []).map(function(x){ return parseInt(x.replace(/,/g, ""), 10); });
+          var tfNums = (mTf[0].replace(/<[^>]+>/g, " ").match(/-?\\d[\\d,]*/g) || []).map(function(x){ return parseInt(x.replace(/,/g, ""), 10); });
           if (tfNums.length >= 12) {
             chips.foreignOiNet = tfNums[10];
             chips.foreignOiChange = tfNums[4];
@@ -4078,7 +4148,8 @@
       }
     } catch(err){}
   }
-  // Mode: full -> 網路聲量多空比（PTT 股版）＋ 小台散戶多空比 ＋ 選擇權 P/C Ratio ＋ CNN 恐懼貪婪指數
+
+  // Mode: full -> PTT 股版多空聲量 ＋ 小台散戶多空比 ＋ 選擇權 P/C Ratio ＋ CNN 恐懼貪婪指數
   var sentiment = {};
   if (mode === "full") {
     try {
@@ -4090,30 +4161,29 @@
       ];
       var sRes = UrlFetchApp.fetchAll(sReqs);
 
-      // 1) PTT Stock 版最新文章多空聲量計分
       try {
         var pttHtml = sRes[0].getContentText();
-        var prevM = pttHtml.match(/href="(\/bbs\/Stock\/index\d+\.html)"[^>]*>&lsaquo; 上頁/);
+        var prevM = pttHtml.match(/href="(\\/bbs\\/Stock\\/index\\d+\\.html)"[^>]*>&lsaquo; 上頁/);
         var allPttHtml = pttHtml;
         if (prevM) {
           var p2 = UrlFetchApp.fetch("https://www.ptt.cc" + prevM[1], {muteHttpExceptions:true, headers:{"User-Agent":"Mozilla/5.0","Cookie":"over18=1"}}).getContentText();
-          allPttHtml += "\n" + p2;
+          allPttHtml += "\\n" + p2;
         }
         var bullKw = /利多|大漲|漲停|噴|創高|抄底|回補|買超|加碼|突破|看好|營收創|轉盈|多頭|反彈|軋空/g;
         var bearKw = /利空|大跌|跌停|崩|重挫|殺盤|套牢|出貨|賣超|熔斷|跳水|停損|空頭|腰斬|破底|看空|泡沫/g;
         var bullScore = 0, bearScore = 0, sampleCount = 0, topicMap = {};
         var entries = allPttHtml.split('<div class="r-ent">').slice(1);
         entries.forEach(function(blk){
-          var tm = blk.match(/<div class="title">[\s\S]*?<a[^>]*>([^<]+)<\/a>/);
+          var tm = blk.match(/<div class="title">[\\s\\S]*?<a[^>]*>([^<]+)<\\/a>/);
           if (!tm) return;
           var title = tm[1].trim();
-          if (/^\[公告\]/.test(title)) return;
-          var nrecM = blk.match(/<div class="nrec">[^<]*<span[^>]*>([^<]+)<\/span>/);
+          if (/^\\[公告\\]/.test(title)) return;
+          var nrecM = blk.match(/<div class="nrec">[^<]*<span[^>]*>([^<]+)<\\/span>/);
           var w = 1;
           if (nrecM) {
             var rv = nrecM[1].trim();
             if (rv === "爆") w = 3;
-            else if (/^\d+$/.test(rv)) w = Math.min(2.5, 1 + parseInt(rv, 10) / 50);
+            else if (/^\\d+$/.test(rv)) w = Math.min(2.5, 1 + parseInt(rv, 10) / 50);
           }
           var bCnt = (title.match(bullKw) || []).length;
           var sCnt = (title.match(bearKw) || []).length;
@@ -4135,7 +4205,6 @@
         sentiment.hotTopics = Object.keys(topicMap).sort(function(a,b){ return topicMap[b] - topicMap[a]; }).slice(0, 5);
       } catch(err){}
 
-      // 2) CNN Fear & Greed Index
       try {
         var fg = JSON.parse(sRes[1].getContentText()).fear_and_greed;
         if (fg && typeof fg.score === "number") {
@@ -4145,25 +4214,23 @@
         }
       } catch(err){}
 
-      // 3) 期交所 選擇權 Put/Call Ratio (%)
       try {
         var pcHtml = sRes[2].getContentText();
-        var trM = pcHtml.match(/<tr[^>]*>\s*<td[^>]*>\s*20\d{2}\/\d{1,2}\/\d{1,2}[\s\S]*?<\/tr>/i);
+        var trM = pcHtml.match(/<tr[^>]*>\\s*<td[^>]*>\\s*20\\d{2}\\/\\d{1,2}\\/\\d{1,2}[\\s\\S]*?<\\/tr>/i);
         if (trM) {
-          var pcNums = (trM[0].replace(/<[^>]+>/g, " ").match(/\d[\d,]*\.\d+/g) || []).map(function(x){ return parseFloat(x.replace(/,/g, "")); });
+          var pcNums = (trM[0].replace(/<[^>]+>/g, " ").match(/\\d[\\d,]*\\.\\d+/g) || []).map(function(x){ return parseFloat(x.replace(/,/g, "")); });
           if (pcNums.length) sentiment.pcRatio = pcNums[pcNums.length - 1];
         }
       } catch(err){}
 
-      // 4) 期交所 小台指散戶多空比（由三大法人小型臺指未平倉淨口數估算）
       try {
         var tfHtml2 = sRes[3].getContentText();
-        var mtxM = tfHtml2.match(/小型臺指期貨[\s\S]{0,3500}?<\/table>/i);
+        var mtxM = tfHtml2.match(/小型臺指期貨[\\s\\S]{0,3500}?<\\/table>/i);
         if (mtxM) {
-          var instRows = mtxM[0].match(/(?:自營商|投信|外資)[\s\S]{0,800}?<\/tr>/gi) || [];
+          var instRows = mtxM[0].match(/(?:自營商|投信|外資)[\\s\\S]{0,800}?<\\/tr>/gi) || [];
           var netSum = 0, oiGross = 0;
           instRows.slice(0, 3).forEach(function(rw){
-            var ns = (rw.replace(/<[^>]+>/g, " ").match(/-?\d[\d,]*/g) || []).map(function(x){ return parseInt(x.replace(/,/g, ""), 10); });
+            var ns = (rw.replace(/<[^>]+>/g, " ").match(/-?\\d[\\d,]*/g) || []).map(function(x){ return parseInt(x.replace(/,/g, ""), 10); });
             if (ns.length >= 12) {
               netSum += ns[10];
               oiGross += Math.abs(ns[6]) + Math.abs(ns[8]);
@@ -4174,6 +4241,7 @@
       } catch(err){}
     } catch(err){}
   }
+
   return ContentService.createTextOutput(JSON.stringify({quotes:q,chips:chips,tech:tech,news:news,sentiment:sentiment})).setMimeType(ContentService.MimeType.JSON);
 }`;
 
@@ -4196,7 +4264,7 @@
   function getVisibleCodesForLivePoll() {
     if (state.view === 'detail' && state.currentDetailCode) return [state.currentDetailCode];
     if (state.view === 'watchlist') return [...state.watchlist];
-    if (state.view === 'category') return state.currentCategoryList.slice(0, 40).map(e => e.code);
+    if (state.view === 'category') return state.currentCategoryList.map(e => e.code);
     // Home: prioritize watchlist + top flagship ETFs
     const set = new Set([...state.watchlist, '0050', '0056', '00878', '00919', '00981A', '00663L', '00631L', '00679B', '00937B']);
     return [...set].slice(0, 30);
@@ -4243,7 +4311,7 @@
     return getVisibleCodesForLivePoll();
   }
 
-  async function fetchLiveQuotesFromGAS(manual = false, fullSweep = false) {
+  async function fetchLiveQuotesFromGAS(manual = false, fullSweep = false, forceCodes = null) {
     if (!state.gasUrl) {
       if (manual) {
         renderSyncModal();
@@ -4253,8 +4321,9 @@
       updateEtfCoverageUI();
       return;
     }
-    // 自動輪詢（非手動）時：分頁隱藏即暫停；台股休市且已抓過一次收盤價即自動停止
-    if (!manual && !fullSweep) {
+    const isOnDemand = Array.isArray(forceCodes) && forceCodes.length > 0;
+    // 自動輪詢（非手動／非點擊分類補抓）時：分頁隱藏即暫停；台股休市且已抓過一次收盤價即自動停止
+    if (!manual && !fullSweep && !isOnDemand) {
       if (document.hidden) return;
       if (!isTaiwanMarketOpen() && state.hasFetchedOffHoursOnce) {
         updateEtfCoverageUI();
@@ -4262,7 +4331,7 @@
       }
     }
     if (state.isFetchingLive) return;
-    const codes = getBackgroundBatchCodes(fullSweep);
+    const codes = isOnDemand ? forceCodes : getBackgroundBatchCodes(fullSweep);
     if (!codes.length) return;
     state.isFetchingLive = true;
     updateLiveIndicator();

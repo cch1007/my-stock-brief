@@ -916,10 +916,8 @@
         const icon = document.getElementById('hub-refresh-icon');
         if (icon) icon.classList.add('spinning');
         try {
-          await Promise.all([
-            briefRefreshFn ? briefRefreshFn(true) : Promise.resolve(),
-            etfRefreshFn ? etfRefreshFn(true) : Promise.resolve(),
-          ]);
+          if (briefRefreshFn) await briefRefreshFn(true);
+          if (etfRefreshFn) await etfRefreshFn(true);
         } finally {
           if (icon) icon.classList.remove('spinning');
         }
@@ -4623,13 +4621,26 @@
 
     try {
       const sep = state.gasUrl.includes('?') ? '&' : '?';
-      let updatedCount = 0;
-      for (let i = 0; i < codes.length; i += 30) {
-        const chunk = codes.slice(i, i + 30);
+      let updatedCount = 0, failedChunks = 0;
+      for (let i = 0; i < codes.length; i += 25) {
+        if (i > 0) await new Promise(r => setTimeout(r, 280));
+        const chunk = codes.slice(i, i + 25);
         const url = `${state.gasUrl}${sep}tw=${encodeURIComponent(chunk.join(','))}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        let data = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const ctrl = new AbortController();
+            const tm = setTimeout(() => ctrl.abort(), 15000);
+            const res = await fetch(url, { signal: ctrl.signal });
+            clearTimeout(tm);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            data = await res.json();
+            break;
+          } catch (e) {
+            if (attempt === 0) await new Promise(r => setTimeout(r, 600));
+          }
+        }
+        if (!data) { failedChunks++; continue; }
         const quotes = data && data.quotes ? data.quotes : {};
         Object.entries(quotes).forEach(([code, q]) => {
           const target = state.etfs.find(e => e.code === code);
@@ -4662,9 +4673,14 @@
           if (hero) renderDetailPage(curE.code);
         }
       }
-      if (manual) showToast(`已透過 GAS 更新 ${updatedCount} 檔 ETF 即時報價 (${state.lastLiveTime})`, 'success');
+      if (updatedCount === 0 && failedChunks > 0) {
+        if (manual) showToast('GAS 暫時無回應或權限未設為「所有人」，請稍後再試', 'warn');
+      } else if (manual) {
+        const suffix = failedChunks > 0 ? `（另有 ${failedChunks} 批逾時已略過）` : '';
+        showToast(`已更新 ${updatedCount} 檔 ETF 即時報價 (${state.lastLiveTime})${suffix}`, 'success');
+      }
     } catch (err) {
-      if (manual) showToast('GAS 即時報價連線失敗，請確認部署權限為「所有人」', 'warn');
+      if (manual) showToast('GAS 連線逾時或部署權限未設為「所有人」', 'warn');
     } finally {
       state.isFetchingLive = false;
       updateLiveIndicator();

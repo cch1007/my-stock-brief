@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self';" />
   <title>每日股市&amp;ETF最新資訊</title>
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -989,13 +991,13 @@
 
     const SEED_INDICES = [
       { id: "twii", symbol: "^TWII", flag: "🇹🇼", name: "台灣加權", detailUrl: "https://www.google.com/finance/quote/TAIEX:TPE", price: 36814.39, change: -2065.73, pct: -5.31, high: 37758.85, low: 36743.82, updatedAt: "12/11 收盤" },
-      { id: "ks11", symbol: "^KS11", flag: "🇰🇷", name: "韓國KOSPI", detailUrl: "https://www.google.com/finance/quote/KOSPI:KRX", price: 5241.55, change: -276.72, pct: -5.01, high: 5682.55, low: 5226.87, updatedAt: "12/04 收盤" },
+      { id: "ks11", symbol: "^KS11", flag: "🇰🇷", name: "韓國KOSPI", detailUrl: "https://www.google.com/finance/quote/KOSPI:KRX", price: 5064.32, change: -286.77, pct: -5.36, high: 5139.76, low: 5064.32, updatedAt: "12/11 收盤" },
       { id: "txf", symbol: "TXF", isTaifex: true, flag: "⚡", name: "台指期近月", detailUrl: "https://mis.taifex.com.tw/futures/", price: 37301, change: 779, pct: 2.13, high: 37350, low: 36550, updatedAt: "12/12 夜盤收" }
     ];
 
     const SEED_STOCKS = [
-      { id: "stk-00663L", symbol: "00663L", name: "國泰臺灣加權正2", market: "TW", price: 76.70, change: -4.65, pct: -5.72, targetPrice: 85, stopPrice: 74, shares: 0, avgCost: 0, ma5: 77.5, ma20: 76.8, ma60: 96.5, rsi14: 44.2, k9: 68.5, d9: 70.8, updatedAt: "12/04 收盤" },
-      { id: "stk-0050", symbol: "0050", name: "元大台灣50", market: "TW", price: 96.40, change: -2.80, pct: -2.82, targetPrice: 102, stopPrice: 92, shares: 0, avgCost: 0, ma5: 96.8, ma20: 95.3, ma60: 104.2, rsi14: 47.6, k9: 71.2, d9: 73.7, updatedAt: "12/04 收盤" },
+      { id: "stk-00663L", symbol: "00663L", name: "國泰臺灣加權正2", market: "TW", price: 60.45, change: -8.95, pct: -12.90, targetPrice: 85, stopPrice: 58, shares: 0, avgCost: 0, ma5: 67.28, ma20: 71.78, ma60: 93.30, rsi14: 34.5, k9: 28.4, d9: 38.2, updatedAt: "12/11 收盤" },
+      { id: "stk-0050", symbol: "0050", name: "元大台灣50", market: "TW", price: 86.15, change: -4.95, pct: -5.43, targetPrice: 102, stopPrice: 84, shares: 0, avgCost: 0, ma5: 90.13, ma20: 91.80, ma60: 99.50, rsi14: 36.8, k9: 31.2, d9: 40.5, updatedAt: "12/11 收盤" },
       { id: "stk-NVDA", symbol: "NVDA", name: "NVIDIA 輝達", market: "US", price: 127.53, change: 1.96, pct: 1.56, extLabel: "盤後", extPrice: 128.29, extChange: 0.76, extPct: 0.60, targetPrice: 160, stopPrice: 120, shares: 0, avgCost: 0, ma5: 129.0, ma20: 145.5, ma60: 185.0, rsi14: 38.5, k9: 42.0, d9: 46.5, updatedAt: "12/11 收盤" },
       { id: "stk-TSM", symbol: "TSM", name: "台積電 ADR", market: "US", price: 330.97, change: 6.67, pct: 2.06, extLabel: "盤後", extPrice: 331.97, extChange: 1.00, extPct: 0.30, targetPrice: 380, stopPrice: 315, shares: 0, avgCost: 0, ma5: 334.9, ma20: 352.0, ma60: 390.5, rsi14: 44.0, k9: 48.5, d9: 52.0, updatedAt: "12/11 收盤" }
     ];
@@ -1007,7 +1009,7 @@
         items: []
       },
       "2026-12-04": {
-        chips: { foreignOiNet: -103586, foreignOiChange: 3102, instForeign: -412.18, instTrust: 49.93, instDealer: -49.21, marginBalance: 4379, marginChange: 37.12, maintRatio: 175.55, vixValue: 20.09, vixChange: 1.63, usdTwd: 32.950, usdTwdChange: 0.004, us10y: 5.06, us10yChange: 0.00 },
+        chips: { foreignOiNet: -103586, foreignOiChange: 3102, instForeign: -412.18, instTrust: 49.93, instDealer: -49.21, marginBalance: 4369.82, marginChange: -9.10, maintRatio: 169.67, vixValue: 20.09, vixChange: 1.63, usdTwd: 32.950, usdTwdChange: 0.004, us10y: 5.06, us10yChange: 0.00 },
         review: { score: 3, note: "台股開高走低重挫千點，外資賣超 412 億但期貨空單回補 3,102 口。", watchlist: [{ id: "w-1", text: "觀察週一開盤能否守住 40,000 與年線", done: false }] },
         items: [
           { id: "n-1204-1", title: "台股重挫 1,079 點失守 41,000，外資大砍 412 億、投信連 7 買", summary: "三大法人合計賣超 411.46 億元；外資期貨淨空單回補 3,102 口至 -103,586 口。", category: "台股", impact: "利空", source: "風傳媒", url: "https://www.storm.mg/article/11187845", time: "12/04 15:21", starred: true, isAuto: false },
@@ -1015,8 +1017,8 @@
         ]
       },
       "2026-12-11": {
-        chips: { foreignOiNet: -96653, foreignOiChange: 3348, instForeign: -501.88, instTrust: -97.52, instDealer: -108.50, marginBalance: 4379, marginChange: 0, maintRatio: 175.55, vixValue: 20.09, vixChange: 0, usdTwd: 32.950, usdTwdChange: 0, us10y: 5.06, us10yChange: 0 },
-        sentiment: { bullPct: null, bearPct: null, sampleCount: 0, hotTopics: [], cnnScore: 24, cnnLabel: "恐懼", retailRatio: -9.94, pcRatio: 55.75, updatedAt: "12/11–12/12 基準" },
+        chips: { foreignOiNet: -96653, foreignOiChange: 3348, instForeign: -501.88, instTrust: -97.16, instDealer: -108.50, marginBalance: 4238.24, marginChange: -95.79, maintRatio: 150.40, vixValue: 23.25, vixChange: -1.70, usdTwd: 33.096, usdTwdChange: 0.088, us10y: 4.89, us10yChange: -0.04 },
+        sentiment: { bullPct: null, bearPct: null, sampleCount: 0, hotTopics: [], cnnScore: 24, cnnLabel: "極度恐懼", retailRatio: -9.94, pcRatio: 55.75, updatedAt: "12/11–12/12 基準" },
         review: { score: 3, note: "", watchlist: [] },
         items: []
       }
@@ -1144,7 +1146,7 @@
 
         const mobileTile = idx.id === "ks11"
           ? `
-            <a href="${idx.detailUrl}" target="_blank" rel="noopener noreferrer" class="md:hidden block rounded-lg border ${borderCls} bg-white dark:bg-slate-950 overflow-hidden active:opacity-80">
+            <a href="${safeUrl(idx.detailUrl) || '#'}" target="_blank" rel="noopener noreferrer" class="md:hidden block rounded-lg border ${borderCls} bg-white dark:bg-slate-950 overflow-hidden active:opacity-80">
               <div class="px-2 py-1 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${idx.flag} ${escapeHtml(shortName)}</span>
                 <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(idx.symbol)}・${escapeHtml(idx.updatedAt)}</span>
@@ -1155,7 +1157,7 @@
               </div>
             </a>`
           : `
-            <a href="${idx.detailUrl}" target="_blank" rel="noopener noreferrer" class="md:hidden block rounded-lg border ${borderCls} bg-white dark:bg-slate-950 overflow-hidden active:opacity-80">
+            <a href="${safeUrl(idx.detailUrl) || '#'}" target="_blank" rel="noopener noreferrer" class="md:hidden block rounded-lg border ${borderCls} bg-white dark:bg-slate-950 overflow-hidden active:opacity-80">
               <div class="px-2 py-1 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-1">
                 <span class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(shortName)}</span>
                 <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(idx.symbol)}</span>
@@ -1175,7 +1177,7 @@
               <div class="flex items-center gap-1 min-w-0">
                 <span class="text-sm leading-none">${idx.flag}</span>
                 <span class="text-sm font-bold text-slate-900 dark:text-white whitespace-nowrap">${idx.name}</span>
-                <a href="${idx.detailUrl}" target="_blank" rel="noopener noreferrer" class="text-indigo-500 hover:text-indigo-600"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+                <a href="${safeUrl(idx.detailUrl) || '#'}" target="_blank" rel="noopener noreferrer" class="text-indigo-500 hover:text-indigo-600"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
               </div>
               <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 tabular-nums">${escapeHtml(idx.updatedAt)}</span>
             </div>
@@ -1335,7 +1337,7 @@
                   <div class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(stk.name)}</div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                  <a href="${detailUrl}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-indigo-500 hover:bg-indigo-50 dark:hover:bg-slate-700 rounded-lg"><i data-lucide="external-link" class="w-4 h-4"></i></a>
+                  <a href="${safeUrl(detailUrl) || '#'}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-indigo-500 hover:bg-indigo-50 dark:hover:bg-slate-700 rounded-lg"><i data-lucide="external-link" class="w-4 h-4"></i></a>
                   <button type="button" data-edit-stk="${escapeHtml(stk.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 rounded-lg cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                   <button type="button" data-del-stk="${escapeHtml(stk.id)}" class="p-1.5 text-slate-400 hover:text-red-500 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
                 </div>
@@ -1832,6 +1834,7 @@
           if (typeof ch.foreignOiChange === "number") dayRec.chips.foreignOiChange = ch.foreignOiChange;
           if (typeof ch.marginBalance === "number" && ch.marginBalance > 0) dayRec.chips.marginBalance = ch.marginBalance;
           if (typeof ch.marginChange === "number") dayRec.chips.marginChange = ch.marginChange;
+          if (typeof ch.maintRatio === "number" && ch.maintRatio > 0) dayRec.chips.maintRatio = ch.maintRatio;
           if (payload.sentiment && typeof payload.sentiment === "object") {
             dayRec.sentiment = { ...(dayRec.sentiment || {}), ...payload.sentiment, updatedAt: `同步 ${timeStamp}` };
           }
@@ -2165,8 +2168,38 @@
 
     // ========== 初始化（自動對齊今日台灣日期＋啟動即時時鐘與自動同步） ==========
     archive = safeLoad(STORAGE_KEYS.archive, SEED_ARCHIVE);
+      if (archive["2026-12-04"] && archive["2026-12-04"].chips && archive["2026-12-04"].chips.maintRatio === 175.55 && archive["2026-12-04"].chips.marginBalance === 4379) {
+        archive["2026-12-04"].chips.marginBalance = 4369.82;
+        archive["2026-12-04"].chips.marginChange = -9.10;
+        archive["2026-12-04"].chips.maintRatio = 169.67;
+      }
+      if (archive["2026-12-11"] && archive["2026-12-11"].chips) {
+        const c11 = archive["2026-12-11"].chips;
+        if (c11.maintRatio === 175.55 && (c11.marginBalance === 4379 || c11.marginChange === 0)) {
+          c11.marginBalance = 4238.24; c11.marginChange = -95.79; c11.maintRatio = 150.40;
+        }
+        if (c11.vixValue === 20.09 && c11.vixChange === 0) { c11.vixValue = 23.25; c11.vixChange = -1.70; }
+        if (c11.usdTwd === 32.95 && c11.usdTwdChange === 0) { c11.usdTwd = 33.096; c11.usdTwdChange = 0.088; }
+        if (c11.us10y === 5.06 && c11.us10yChange === 0) { c11.us10y = 4.89; c11.us10yChange = -0.04; }
+        if (c11.instTrust === -97.52) c11.instTrust = -97.16;
+      }
+      if (archive["2026-12-11"] && archive["2026-12-11"].sentiment && archive["2026-12-11"].sentiment.cnnScore === 24 && archive["2026-12-11"].sentiment.cnnLabel === "恐懼") {
+        archive["2026-12-11"].sentiment.cnnLabel = "極度恐懼";
+      }
     stocks = safeLoad(STORAGE_KEYS.stocks, SEED_STOCKS);
+      stocks.forEach((st) => {
+        if (st.symbol === "00663L" && st.price === 76.7 && st.updatedAt === "12/04 收盤") {
+          Object.assign(st, { price: 60.45, change: -8.95, pct: -12.90, ma5: 67.28, ma20: 71.78, ma60: 93.30, rsi14: 34.5, k9: 28.4, d9: 38.2, updatedAt: "12/11 收盤" });
+        } else if (st.symbol === "0050" && st.price === 96.4 && st.updatedAt === "12/04 收盤") {
+          Object.assign(st, { price: 86.15, change: -4.95, pct: -5.43, ma5: 90.13, ma20: 91.80, ma60: 99.50, rsi14: 36.8, k9: 31.2, d9: 40.5, updatedAt: "12/11 收盤" });
+        }
+      });
     marketIndices = safeLoad(STORAGE_KEYS.indices, SEED_INDICES);
+      marketIndices.forEach((ix) => {
+        if (ix.symbol === "^KS11" && ix.price === 5241.55 && ix.updatedAt === "12/04 收盤") {
+          Object.assign(ix, { price: 5064.32, change: -286.77, pct: -5.36, high: 5139.76, low: 5064.32, updatedAt: "12/11 收盤" });
+        }
+      });
     calendarEvents = safeLoad(STORAGE_KEYS.calendar, SEED_CALENDAR);
     gasBridgeUrl = window.__appHub ? window.__appHub.getGasUrl() : "";
     currentDate = getTaiwanTimeParts().dateStr;
@@ -3316,23 +3349,27 @@
   // =========================================================================
   // 8. RENDER ETF CARD (USED IN CATEGORY PAGE, WATCHLIST, HOME SEARCH)
   // =========================================================================
+  function escEtf(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
   function buildETFCardHTML(e) {
+    const safeCode = escEtf(e.code), safeName = escEtf(e.name), safeMkt = escEtf(e.market), safeFreq = escEtf(e.freq);
     const watched = state.watchlist.has(e.code);
     const upDownCls = pctClass(e.chgPct);
     const badgeBg = e.chgPct > 0 ? 'tw-up-bg' : e.chgPct < 0 ? 'tw-down-bg' : 'bg-slate-200 dark:bg-slate-800 text-slate-500';
-    return `<div data-etf-card="${e.code}" class="card-hover cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500/60 rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-sm">
+    return `<div data-etf-card="${safeCode}" class="card-hover cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500/60 rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-sm">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="font-mono font-extrabold text-lg sm:text-base tracking-tight">${e.code}</span>
-            <span class="text-xs sm:text-[11px] px-2 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${e.market}</span>
+            <span class="font-mono font-extrabold text-lg sm:text-base tracking-tight">${safeCode}</span>
+            <span class="text-xs sm:text-[11px] px-2 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${safeMkt}</span>
             ${e.isNew ? '<span class="text-xs sm:text-[11px] px-2 py-0.5 rounded font-bold bg-rose-500 text-white">新上市</span>' : ''}
             ${isActiveETF(e) ? '<span class="text-xs sm:text-[11px] px-2 py-0.5 rounded font-bold bg-violet-500/15 text-violet-600 dark:text-violet-300">主動</span>' : ''}
             ${isBalancedETF(e) ? '<span class="text-xs sm:text-[11px] px-2 py-0.5 rounded font-bold bg-teal-500/15 text-teal-600 dark:text-teal-300">平衡</span>' : ''}
           </div>
-          <div class="font-bold text-base sm:text-sm mt-1 truncate text-slate-800 dark:text-slate-100">${e.name}</div>
+          <div class="font-bold text-base sm:text-sm mt-1 truncate text-slate-800 dark:text-slate-100">${safeName}</div>
         </div>
-        <button type="button" data-star-code="${e.code}" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0" aria-label="加入或移除自選">
+        <button type="button" data-star-code="${safeCode}" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0" aria-label="加入或移除自選">
           <i data-lucide="star" class="w-4 h-4 ${watched ? 'text-amber-400 fill-amber-400' : 'text-slate-400'}"></i>
         </button>
       </div>
@@ -3349,7 +3386,7 @@
         </div>
         <div>
           <div class="text-slate-400">配息／規模</div>
-          <div class="font-semibold text-slate-700 dark:text-slate-200 truncate">${e.freq}・${e.aum >= 1000 ? (e.aum/1000).toFixed(1)+'千億' : e.aum.toFixed(0)+'億'}</div>
+          <div class="font-semibold text-slate-700 dark:text-slate-200 truncate">${safeFreq}・${e.aum >= 1000 ? (e.aum/1000).toFixed(1)+'千億' : e.aum.toFixed(0)+'億'}</div>
         </div>
         <div class="text-right">
           <div class="text-slate-400">折溢價</div>
@@ -3970,8 +4007,8 @@
   const GAS_UPGRADE_SCRIPT = `function doGet(e) {
   var p = (e && e.parameter) ? e.parameter : {};
   var mode = String(p.mode || "").toLowerCase();
-  var tw = (p.tw || "").split(",").map(function(s){return s.trim().toUpperCase();}).filter(Boolean);
-  var us = (p.us || "").split(",").map(function(s){return s.trim().toUpperCase();}).filter(Boolean);
+  var tw = (p.tw || "").split(",").map(function(s){return s.trim().toUpperCase();}).filter(function(s){return /^[0-9A-Z]{2,8}$/.test(s);}).slice(0, 40);
+  var us = (p.us || "").split(",").map(function(s){return s.trim().toUpperCase();}).filter(function(s){return /^[A-Z0-9^.=_-]{1,12}$/.test(s);}).slice(0, 20);
   var q = {}, chips = {}, tech = {}, news = [], etfList = [], etfDetail = null;
   var h = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "zh-TW,zh;q=0.9,en-US;q=0.8"};
   function n(v){return typeof v==="number"?v:(typeof v==="string"?parseFloat(v.replace(/,/g,"").replace(/\\+/g,"").trim()):NaN);}
@@ -4001,6 +4038,9 @@
   // Mode: etf_detail -> 抓單檔 ETF 近10日三大法人買賣超與配息（FinMind）
   if (mode === "etf_detail" && p.code) {
     var code = String(p.code).trim().toUpperCase();
+    if (!/^[0-9A-Z]{2,8}$/.test(code)) {
+      return ContentService.createTextOutput(JSON.stringify({etfDetail: null, error: "invalid_code"})).setMimeType(ContentService.MimeType.JSON);
+    }
     var d30 = new Date(Date.now() - 35*86400000);
     var sd30 = d30.getUTCFullYear()+"-"+String(d30.getUTCMonth()+1).padStart(2,"0")+"-"+String(d30.getUTCDate()).padStart(2,"0");
     var d2y = new Date(Date.now() - 730*86400000);
@@ -4074,7 +4114,7 @@
   us.forEach(function(s){
     if(s==="^TWII"||s==="^KS11"||s==="TXF"||/\\.TWO?$/.test(s)) return;
     var isM=(s==="TWD=X"||s==="^TNX"||s==="^VIX");
-    var qs=isM?"interval=1d&range=1d":"interval=5m&range=5d&includePrePost=true";
+    var qs=isM?"interval=1d&range=5d":"interval=5m&range=5d&includePrePost=true";
     reqs.push({url:"https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(s)+"?"+qs,muteHttpExceptions:true,headers:h});
     tags.push({t:"US",s:s,isM:isM});
     if (!isM) {
@@ -4134,7 +4174,15 @@
         var resObj = ((JSON.parse(txt).chart || {}).result || [])[0] || {};
         var meta = resObj.meta;
         if (meta && typeof meta.regularMarketPrice === "number") {
-          var up = meta.regularMarketPrice, pv2 = meta.chartPreviousClose || meta.previousClose || up;
+          var up = meta.regularMarketPrice, pv2 = meta.previousClose || meta.chartPreviousClose || up;
+          if (tg.isM) {
+            var mCloses = ((((resObj.indicators || {}).quote || [])[0] || {}).close || []).filter(function(v){ return typeof v === "number" && !isNaN(v) && v > 0; });
+            if (mCloses.length >= 2) {
+              var lastC = mCloses[mCloses.length - 1], prevC = mCloses[mCloses.length - 2];
+              if (Math.abs(up - lastC) < 0.0005 || up === prevC) pv2 = prevC;
+              else pv2 = lastC;
+            }
+          }
           var uc = +(up - pv2).toFixed(3), upct = pv2 ? +((uc / pv2) * 100).toFixed(2) : 0;
           var item = {price:+up.toFixed(2), change:+uc.toFixed(2), pct:upct, high:meta.regularMarketDayHigh||up, low:meta.regularMarketDayLow||up};
 
@@ -4208,7 +4256,10 @@
         {url:"https://www.taifex.com.tw/cht/3/pcRatio", muteHttpExceptions:true, headers:h},
         {url:"https://www.ptt.cc/bbs/Stock/index.html", muteHttpExceptions:true, headers:{"User-Agent":"Mozilla/5.0","Cookie":"over18=1"}},
         {url:"https://production.dataviz.cnn.io/index/fearandgreed/graphdata", muteHttpExceptions:true, headers:{"User-Agent":"Mozilla/5.0","Accept":"application/json"}},
-        {url:"https://news.google.com/rss/search?q="+encodeURIComponent("台股 OR 台積電 OR 聯準會 OR 輝達 when:2d")+"&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", muteHttpExceptions:true, headers:h}
+        {url:"https://news.google.com/rss/search?q="+encodeURIComponent("台股 OR 台積電 OR 聯準會 OR 輝達 when:2d")+"&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", muteHttpExceptions:true, headers:h},
+        {url:"https://www.esunsec.com.tw/tw-stock/margin-trading", muteHttpExceptions:true, headers:h},
+        {url:"https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=5D48401A7CE148CD8ABAC965F9B5AFBF", muteHttpExceptions:true, headers:h},
+        {url:"https://www.wantgoo.com/futures/retail-indicator/wmt&", muteHttpExceptions:true, headers:h}
       ];
       var fRes = UrlFetchApp.fetchAll(fullReqs);
 
@@ -4246,6 +4297,37 @@
         });
       } catch(err){}
 
+      // (B2) 大盤融資維持率（玉山證券優先，凱基證券備援；亦補齊融資餘額／增減）
+      try {
+        var maintSources = [fRes[8].getContentText(), fRes[9].getContentText()];
+        for (var ms = 0; ms < maintSources.length; ms++) {
+          var mHtml = maintSources[ms] || "";
+          if (!mHtml) continue;
+          var mm = mHtml.match(/融資維持率[\\s\\S]{0,120}?(\\d{2,3}\\.\\d{1,2})\\s*%/);
+          if (mm) {
+            var mr = parseFloat(mm[1]);
+            if (!isNaN(mr) && mr >= 80 && mr <= 350) {
+              chips.maintRatio = +mr.toFixed(2);
+              break;
+            }
+          }
+        }
+        if (typeof chips.marginBalance !== "number" || chips.marginBalance <= 0) {
+          var mbM = (maintSources[0] || maintSources[1] || "").match(/融資餘額[\\s\\S]{0,60}?([\\d,]+\\.\\d{1,2})\\s*億/);
+          if (mbM) {
+            var mbv = n(mbM[1]);
+            if (!isNaN(mbv) && mbv > 0) chips.marginBalance = +mbv.toFixed(2);
+          }
+        }
+        if (typeof chips.marginChange !== "number") {
+          var mcM = (maintSources[0] || "").match(/融資增減[\\s\\S]{0,60}?([+-]?[\\d,]+\\.\\d{1,2})\\s*億/);
+          if (mcM) {
+            var mcv = n(mcM[1]);
+            if (!isNaN(mcv)) chips.marginChange = +mcv.toFixed(2);
+          }
+        }
+      } catch(err){}
+
       // (C) 凱基證券外資台指期未平倉（附期交所備援）
       try {
         var html0 = "";
@@ -4271,16 +4353,26 @@
             }
           }
         }
-        // 小台指散戶多空比
-        var mtxM = tfHtml.match(/小型臺指期貨[\\s\\S]{0,3500}?<\\/table>/i);
-        if (mtxM) {
-          var instRows = mtxM[0].match(/(?:自營商|投信|外資)[\\s\\S]{0,800}?<\\/tr>/gi) || [];
-          var netSum = 0, oiGross = 0;
-          instRows.slice(0, 3).forEach(function(rw){
-            var ns = (rw.replace(/<[^>]+>/g, " ").match(/-?\\d[\\d,]*/g) || []).map(function(x){ return parseInt(x.replace(/,/g, ""), 10); });
-            if (ns.length >= 12) { netSum += ns[10]; oiGross += Math.abs(ns[6]) + Math.abs(ns[8]); }
-          });
-          if (oiGross > 0) sentiment.retailRatio = +((-netSum / (oiGross * 0.65)) * 100).toFixed(2);
+        // 小台指散戶多空比（玩股網真實公布值優先，期交所估算備援）
+        try {
+          var wgHtml = fRes[10].getContentText() || "";
+          var wgM = wgHtml.match(/20\\d{2}\\/\\d{1,2}\\/\\d{1,2}[\\s\\S]{0,400}?(-?\\d{1,2}\\.\\d{1,2})\\s*%/);
+          if (wgM) {
+            var wr = parseFloat(wgM[1]);
+            if (!isNaN(wr) && wr >= -100 && wr <= 100) sentiment.retailRatio = +wr.toFixed(2);
+          }
+        } catch(err){}
+        if (typeof sentiment.retailRatio !== "number") {
+          var mtxM = tfHtml.match(/小型臺指期貨[\\s\\S]{0,3500}?<\\/table>/i);
+          if (mtxM) {
+            var instRows = mtxM[0].match(/(?:自營商|投信|外資)[\\s\\S]{0,800}?<\\/tr>/gi) || [];
+            var netSum = 0, oiGross = 0;
+            instRows.slice(0, 3).forEach(function(rw){
+              var ns = (rw.replace(/<[^>]+>/g, " ").match(/-?\\d[\\d,]*/g) || []).map(function(x){ return parseInt(x.replace(/,/g, ""), 10); });
+              if (ns.length >= 12) { netSum += ns[10]; oiGross += Math.abs(ns[6]) + Math.abs(ns[8]); }
+            });
+            if (oiGross > 0) sentiment.retailRatio = +((-netSum / (oiGross * 0.65)) * 100).toFixed(2);
+          }
         }
       } catch(err){}
 

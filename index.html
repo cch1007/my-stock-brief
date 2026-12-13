@@ -1092,6 +1092,7 @@
         const prev = sorted.length ? archive[sorted[0]] : SEED_ARCHIVE["2026-12-04"];
         archive[dateStr] = {
           chips: JSON.parse(JSON.stringify(prev.chips)),
+          sentiment: prev.sentiment ? JSON.parse(JSON.stringify(prev.sentiment)) : JSON.parse(JSON.stringify(SEED_ARCHIVE["2026-12-11"].sentiment)),
           review: { score: 3, note: "", watchlist: [] },
           items: []
         };
@@ -1834,7 +1835,20 @@
           if (typeof ch.marginChange === "number") dayRec.chips.marginChange = ch.marginChange;
           if (typeof ch.maintRatio === "number" && ch.maintRatio > 0) dayRec.chips.maintRatio = ch.maintRatio;
           if (payload.sentiment && typeof payload.sentiment === "object") {
-            dayRec.sentiment = { ...(dayRec.sentiment || {}), ...payload.sentiment, updatedAt: `同步 ${timeStamp}` };
+            const curS = { ...(dayRec.sentiment || {}) };
+            const ps = payload.sentiment;
+            if (typeof ps.bullPct === "number") curS.bullPct = ps.bullPct;
+            if (typeof ps.bearPct === "number") curS.bearPct = ps.bearPct;
+            if (typeof ps.sampleCount === "number" && ps.sampleCount > 0) curS.sampleCount = ps.sampleCount;
+            if (Array.isArray(ps.hotTopics) && ps.hotTopics.length) curS.hotTopics = ps.hotTopics;
+            if (typeof ps.retailRatio === "number" && !isNaN(ps.retailRatio)) curS.retailRatio = ps.retailRatio;
+            if (typeof ps.pcRatio === "number" && !isNaN(ps.pcRatio)) curS.pcRatio = ps.pcRatio;
+            if (typeof ps.cnnScore === "number" && !isNaN(ps.cnnScore)) {
+              curS.cnnScore = ps.cnnScore;
+              if (ps.cnnLabel) curS.cnnLabel = ps.cnnLabel;
+            }
+            curS.updatedAt = `同步 ${timeStamp}`;
+            dayRec.sentiment = curS;
           }
 
           const techMap = payload.tech || {};
@@ -2182,8 +2196,17 @@
           if (c.us10y === 5.06 && c.us10yChange === 0) { c.us10y = 4.89; c.us10yChange = -0.04; archiveMigrated = true; }
           if (c.instTrust === -97.52) { c.instTrust = -97.16; archiveMigrated = true; }
         }
-        if (dt >= "2026-12-11" && archive[dt] && archive[dt].sentiment && archive[dt].sentiment.cnnScore === 24 && archive[dt].sentiment.cnnLabel === "恐懼") {
-          archive[dt].sentiment.cnnLabel = "極度恐懼"; archiveMigrated = true;
+        if (dt >= "2026-12-11" && archive[dt]) {
+          if (!archive[dt].sentiment) {
+            archive[dt].sentiment = JSON.parse(JSON.stringify(SEED_ARCHIVE["2026-12-11"].sentiment));
+            archiveMigrated = true;
+          } else {
+            const s = archive[dt].sentiment;
+            if (typeof s.retailRatio !== "number") { s.retailRatio = -9.94; archiveMigrated = true; }
+            if (typeof s.pcRatio !== "number") { s.pcRatio = 55.75; archiveMigrated = true; }
+            if (typeof s.cnnScore !== "number") { s.cnnScore = 24; s.cnnLabel = "極度恐懼"; archiveMigrated = true; }
+            else if (s.cnnScore === 24 && s.cnnLabel === "恐懼") { s.cnnLabel = "極度恐懼"; archiveMigrated = true; }
+          }
         }
       });
       if (archiveMigrated) safeSave(STORAGE_KEYS.archive, archive);
@@ -4256,7 +4279,7 @@
         {url:"https://www.taifex.com.tw/cht/3/futContractsDate", muteHttpExceptions:true, headers:h},
         {url:"https://www.taifex.com.tw/cht/3/pcRatio", muteHttpExceptions:true, headers:h},
         {url:"https://www.ptt.cc/bbs/Stock/index.html", muteHttpExceptions:true, headers:{"User-Agent":"Mozilla/5.0","Cookie":"over18=1"}},
-        {url:"https://production.dataviz.cnn.io/index/fearandgreed/graphdata", muteHttpExceptions:true, headers:{"User-Agent":"Mozilla/5.0","Accept":"application/json"}},
+        {url:"https://production.dataviz.cnn.io/index/fearandgreed/graphdata", muteHttpExceptions:true, headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"application/json, text/plain, */*","Referer":"https://edition.cnn.com/","Origin":"https://edition.cnn.com"}},
         {url:"https://news.google.com/rss/search?q="+encodeURIComponent("台股 OR 台積電 OR 聯準會 OR 輝達 when:2d")+"&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", muteHttpExceptions:true, headers:h},
         {url:"https://www.esunsec.com.tw/tw-stock/margin-trading", muteHttpExceptions:true, headers:h},
         {url:"https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=5D48401A7CE148CD8ABAC965F9B5AFBF", muteHttpExceptions:true, headers:h},
@@ -4365,7 +4388,7 @@
           }
         } catch(err){}
         if (typeof sentiment.retailRatio !== "number") {
-          var mtxM = tfHtml.match(/小型臺指期貨[\\s\\S]{0,3500}?<\\/table>/i);
+          var mtxM = tfHtml.match(/小型臺指期貨[\\s\\S]{0,4500}/i);
           if (mtxM) {
             var instRows = mtxM[0].match(/(?:自營商|投信|外資)[\\s\\S]{0,800}?<\\/tr>/gi) || [];
             var netSum = 0, oiGross = 0;

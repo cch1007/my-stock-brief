@@ -740,6 +740,47 @@
           </div>
         </div>
 
+        <!-- v11 資料源健康檢查 -->
+        <div class="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="text-xs font-bold text-emerald-700 dark:text-emerald-300">🩺 資料源即時健康檢查（9 大上游端點）</div>
+            <button id="btn-run-health-check" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition">開始健檢</button>
+          </div>
+          <div id="health-check-result" class="text-xs text-slate-500 dark:text-slate-400">點選「開始健檢」可立即檢測證交所、期交所、Nasdaq、Yahoo、玉山、CNN 與玩股網連線狀態與耗時。</div>
+        </div>
+
+        <!-- v11 跨裝置雲端同步 -->
+        <div class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-2.5">
+          <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300">☁️ 跨裝置雲端同步（手機 ↔ 電腦共用自選與持股）</div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">輸入 4 字以上自訂同步金鑰（手機與電腦填相同金鑰），即可透過你的 GAS 安全同步自選股、持股成本、到價提醒與 ETF 自選清單。</p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="sync-key-input" type="password" autocomplete="off" placeholder="自訂同步金鑰（至少 4 字元）" class="flex-1 px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <div class="flex gap-2 shrink-0">
+              <button id="btn-cloud-push" type="button" class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">⬆️ 上傳到雲端</button>
+              <button id="btn-cloud-pull" type="button" class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-bold bg-slate-700 hover:bg-slate-600 text-white transition">⬇️ 從雲端還原</button>
+            </div>
+          </div>
+          <div id="cloud-sync-msg" class="text-[11px] text-slate-500 dark:text-slate-400">尚未執行雲端同步</div>
+        </div>
+
+        <!-- v11 背景到價推播通知 -->
+        <div class="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2.5">
+          <div class="text-xs font-bold text-amber-700 dark:text-amber-300">🔔 背景到價推播通知（Discord / Telegram）</div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">設定完成並先按上方「上傳到雲端」後，至 GAS 專案左側「觸發條件」新增 <code>checkPriceAlerts</code> 每 5 或 10 分鐘執行，開盤觸價即自動推播（休市與假日自動略過，同標的 60 分鐘內防洗版）。</p>
+          <div class="space-y-2">
+            <input id="alert-discord-input" type="url" autocomplete="off" placeholder="Discord Webhook URL（https://discord.com/api/webhooks/...）" class="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="alert-tg-token-input" type="password" autocomplete="off" placeholder="Telegram Bot Token（選填）" class="px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <input id="alert-tg-chat-input" type="text" autocomplete="off" placeholder="Telegram Chat ID（選填）" class="px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="btn-save-alert-cfg" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white transition">💾 儲存推播設定到 GAS</button>
+              <button id="btn-test-alert" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 transition">🔔 發送測試推播</button>
+            </div>
+          </div>
+          <div id="alert-cfg-msg" class="text-[11px] text-slate-500 dark:text-slate-400">機密 Webhook 與 Token 只儲存於你私人的 GAS 後端，不會留在瀏覽器中。</div>
+        </div>
+
         <!-- Interactive Lifecycle Test Controls -->
         <div class="p-4 rounded-xl bg-blue-500/5 border border-blue-500/20 space-y-2.5">
           <div class="text-xs font-bold text-blue-700 dark:text-blue-300">自動上下市機制實測工具</div>
@@ -912,6 +953,38 @@
       notifyBriefStockRemoved: (sym) => {
         if (etfWatchSync && etfWatchSync.remove) etfWatchSync.remove(sym);
       },
+      TW_HOLIDAYS: {
+        "2026-12-25": "行憲紀念日",
+        "2027-01-01": "開國紀念日",
+        "2027-02-02": "春節前僅交割", "2027-02-03": "春節前僅交割",
+        "2027-02-04": "農曆除夕及春節", "2027-02-05": "農曆春節", "2027-02-08": "農曆春節", "2027-02-09": "農曆春節補假", "2027-02-10": "農曆春節補假",
+        "2027-03-01": "和平紀念日補假",
+        "2027-04-05": "兒童節及清明節", "2027-04-06": "兒童節補假",
+        "2027-04-30": "勞動節補假",
+        "2027-06-09": "端午節",
+        "2027-09-15": "中秋節",
+        "2027-09-28": "教師節",
+        "2027-10-11": "國慶日補假",
+        "2027-10-25": "臺灣光復節",
+        "2027-12-24": "行憲紀念日補假",
+        "2027-12-31": "2028元旦補假"
+      },
+      US_HOLIDAYS: {
+        "2026-12-25": "Christmas Day",
+        "2027-01-01": "New Year's Day",
+        "2027-01-18": "MLK Jr. Day",
+        "2027-02-15": "Presidents' Day",
+        "2027-03-26": "Good Friday",
+        "2027-05-31": "Memorial Day",
+        "2027-06-18": "Juneteenth Observed",
+        "2027-07-05": "Independence Day Observed",
+        "2027-09-06": "Labor Day",
+        "2027-11-25": "Thanksgiving Day",
+        "2027-12-24": "Christmas Observed"
+      },
+      registerBriefCloudApi: (api) => { window.__appHub._briefCloudApi = api; },
+      exportBriefStocks: () => (window.__appHub._briefCloudApi ? window.__appHub._briefCloudApi.getStocks() : []),
+      applyBriefStocks: (arr) => { if (window.__appHub._briefCloudApi) window.__appHub._briefCloudApi.setStocks(arr); },
       refreshAllNow: async () => {
         const icon = document.getElementById('hub-refresh-icon');
         if (icon) icon.classList.add('spinning');
@@ -1770,16 +1843,31 @@
     }
 
     const EXT_AFTER_HOURS_SYMS = new Set(["TSM", "NVDA"]);
+    function fmtYmdUtc(dt) {
+      return dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0") + "-" + String(dt.getUTCDate()).padStart(2, "0");
+    }
     function getActiveMarketFlags() {
-      const twNow = new Date(Date.now() + 8 * 3600000);
+      const nowMs = Date.now();
+      const twNow = new Date(nowMs + 8 * 3600000);
       const d = twNow.getUTCDay(), m = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+      const twYmd = fmtYmdUtc(twNow);
+      const prevYmd = fmtYmdUtc(new Date(nowMs + 8 * 3600000 - 86400000));
+      const twHolMap = (window.__appHub && window.__appHub.TW_HOLIDAYS) || {};
+      const usHolMap = (window.__appHub && window.__appHub.US_HOLIDAYS) || {};
+      const twHol = !!twHolMap[twYmd];
+      const usSessionYmd = (m <= 545) ? prevYmd : twYmd;
+      const usHol = !!usHolMap[usSessionYmd];
+      const txfNightYmd = (m <= 305) ? prevYmd : twYmd;
+      const txfNightHol = !!twHolMap[txfNightYmd];
       return {
-        twOpen: (d >= 1 && d <= 5 && m >= 535 && m <= 815),
+        twOpen: !twHol && (d >= 1 && d <= 5 && m >= 535 && m <= 815),
         krOpen: (d >= 1 && d <= 5 && m >= 475 && m <= 875),
-        txfOpen: (d >= 1 && d <= 5 && m >= 520 && m <= 830) || (d >= 1 && d <= 5 && m >= 895) || (d >= 2 && d <= 6 && m <= 305),
-        usRegularOpen: (d >= 1 && d <= 5 && m >= 1285) || (d >= 2 && d <= 6 && m <= 305),
-        usExtOpen: (d >= 1 && d <= 5 && m >= 955) || (d >= 2 && d <= 6 && m <= 545),
-        macroOpen: (d >= 2 && d <= 5) || (d === 1 && m >= 360) || (d === 6 && m <= 305)
+        txfOpen: (!twHol && d >= 1 && d <= 5 && m >= 520 && m <= 830) || (!txfNightHol && ((d >= 1 && d <= 5 && m >= 895) || (d >= 2 && d <= 6 && m <= 305))),
+        usRegularOpen: !usHol && ((d >= 1 && d <= 5 && m >= 1285) || (d >= 2 && d <= 6 && m <= 305)),
+        usExtOpen: !usHol && ((d >= 1 && d <= 5 && m >= 955) || (d >= 2 && d <= 6 && m <= 545)),
+        macroOpen: (d >= 2 && d <= 5) || (d === 1 && m >= 360) || (d === 6 && m <= 305),
+        twHoliday: twHol ? twHolMap[twYmd] : "",
+        usHoliday: usHol ? usHolMap[usSessionYmd] : ""
       };
     }
 
@@ -1802,7 +1890,7 @@
         if (mk.macroOpen) usList.push("TWD=X", "^TNX", "^VIX");
         if (twList.length === 0 && usList.length === 0) {
           const badge = document.getElementById("quote-status-badge");
-          if (badge) badge.textContent = "休市暫停";
+          if (badge) badge.textContent = (mk.twHoliday || mk.usHoliday) ? "假日休市" : "休市暫停";
           return;
         }
       } else {
@@ -2279,6 +2367,16 @@
           setAutoRefresh(true, true);
           refreshLiveQuotes({ silent: true });
           refreshFullMarketData({ silent: true });
+        }
+      });
+      window.__appHub.registerBriefCloudApi({
+        getStocks: () => stocks.map((s) => ({ ...s })),
+        setStocks: (arr) => {
+          if (!Array.isArray(arr) || !arr.length) return;
+          stocks = arr.filter((s) => s && s.symbol).slice(0, 60);
+          safeSave(STORAGE_KEYS.stocks, stocks);
+          renderStocks();
+          refreshIcons();
         }
       });
       window.__appHub.registerBriefRefresh(async (full = false) => {
@@ -4067,7 +4165,138 @@
     `).join('');
   }
 
-  const GAS_UPGRADE_SCRIPT = `function doGet(e) {
+  const GAS_UPGRADE_SCRIPT = `// ==================== v11 全域設定：台美股官方休市日（2026年底–2027全年）＆共用工具 ====================
+var TW_HOLIDAYS = {
+  "2026-12-25": "行憲紀念日",
+  "2027-01-01": "開國紀念日",
+  "2027-02-02": "春節前僅交割", "2027-02-03": "春節前僅交割",
+  "2027-02-04": "農曆除夕及春節", "2027-02-05": "農曆春節", "2027-02-08": "農曆春節", "2027-02-09": "農曆春節補假", "2027-02-10": "農曆春節補假",
+  "2027-03-01": "和平紀念日補假",
+  "2027-04-05": "兒童節及清明節", "2027-04-06": "兒童節補假",
+  "2027-04-30": "勞動節補假",
+  "2027-06-09": "端午節",
+  "2027-09-15": "中秋節",
+  "2027-09-28": "教師節",
+  "2027-10-11": "國慶日補假",
+  "2027-10-25": "臺灣光復節",
+  "2027-12-24": "行憲紀念日補假",
+  "2027-12-31": "2028元旦補假"
+};
+var US_HOLIDAYS = {
+  "2026-12-25": "Christmas Day",
+  "2027-01-01": "New Year's Day",
+  "2027-01-18": "MLK Jr. Day",
+  "2027-02-15": "Presidents' Day",
+  "2027-03-26": "Good Friday",
+  "2027-05-31": "Memorial Day",
+  "2027-06-18": "Juneteenth Observed",
+  "2027-07-05": "Independence Day Observed",
+  "2027-09-06": "Labor Day",
+  "2027-11-25": "Thanksgiving Day",
+  "2027-12-24": "Christmas Observed"
+};
+var EXT_SYMS_GLOBAL = { "TSM": true, "NVDA": true };
+
+function _fmtYmdUtc(d) {
+  return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+}
+function _getMarketSessionFlags(forceAll) {
+  var nowMs = Date.now();
+  var twNow = new Date(nowMs + 8 * 3600000);
+  var twDay = twNow.getUTCDay(), twMin = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+  var twYmd = _fmtYmdUtc(twNow);
+  var prevYmd = _fmtYmdUtc(new Date(nowMs + 8 * 3600000 - 86400000));
+  var twHoliday = !!TW_HOLIDAYS[twYmd];
+  // 跨日夜盤／美股盤後（台灣 00:00–09:05）歸屬前一個交易日
+  var usSessionYmd = (twMin <= 545) ? prevYmd : twYmd;
+  var usHoliday = !!US_HOLIDAYS[usSessionYmd];
+  var txfNightYmd = (twMin <= 305) ? prevYmd : twYmd;
+  var txfNightHoliday = !!TW_HOLIDAYS[txfNightYmd];
+
+  var isTwOpen = forceAll || (!twHoliday && twDay >= 1 && twDay <= 5 && twMin >= 535 && twMin <= 815);
+  var isKrOpen = forceAll || (twDay >= 1 && twDay <= 5 && twMin >= 475 && twMin <= 875);
+  var isTxfDay = (!twHoliday && twDay >= 1 && twDay <= 5 && twMin >= 520 && twMin <= 830);
+  var isTxfNight = (!txfNightHoliday) && ((twDay >= 1 && twDay <= 5 && twMin >= 895) || (twDay >= 2 && twDay <= 6 && twMin <= 305));
+  var isTxfOpen = forceAll || isTxfDay || isTxfNight;
+  var isUsRegularOpen = forceAll || (!usHoliday && ((twDay >= 1 && twDay <= 5 && twMin >= 1285) || (twDay >= 2 && twDay <= 6 && twMin <= 305)));
+  var isUsExtOpen = forceAll || (!usHoliday && ((twDay >= 1 && twDay <= 5 && twMin >= 955) || (twDay >= 2 && twDay <= 6 && twMin <= 545)));
+  var isMacroOpen = forceAll || ((twDay >= 2 && twDay <= 5) || (twDay === 1 && twMin >= 360) || (twDay === 6 && twMin <= 305));
+  return {
+    isTwOpen: isTwOpen, isKrOpen: isKrOpen, isTxfDay: isTxfDay, isTxfOpen: isTxfOpen,
+    isUsRegularOpen: isUsRegularOpen, isUsExtOpen: isUsExtOpen, isMacroOpen: isMacroOpen,
+    twHoliday: twHoliday ? TW_HOLIDAYS[twYmd] : "",
+    usHoliday: usHoliday ? US_HOLIDAYS[usSessionYmd] : ""
+  };
+}
+function _sha256Hex(str) {
+  var dig = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(str || ""));
+  return dig.map(function(b){ return ("0" + ((b + 256) % 256).toString(16)).slice(-2); }).join("");
+}
+function _verifyOrInitSyncKey(syncKey) {
+  var k = String(syncKey || "").trim();
+  if (k.length < 4 || k.length > 64) return { ok: false, error: "sync_key_length_4_to_64" };
+  var props = PropertiesService.getScriptProperties();
+  var stored = props.getProperty("v11_sync_key_hash");
+  var hash = _sha256Hex("stock-hub-v11:" + k);
+  if (!stored) {
+    props.setProperty("v11_sync_key_hash", hash);
+    return { ok: true, initialized: true };
+  }
+  return { ok: stored === hash, error: stored === hash ? "" : "invalid_sync_key" };
+}
+function _readChunkedProp(prefix) {
+  var props = PropertiesService.getScriptProperties();
+  var cnt = parseInt(props.getProperty(prefix + "_cnt") || "0", 10);
+  if (!cnt || cnt < 1 || cnt > 30) return null;
+  var out = "";
+  for (var i = 0; i < cnt; i++) {
+    var part = props.getProperty(prefix + "_" + i);
+    if (part === null) return null;
+    out += part;
+  }
+  return out;
+}
+function _writeChunkedProp(prefix, rawStr) {
+  var props = PropertiesService.getScriptProperties();
+  var chunkSize = 7500;
+  var cnt = Math.ceil(rawStr.length / chunkSize);
+  if (cnt > 30) throw new Error("payload_too_large");
+  var oldCnt = parseInt(props.getProperty(prefix + "_cnt") || "0", 10);
+  var batch = {};
+  batch[prefix + "_cnt"] = String(cnt);
+  for (var i = 0; i < cnt; i++) {
+    batch[prefix + "_" + i] = rawStr.slice(i * chunkSize, (i + 1) * chunkSize);
+  }
+  props.setProperties(batch);
+  for (var j = cnt; j < oldCnt; j++) {
+    props.deleteProperty(prefix + "_" + j);
+  }
+}
+function _sendPushNotification(cfg, message) {
+  var sent = [];
+  if (cfg && cfg.discordWebhook && /^https:\\/\\/(?:discord\\.com|discordapp\\.com)\\/api\\/webhooks\\/\\d+\\/[A-Za-z0-9_-]+$/.test(cfg.discordWebhook)) {
+    try {
+      var rD = UrlFetchApp.fetch(cfg.discordWebhook, {
+        method: "post", contentType: "application/json", muteHttpExceptions: true,
+        payload: JSON.stringify({ content: message })
+      });
+      sent.push({ channel: "Discord", ok: rD.getResponseCode() >= 200 && rD.getResponseCode() < 300, code: rD.getResponseCode() });
+    } catch (e) { sent.push({ channel: "Discord", ok: false, error: String(e) }); }
+  }
+  if (cfg && cfg.telegramToken && cfg.telegramChatId &&
+      /^\\d{6,15}:[A-Za-z0-9_-]{20,60}$/.test(cfg.telegramToken) && /^-?\\d{5,20}$/.test(cfg.telegramChatId)) {
+    try {
+      var rT = UrlFetchApp.fetch("https://api.telegram.org/bot" + cfg.telegramToken + "/sendMessage", {
+        method: "post", contentType: "application/json", muteHttpExceptions: true,
+        payload: JSON.stringify({ chat_id: cfg.telegramChatId, text: message })
+      });
+      sent.push({ channel: "Telegram", ok: rT.getResponseCode() >= 200 && rT.getResponseCode() < 300, code: rT.getResponseCode() });
+    } catch (e) { sent.push({ channel: "Telegram", ok: false, error: String(e) }); }
+  }
+  return sent;
+}
+
+function doGet(e) {
   var p = (e && e.parameter) ? e.parameter : {};
   var mode = String(p.mode || "").toLowerCase();
   var tw = (p.tw || "").split(",").map(function(s){return s.trim().toUpperCase();}).filter(function(s){return /^[0-9A-Z]{2,8}$/.test(s);}).slice(0, 40);
@@ -4099,9 +4328,71 @@
     return ContentService.createTextOutput(str).setMimeType(ContentService.MimeType.JSON);
   }
 
+  // Mode: health -> 一鍵檢測 9 大上游資料源連線狀態、耗時與解析結果
+  if (mode === "health") {
+    var t0 = Date.now();
+    var probes = [
+      { name: "證交所即時報價 (TWSE)", url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0", headers: h },
+      { name: "韓國 KOSPI (Naver)", url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI", headers: h },
+      { name: "期交所台指期 (TAIFEX)", url: "https://mis.taifex.com.tw/futures/api/getQuoteList", method: "post", contentType: "application/json", headers: h, payload: JSON.stringify({MarketType:"0",SymbolType:"F",KindID:"1",CID:"TXF",ExpireMonth:"",RowSize:"全部",PageNo:"",SortColumn:"",AscDesc:"A"}) },
+      { name: "Nasdaq 官方美股 API (TSM)", url: "https://api.nasdaq.com/api/quote/TSM/info?assetclass=stocks", headers: nsqH },
+      { name: "Yahoo Finance 美股 (TSM)", url: "https://query1.finance.yahoo.com/v8/finance/chart/TSM?interval=5m&range=1d&includePrePost=true", headers: h },
+      { name: "證交所三大法人 (BFI82U)", url: "https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", headers: h },
+      { name: "玉山融資維持率", url: "https://www.esunsec.com.tw/tw-stock/margin-trading", headers: h },
+      { name: "CNN 恐懼貪婪指數", url: "https://production.dataviz.cnn.io/index/fearandgreed/graphdata", headers: {"User-Agent":h["User-Agent"],"Accept":"application/json, text/plain, */*","Referer":"https://edition.cnn.com/","Origin":"https://edition.cnn.com"} },
+      { name: "玩股網小台散戶多空比", url: "https://www.wantgoo.com/futures/retail-indicator/wmt&", headers: h }
+    ];
+    var hReqs = probes.map(function(pr){
+      var obj = { url: pr.url, muteHttpExceptions: true, headers: pr.headers };
+      if (pr.method) obj.method = pr.method;
+      if (pr.contentType) obj.contentType = pr.contentType;
+      if (pr.payload) obj.payload = pr.payload;
+      return obj;
+    });
+    var hRes = UrlFetchApp.fetchAll(hReqs);
+    var totalMs = Date.now() - t0;
+    var results = probes.map(function(pr, idx){
+      var code = 0, ok = false, detail = "";
+      try {
+        code = hRes[idx].getResponseCode ? hRes[idx].getResponseCode() : 200;
+        var body = hRes[idx].getContentText() || "";
+        if (code >= 200 && code < 300 && body.length > 20) {
+          if (idx === 0) { var j0 = JSON.parse(body); ok = !!(j0 && j0.msgArray && j0.msgArray.length); detail = ok ? "回傳 " + j0.msgArray.length + " 筆" : "無資料"; }
+          else if (idx === 1) { var j1 = JSON.parse(body); ok = !!(j1 && j1.datas && j1.datas[0]); detail = ok ? "KOSPI " + j1.datas[0].closePrice : "無資料"; }
+          else if (idx === 2) { var j2 = JSON.parse(body); ok = !!(j2 && j2.RtData && j2.RtData.QuoteList); detail = ok ? "期貨報價正常" : "結構異常"; }
+          else if (idx === 3) { var j3 = JSON.parse(body); var d3 = j3 && j3.data; ok = !!(d3 && d3.primaryData); detail = ok ? ("TSM " + d3.primaryData.lastSalePrice + (d3.secondaryData && d3.secondaryData.lastSalePrice ? " / 盤後 " + d3.secondaryData.lastSalePrice : "")) : "無資料"; }
+          else if (idx === 4) { var j4 = JSON.parse(body); ok = !!(j4 && j4.chart && j4.chart.result && j4.chart.result[0]); detail = ok ? "收盤 $" + j4.chart.result[0].meta.regularMarketPrice : "限流或無資料"; }
+          else if (idx === 5) { var j5 = JSON.parse(body); ok = !!(j5 && Array.isArray(j5.data)); detail = ok ? "法人列數 " + j5.data.length : "無資料"; }
+          else if (idx === 6) { var m6 = body.replace(/<[^>]+>/g, " ").match(/融資維持率[^\\d]{0,30}(\\d{2,3}\\.\\d{1,2})\\s*%/); ok = !!m6; detail = ok ? "維持率 " + m6[1] + "%" : "未解析到百分比"; }
+          else if (idx === 7) { var j7 = JSON.parse(body); ok = !!(j7 && j7.fear_and_greed && typeof j7.fear_and_greed.score === "number"); detail = ok ? "CNN " + Math.round(j7.fear_and_greed.score) : "被擋或無資料"; }
+          else if (idx === 8) { var m8 = body.match(/20\\d{2}\\/\\d{1,2}\\/\\d{1,2}[\\s\\S]{0,400}?(-?\\d{1,2}\\.\\d{1,2})\\s*%/); ok = !!m8; detail = ok ? "多空比 " + m8[1] + "%" : "Cloudflare 阻擋（會自動退回期交所備援）"; }
+        } else {
+          detail = "HTTP " + code;
+        }
+      } catch (e) { detail = "解析失敗"; }
+      return { name: pr.name, ok: ok, status: code, detail: detail };
+    });
+    var flagsNow = _getMarketSessionFlags(false);
+    return jsonOut(JSON.stringify({ health: results, totalMs: totalMs, checkedAt: new Date().toISOString(), marketFlags: flagsNow }));
+  }
+
+  // Mode: sync_get -> 跨裝置雲端讀取設定（需驗證同步金鑰，絕不回傳 Webhook/Token 機密）
+  if (mode === "sync_get") {
+    var authG = _verifyOrInitSyncKey(p.syncKey);
+    if (!authG.ok) return jsonOut(JSON.stringify({ ok: false, error: authG.error }));
+    var rawSync = _readChunkedProp("v11_cloud_state");
+    if (!rawSync) return jsonOut(JSON.stringify({ ok: true, data: null, updatedAt: "" }));
+    var propsG = PropertiesService.getScriptProperties();
+    return jsonOut(JSON.stringify({
+      ok: true,
+      data: JSON.parse(rawSync),
+      updatedAt: propsG.getProperty("v11_cloud_state_at") || ""
+    }));
+  }
+
   // Mode: etf_list -> 同步證交所上市與櫃買上櫃最新 ETF 清單（快取 5 分鐘）
   if (mode === "etf_list") {
-    var ckList = "v10:etf_list";
+    var ckList = "v11:etf_list";
     var hitList = cacheGet(ckList);
     if (hitList) return jsonOut(hitList);
     var reqsL = [
@@ -4132,7 +4423,7 @@
     if (!/^[0-9A-Z]{2,8}$/.test(code)) {
       return jsonOut(JSON.stringify({etfDetail: null, error: "invalid_code"}));
     }
-    var ckDet = "v10:etf_detail:" + code;
+    var ckDet = "v11:etf_detail:" + code;
     var hitDet = cacheGet(ckDet);
     if (hitDet) return jsonOut(hitDet);
     var d30 = new Date(Date.now() - 35*86400000);
@@ -4169,24 +4460,17 @@
     return jsonOut(outDet);
   }
 
-  // 各市場開盤時段判斷（台灣時間 UTC+8）：僅開盤時段自動抓即時報價；手動更新（force=1）或 mode=full 全放行
+  // 各市場開盤時段與國定假日判斷（台灣時間 UTC+8）：休市或國定假日自動跳過；手動更新（force=1）或 mode=full 全放行
   var forceAll = (String(p.force || "") === "1" || mode === "full");
-  var twNow = new Date(Date.now() + 8*3600000);
-  var twDay = twNow.getUTCDay(), twMin = twNow.getUTCHours()*60 + twNow.getUTCMinutes();
-  var isTwOpen = forceAll || (twDay >= 1 && twDay <= 5 && twMin >= 535 && twMin <= 815); // 08:55-13:35
-  var isKrOpen = forceAll || (twDay >= 1 && twDay <= 5 && twMin >= 475 && twMin <= 875); // 07:55-14:35
-  var isTxfDay = (twDay >= 1 && twDay <= 5 && twMin >= 520 && twMin <= 830);              // 08:40-13:50
-  var isTxfNight = (twDay >= 1 && twDay <= 5 && twMin >= 895) || (twDay >= 2 && twDay <= 6 && twMin <= 305); // 14:55-05:05
-  var isTxfOpen = forceAll || isTxfDay || isTxfNight;
-  var isUsRegularOpen = forceAll || (twDay >= 1 && twDay <= 5 && twMin >= 1285) || (twDay >= 2 && twDay <= 6 && twMin <= 305); // 21:25-05:05 (含夏冬令)
-  var isUsExtOpen = forceAll || (twDay >= 1 && twDay <= 5 && twMin >= 955) || (twDay >= 2 && twDay <= 6 && twMin <= 545);      // 15:55-09:05 (盤前+盤中+盤後)
-  var isMacroOpen = forceAll || (twDay >= 2 && twDay <= 5) || (twDay === 1 && twMin >= 360) || (twDay === 6 && twMin <= 305);  // 週一06:00-週六05:05
+  var mf = _getMarketSessionFlags(forceAll);
+  var isTwOpen = mf.isTwOpen, isKrOpen = mf.isKrOpen, isTxfDay = mf.isTxfDay, isTxfOpen = mf.isTxfOpen;
+  var isUsRegularOpen = mf.isUsRegularOpen, isUsExtOpen = mf.isUsExtOpen, isMacroOpen = mf.isMacroOpen;
 
   // 僅 TSM 與 NVDA 需要抓盤前／盤後價格；其他美股僅於正規開盤時報價
-  var EXT_SYMS = { "TSM": true, "NVDA": true };
+  var EXT_SYMS = EXT_SYMS_GLOBAL;
 
   // 報價／完整資料快取檢查（即時報價 10 秒；full 籌碼快訊 3 分鐘）
-  var ckMain = makeCacheKey(mode === "full" ? "v10:full" : "v10:q", (forceAll ? "F:" : "A:") + tw.join(",") + "|" + us.join(","));
+  var ckMain = makeCacheKey(mode === "full" ? "v11:full" : "v11:q", (forceAll ? "F:" : "A:") + tw.join(",") + "|" + us.join(","));
   var hitMain = cacheGet(ckMain);
   if (hitMain) return jsonOut(hitMain);
 
@@ -4237,7 +4521,7 @@
     }
   });
   if (!reqs.length && mode !== "full") {
-    return jsonOut(JSON.stringify({quotes:{}, marketClosed:true}));
+    return jsonOut(JSON.stringify({quotes:{}, marketClosed:true, twHoliday:mf.twHoliday, usHoliday:mf.usHoliday}));
   }
 
   var resList = reqs.length ? UrlFetchApp.fetchAll(reqs) : [];
@@ -4670,7 +4954,127 @@
     cachePut(ckMain, outMain, mode === "full" ? 180 : 10);
   }
   return jsonOut(outMain);
-}`;
+}
+
+// ==================== POST 介面：跨裝置雲端儲存 ＆ 到價推播設定（絕不走 GET 網址） ====================
+function doPost(e) {
+  function jOut(obj) {
+    return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+  }
+  try {
+    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
+    if (rawBody.length > 180000) return jOut({ ok: false, error: "payload_too_large" });
+    var body = JSON.parse(rawBody);
+    var mode = String(body.mode || "").toLowerCase();
+    var auth = _verifyOrInitSyncKey(body.syncKey);
+    if (!auth.ok) return jOut({ ok: false, error: auth.error });
+    var props = PropertiesService.getScriptProperties();
+
+    if (mode === "sync_set") {
+      var dataObj = body.data;
+      if (!dataObj || typeof dataObj !== "object") return jOut({ ok: false, error: "invalid_data" });
+      var clean = {
+        stocks: Array.isArray(dataObj.stocks) ? dataObj.stocks.slice(0, 60) : [],
+        etfWatchlist: Array.isArray(dataObj.etfWatchlist) ? dataObj.etfWatchlist.slice(0, 120) : [],
+        darkMode: Boolean(dataObj.darkMode)
+      };
+      _writeChunkedProp("v11_cloud_state", JSON.stringify(clean));
+      var nowIso = new Date().toISOString();
+      props.setProperty("v11_cloud_state_at", nowIso);
+      return jOut({ ok: true, updatedAt: nowIso, stocksCount: clean.stocks.length, etfCount: clean.etfWatchlist.length });
+    }
+
+    if (mode === "alert_config") {
+      var dw = String(body.discordWebhook || "").trim();
+      var tt = String(body.telegramToken || "").trim();
+      var tc = String(body.telegramChatId || "").trim();
+      if (dw && !/^https:\\/\\/(?:discord\\.com|discordapp\\.com)\\/api\\/webhooks\\/\\d+\\/[A-Za-z0-9_-]+$/.test(dw)) {
+        return jOut({ ok: false, error: "invalid_discord_webhook" });
+      }
+      if ((tt || tc) && (!/^\\d{6,15}:[A-Za-z0-9_-]{20,60}$/.test(tt) || !/^-?\\d{5,20}$/.test(tc))) {
+        return jOut({ ok: false, error: "invalid_telegram_config" });
+      }
+      props.setProperty("v11_alert_cfg", JSON.stringify({ discordWebhook: dw, telegramToken: tt, telegramChatId: tc }));
+      return jOut({ ok: true, hasDiscord: !!dw, hasTelegram: !!(tt && tc) });
+    }
+
+    if (mode === "test_alert") {
+      var cfgRaw = props.getProperty("v11_alert_cfg");
+      var cfg = cfgRaw ? JSON.parse(cfgRaw) : {};
+      var res = _sendPushNotification(cfg, "🔔【每日股市&ETF 測試推播】連線成功！開盤期間將自動監控你的到價／停損警示。");
+      if (!res.length) return jOut({ ok: false, error: "no_channel_configured" });
+      return jOut({ ok: res.some(function(x){ return x.ok; }), results: res });
+    }
+
+    return jOut({ ok: false, error: "unknown_mode" });
+  } catch (err) {
+    return jOut({ ok: false, error: String(err) });
+  }
+}
+
+// ==================== 背景到價推播排程函式（請於 GAS「觸發條件」設定每 5 或 10 分鐘執行） ====================
+function checkPriceAlerts() {
+  var mf = _getMarketSessionFlags(false);
+  if (!mf.isTwOpen && !mf.isUsRegularOpen && !mf.isUsExtOpen) return;
+
+  var props = PropertiesService.getScriptProperties();
+  var cfgRaw = props.getProperty("v11_alert_cfg");
+  var stateRaw = _readChunkedProp("v11_cloud_state");
+  if (!cfgRaw || !stateRaw) return;
+
+  var cfg = JSON.parse(cfgRaw);
+  var cloud = JSON.parse(stateRaw);
+  var stocks = Array.isArray(cloud.stocks) ? cloud.stocks : [];
+  var twSyms = [], usSyms = [];
+  stocks.forEach(function(s){
+    var sym = String(s.symbol || "").trim().toUpperCase();
+    var hasRule = (Number(s.targetPrice) > 0 || Number(s.stopPrice) > 0);
+    if (!sym || !hasRule) return;
+    if (s.market === "TW" && mf.isTwOpen) twSyms.push(sym);
+    else if (s.market === "US") {
+      var isExt = !!EXT_SYMS_GLOBAL[sym];
+      if ((isExt && mf.isUsExtOpen) || (!isExt && mf.isUsRegularOpen)) usSyms.push(sym);
+    }
+  });
+  if (!twSyms.length && !usSyms.length) return;
+
+  var resObj = JSON.parse(doGet({ parameter: { tw: twSyms.join(","), us: usSyms.join(","), nocache: "1" } }).getContent());
+  var quotes = (resObj && resObj.quotes) ? resObj.quotes : {};
+  var coolMap = {};
+  try { coolMap = JSON.parse(props.getProperty("v11_alert_cooldown") || "{}"); } catch(e) {}
+  var nowMs = Date.now(), alerts = [];
+
+  stocks.forEach(function(s){
+    var sym = String(s.symbol || "").trim().toUpperCase();
+    var q = quotes[sym];
+    if (!q || typeof q.price !== "number" || q.price <= 0) return;
+    var activePrice = (EXT_SYMS_GLOBAL[sym] && typeof q.extPrice === "number" && q.extPrice > 0) ? q.extPrice : q.price;
+    var tag = (EXT_SYMS_GLOBAL[sym] && typeof q.extPrice === "number" && q.extPrice > 0) ? ("（" + (q.extLabel || "盤後") + "）") : "";
+    var tp = Number(s.targetPrice) || 0, sp = Number(s.stopPrice) || 0;
+    var cur = s.market === "US" ? "$" : "";
+
+    if (tp > 0 && activePrice >= tp) {
+      var kH = sym + ":HIGH";
+      if (!coolMap[kH] || (nowMs - coolMap[kH]) > 3600000) {
+        alerts.push("📈【達目標價】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≥ 目標 " + cur + tp);
+        coolMap[kH] = nowMs;
+      }
+    }
+    if (sp > 0 && activePrice <= sp) {
+      var kL = sym + ":LOW";
+      if (!coolMap[kL] || (nowMs - coolMap[kL]) > 3600000) {
+        alerts.push("📉【觸及停損】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≤ 停損 " + cur + sp);
+        coolMap[kL] = nowMs;
+      }
+    }
+  });
+
+  if (alerts.length) {
+    props.setProperty("v11_alert_cooldown", JSON.stringify(coolMap));
+    _sendPushNotification(cfg, "🚨 每日股市到價提醒\\n" + alerts.join("\\n"));
+  }
+}
+`;
 
   function updateLiveIndicator() {
     const dot = document.getElementById('live-dot');
@@ -4701,7 +5105,10 @@
     const tw = new Date(Date.now() + 8 * 3600000);
     const d = tw.getUTCDay();
     const m = tw.getUTCHours() * 60 + tw.getUTCMinutes();
-    return d >= 1 && d <= 5 && m >= 535 && m <= 815; // 週一至週五 08:55–13:35
+    const ymd = tw.getUTCFullYear() + '-' + String(tw.getUTCMonth() + 1).padStart(2, '0') + '-' + String(tw.getUTCDate()).padStart(2, '0');
+    const hols = (window.__appHub && window.__appHub.TW_HOLIDAYS) || {};
+    if (hols[ymd]) return false;
+    return d >= 1 && d <= 5 && m >= 535 && m <= 815; // 週一至週五 08:55–13:35（排除國定假日）
   }
 
   function updateEtfCoverageUI() {
@@ -5064,6 +5471,173 @@
     }
     showToast('已複製 Google Apps Script 程式碼！', 'success');
   });
+
+  // ==================== v11：資料源健檢 ＆ 跨裝置雲端同步 ＆ 背景到價推播設定 ====================
+  (function initV11Tools() {
+    const SYNC_KEY_LS = 'stock_hub_sync_key_v11';
+    const keyInput = document.getElementById('sync-key-input');
+    if (keyInput) {
+      try { keyInput.value = localStorage.getItem(SYNC_KEY_LS) || ''; } catch (_) {}
+      keyInput.addEventListener('input', () => {
+        try { localStorage.setItem(SYNC_KEY_LS, keyInput.value.trim()); } catch (_) {}
+      });
+    }
+
+    const btnHealth = document.getElementById('btn-run-health-check');
+    const healthBox = document.getElementById('health-check-result');
+    if (btnHealth && healthBox) {
+      btnHealth.addEventListener('click', async () => {
+        if (!state.gasUrl) { showToast('請先儲存 GAS 端點網址', 'warn'); return; }
+        btnHealth.disabled = true;
+        btnHealth.textContent = '檢測中...';
+        healthBox.innerHTML = '<span class="text-slate-400">正在同步檢測 9 個上游報價與籌碼來源...</span>';
+        try {
+          const sep = state.gasUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${state.gasUrl}${sep}mode=health&_=${Date.now()}`);
+          const data = await res.json();
+          if (!data || !Array.isArray(data.health)) throw new Error('請先更新並重新部署 GAS v11');
+          const okCnt = data.health.filter(x => x.ok).length;
+          const rows = data.health.map(x => {
+            const badge = x.ok
+              ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold">正常</span>'
+              : '<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold">異常</span>';
+            return `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-200/60 dark:border-slate-800 last:border-0"><span class="font-semibold text-slate-700 dark:text-slate-200 truncate">${escEtf(x.name)}</span><div class="flex items-center gap-2 shrink-0"><span class="text-[11px] text-slate-500 dark:text-slate-400">${escEtf(x.detail || '')}</span>${badge}</div></div>`;
+          }).join('');
+          healthBox.innerHTML = `<div class="mb-1.5 font-bold text-slate-700 dark:text-slate-200">檢測完成：${okCnt}/${data.health.length} 正常（總耗時 ${Number(data.totalMs) || 0} ms）</div><div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 px-2.5 py-1">${rows}</div>`;
+        } catch (err) {
+          healthBox.innerHTML = `<span class="text-rose-500 font-semibold">健檢失敗：${escEtf(err.message || '請確認已部署 GAS v11')}</span>`;
+        } finally {
+          btnHealth.disabled = false;
+          btnHealth.textContent = '開始健檢';
+        }
+      });
+    }
+
+    const btnPush = document.getElementById('btn-cloud-push');
+    const btnPull = document.getElementById('btn-cloud-pull');
+    const syncMsg = document.getElementById('cloud-sync-msg');
+    async function postToGas(payload) {
+      const res = await fetch(state.gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    if (btnPush && syncMsg) {
+      btnPush.addEventListener('click', async () => {
+        const sk = (keyInput ? keyInput.value : '').trim();
+        if (!state.gasUrl) { showToast('請先儲存 GAS 端點網址', 'warn'); return; }
+        if (sk.length < 4) { showToast('請先輸入至少 4 字元的同步金鑰', 'warn'); return; }
+        btnPush.disabled = true;
+        syncMsg.textContent = '正在上傳設定到雲端...';
+        try {
+          const dataObj = {
+            stocks: window.__appHub ? window.__appHub.exportBriefStocks() : [],
+            etfWatchlist: [...state.watchlist],
+            darkMode: window.__appHub ? window.__appHub.isDark() : false
+          };
+          const resp = await postToGas({ mode: 'sync_set', syncKey: sk, data: dataObj });
+          if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '上傳失敗');
+          syncMsg.textContent = `已上傳 ${resp.stocksCount} 檔自選股與 ${resp.etfCount} 檔自選 ETF（${new Date().toLocaleTimeString('zh-TW')}）`;
+          showToast('已成功上傳設定至雲端', 'success');
+        } catch (err) {
+          syncMsg.textContent = `上傳失敗：${err.message === 'invalid_sync_key' ? '同步金鑰不符' : err.message}`;
+          showToast('雲端上傳失敗，請確認金鑰與 GAS v11 部署', 'warn');
+        } finally {
+          btnPush.disabled = false;
+        }
+      });
+    }
+
+    if (btnPull && syncMsg) {
+      btnPull.addEventListener('click', async () => {
+        const sk = (keyInput ? keyInput.value : '').trim();
+        if (!state.gasUrl) { showToast('請先儲存 GAS 端點網址', 'warn'); return; }
+        if (sk.length < 4) { showToast('請先輸入至少 4 字元的同步金鑰', 'warn'); return; }
+        btnPull.disabled = true;
+        syncMsg.textContent = '正在從雲端還原設定...';
+        try {
+          const sep = state.gasUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${state.gasUrl}${sep}mode=sync_get&syncKey=${encodeURIComponent(sk)}&_=${Date.now()}`);
+          const resp = await res.json();
+          if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '讀取失敗');
+          if (!resp.data) {
+            syncMsg.textContent = '雲端尚無資料，請先在另一台裝置按「上傳到雲端」。';
+            return;
+          }
+          if (Array.isArray(resp.data.stocks) && window.__appHub) {
+            window.__appHub.applyBriefStocks(resp.data.stocks);
+          }
+          if (Array.isArray(resp.data.etfWatchlist)) {
+            state.watchlist = new Set(resp.data.etfWatchlist);
+            saveStorage('tw_etf_watchlist_v1', [...state.watchlist]);
+            updateWatchlistBadge();
+            if (state.view === 'watchlist') renderWatchlistPage();
+          }
+          if (typeof resp.data.darkMode === 'boolean' && window.__appHub) {
+            window.__appHub.setTheme(resp.data.darkMode, 'cloud');
+          }
+          syncMsg.textContent = `已從雲端還原完成（雲端更新於 ${resp.updatedAt ? new Date(resp.updatedAt).toLocaleString('zh-TW') : '剛剛'}）`;
+          showToast('已從雲端同步自選與設定', 'success');
+        } catch (err) {
+          syncMsg.textContent = `還原失敗：${err.message === 'invalid_sync_key' ? '同步金鑰不符' : err.message}`;
+          showToast('雲端還原失敗，請確認金鑰與 GAS v11 部署', 'warn');
+        } finally {
+          btnPull.disabled = false;
+        }
+      });
+    }
+
+    const btnSaveAlert = document.getElementById('btn-save-alert-cfg');
+    const btnTestAlert = document.getElementById('btn-test-alert');
+    const alertMsg = document.getElementById('alert-cfg-msg');
+    if (btnSaveAlert && alertMsg) {
+      btnSaveAlert.addEventListener('click', async () => {
+        const sk = (keyInput ? keyInput.value : '').trim();
+        if (!state.gasUrl) { showToast('請先儲存 GAS 端點網址', 'warn'); return; }
+        if (sk.length < 4) { showToast('請先於上方輸入至少 4 字元的同步金鑰', 'warn'); return; }
+        const dw = (document.getElementById('alert-discord-input')?.value || '').trim();
+        const tt = (document.getElementById('alert-tg-token-input')?.value || '').trim();
+        const tc = (document.getElementById('alert-tg-chat-input')?.value || '').trim();
+        btnSaveAlert.disabled = true;
+        alertMsg.textContent = '正在儲存推播設定到 GAS...';
+        try {
+          const resp = await postToGas({ mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc });
+          if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');
+          const chs = [resp.hasDiscord ? 'Discord' : '', resp.hasTelegram ? 'Telegram' : ''].filter(Boolean).join(' + ') || '已清空';
+          alertMsg.textContent = `推播通道已儲存於 GAS（${chs}）。記得在 GAS「觸發條件」設定定時執行 checkPriceAlerts！`;
+          showToast('推播設定已安全儲存至 GAS', 'success');
+        } catch (err) {
+          alertMsg.textContent = `儲存失敗：${err.message}`;
+          showToast('推播設定格式錯誤或金鑰不符', 'warn');
+        } finally {
+          btnSaveAlert.disabled = false;
+        }
+      });
+    }
+    if (btnTestAlert && alertMsg) {
+      btnTestAlert.addEventListener('click', async () => {
+        const sk = (keyInput ? keyInput.value : '').trim();
+        if (!state.gasUrl) { showToast('請先儲存 GAS 端點網址', 'warn'); return; }
+        if (sk.length < 4) { showToast('請先輸入同步金鑰', 'warn'); return; }
+        btnTestAlert.disabled = true;
+        alertMsg.textContent = '正在發送測試推播...';
+        try {
+          const resp = await postToGas({ mode: 'test_alert', syncKey: sk });
+          if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '發送失敗');
+          alertMsg.textContent = '測試推播發送成功！請檢查你的 Discord 或 Telegram。';
+          showToast('測試推播已送出', 'success');
+        } catch (err) {
+          alertMsg.textContent = `測試推播失敗：${err.message}`;
+          showToast('測試推播失敗，請先儲存推播設定', 'warn');
+        } finally {
+          btnTestAlert.disabled = false;
+        }
+      });
+    }
+  })();
   document.getElementById('btn-save-gas').addEventListener('click', () => {
     state.gasUrl = document.getElementById('gas-endpoint-input').value.trim();
     if (window.__appHub) window.__appHub.setGasUrl(state.gasUrl, 'etf');

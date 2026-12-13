@@ -1,6 +1,6 @@
 {
-  "name": "每日股市收集站 × 台股 ETF",
-  "short_name": "股市×ETF",
+  "name": "每日股市&ETF最新資訊",
+  "short_name": "每日股市&ETF最新資訊",
   "description": "台股大盤、台指期、美股盤後、台股 ETF 全景圖鑑與籌碼情緒即時儀表板",
   "start_url": "./",
   "scope": "./",

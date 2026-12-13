@@ -2171,19 +2171,22 @@
         archive["2026-12-04"].chips.marginChange = -9.10;
         archive["2026-12-04"].chips.maintRatio = 169.67;
       }
-      if (archive["2026-12-11"] && archive["2026-12-11"].chips) {
-        const c11 = archive["2026-12-11"].chips;
-        if (c11.maintRatio === 175.55 && (c11.marginBalance === 4379 || c11.marginChange === 0)) {
-          c11.marginBalance = 4238.24; c11.marginChange = -95.79; c11.maintRatio = 150.40;
+      let archiveMigrated = false;
+      Object.keys(archive).forEach((dt) => {
+        if (dt >= "2026-12-11" && archive[dt] && archive[dt].chips) {
+          const c = archive[dt].chips;
+          if (c.maintRatio === 175.55) { c.maintRatio = 150.40; archiveMigrated = true; }
+          if (c.marginBalance === 4379) { c.marginBalance = 4238.24; c.marginChange = -95.79; archiveMigrated = true; }
+          if (c.vixValue === 20.09 && c.vixChange === 0) { c.vixValue = 23.25; c.vixChange = -1.70; archiveMigrated = true; }
+          if (c.usdTwd === 32.95 && c.usdTwdChange === 0) { c.usdTwd = 33.096; c.usdTwdChange = 0.088; archiveMigrated = true; }
+          if (c.us10y === 5.06 && c.us10yChange === 0) { c.us10y = 4.89; c.us10yChange = -0.04; archiveMigrated = true; }
+          if (c.instTrust === -97.52) { c.instTrust = -97.16; archiveMigrated = true; }
         }
-        if (c11.vixValue === 20.09 && c11.vixChange === 0) { c11.vixValue = 23.25; c11.vixChange = -1.70; }
-        if (c11.usdTwd === 32.95 && c11.usdTwdChange === 0) { c11.usdTwd = 33.096; c11.usdTwdChange = 0.088; }
-        if (c11.us10y === 5.06 && c11.us10yChange === 0) { c11.us10y = 4.89; c11.us10yChange = -0.04; }
-        if (c11.instTrust === -97.52) c11.instTrust = -97.16;
-      }
-      if (archive["2026-12-11"] && archive["2026-12-11"].sentiment && archive["2026-12-11"].sentiment.cnnScore === 24 && archive["2026-12-11"].sentiment.cnnLabel === "恐懼") {
-        archive["2026-12-11"].sentiment.cnnLabel = "極度恐懼";
-      }
+        if (dt >= "2026-12-11" && archive[dt] && archive[dt].sentiment && archive[dt].sentiment.cnnScore === 24 && archive[dt].sentiment.cnnLabel === "恐懼") {
+          archive[dt].sentiment.cnnLabel = "極度恐懼"; archiveMigrated = true;
+        }
+      });
+      if (archiveMigrated) safeSave(STORAGE_KEYS.archive, archive);
     stocks = safeLoad(STORAGE_KEYS.stocks, SEED_STOCKS);
       stocks.forEach((st) => {
         if (st.symbol === "00663L" && st.price === 76.7 && st.updatedAt === "12/04 收盤") {
@@ -4257,7 +4260,8 @@
         {url:"https://news.google.com/rss/search?q="+encodeURIComponent("台股 OR 台積電 OR 聯準會 OR 輝達 when:2d")+"&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", muteHttpExceptions:true, headers:h},
         {url:"https://www.esunsec.com.tw/tw-stock/margin-trading", muteHttpExceptions:true, headers:h},
         {url:"https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=5D48401A7CE148CD8ABAC965F9B5AFBF", muteHttpExceptions:true, headers:h},
-        {url:"https://www.wantgoo.com/futures/retail-indicator/wmt&", muteHttpExceptions:true, headers:h}
+        {url:"https://www.wantgoo.com/futures/retail-indicator/wmt&", muteHttpExceptions:true, headers:h},
+        {url:"https://www.wantgoo.com/stock/margin-trading/market-price/taiex", muteHttpExceptions:true, headers:h}
       ];
       var fRes = UrlFetchApp.fetchAll(fullReqs);
 
@@ -4295,34 +4299,34 @@
         });
       } catch(err){}
 
-      // (B2) 大盤融資維持率（玉山證券優先，凱基證券備援；亦補齊融資餘額／增減）
+      // (B2) 大盤融資維持率（去標籤比對：玉山證券 → 凱基證券 → 玩股網三層備援）
       try {
-        var maintSources = [fRes[8].getContentText(), fRes[9].getContentText()];
-        for (var ms = 0; ms < maintSources.length; ms++) {
-          var mHtml = maintSources[ms] || "";
-          if (!mHtml) continue;
-          var mm = mHtml.match(/融資維持率[\\s\\S]{0,120}?(\\d{2,3}\\.\\d{1,2})\\s*%/);
+        var maintTexts = [
+          (fRes[8].getContentText() || "").replace(/<[^>]+>/g, " ").replace(/\\s+/g, " "),
+          (fRes[9].getContentText() || "").replace(/<[^>]+>/g, " ").replace(/\\s+/g, " "),
+          (fRes[11].getContentText() || "").replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ")
+        ];
+        for (var ms = 0; ms < 2; ms++) {
+          var mm = maintTexts[ms].match(/融資維持率[^\\d]{0,30}(\\d{2,3}\\.\\d{1,2})\\s*%/);
           if (mm) {
             var mr = parseFloat(mm[1]);
-            if (!isNaN(mr) && mr >= 80 && mr <= 350) {
-              chips.maintRatio = +mr.toFixed(2);
-              break;
-            }
+            if (!isNaN(mr) && mr >= 80 && mr <= 350) { chips.maintRatio = +mr.toFixed(2); break; }
+          }
+        }
+        if (typeof chips.maintRatio !== "number") {
+          var wgMr = maintTexts[2].match(/\\d{1,2}\\/\\d{1,2}\\s+[\\d,]+(?:\\.\\d+)?\\s+[+-]?[\\d,]+(?:\\.\\d+)?\\s+(\\d{2,3}\\.\\d{1,2})\\s*%/);
+          if (wgMr) {
+            var wmr = parseFloat(wgMr[1]);
+            if (!isNaN(wmr) && wmr >= 80 && wmr <= 350) chips.maintRatio = +wmr.toFixed(2);
           }
         }
         if (typeof chips.marginBalance !== "number" || chips.marginBalance <= 0) {
-          var mbM = (maintSources[0] || maintSources[1] || "").match(/融資餘額[\\s\\S]{0,60}?([\\d,]+\\.\\d{1,2})\\s*億/);
-          if (mbM) {
-            var mbv = n(mbM[1]);
-            if (!isNaN(mbv) && mbv > 0) chips.marginBalance = +mbv.toFixed(2);
-          }
+          var mbM = (maintTexts[0] + " " + maintTexts[1]).match(/融資餘額[^\\d]{0,20}([\\d,]+\\.\\d{1,2})\\s*億/);
+          if (mbM) { var mbv = n(mbM[1]); if (!isNaN(mbv) && mbv > 0) chips.marginBalance = +mbv.toFixed(2); }
         }
         if (typeof chips.marginChange !== "number") {
-          var mcM = (maintSources[0] || "").match(/融資增減[\\s\\S]{0,60}?([+-]?[\\d,]+\\.\\d{1,2})\\s*億/);
-          if (mcM) {
-            var mcv = n(mcM[1]);
-            if (!isNaN(mcv)) chips.marginChange = +mcv.toFixed(2);
-          }
+          var mcM = maintTexts[0].match(/融資增減[^\\d+-]{0,20}([+-]?[\\d,]+\\.\\d{1,2})\\s*億/);
+          if (mcM) { var mcv = n(mcM[1]); if (!isNaN(mcv)) chips.marginChange = +mcv.toFixed(2); }
         }
       } catch(err){}
 

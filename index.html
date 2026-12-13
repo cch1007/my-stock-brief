@@ -978,9 +978,9 @@
     }
 
     const SEED_INDICES = [
-      { id: "twii", symbol: "^TWII", flag: "🇹🇼", name: "台灣加權", detailUrl: "https://www.google.com/finance/quote/TAIEX:TPE", price: 40963.46, change: -1079.63, pct: -2.57, high: 42466.63, low: 40937.90, updatedAt: "12/04 收盤" },
+      { id: "twii", symbol: "^TWII", flag: "🇹🇼", name: "台灣加權", detailUrl: "https://www.google.com/finance/quote/TAIEX:TPE", price: 36814.39, change: -2065.73, pct: -5.31, high: 37758.85, low: 36743.82, updatedAt: "12/11 收盤" },
       { id: "ks11", symbol: "^KS11", flag: "🇰🇷", name: "韓國KOSPI", detailUrl: "https://www.google.com/finance/quote/KOSPI:KRX", price: 5241.55, change: -276.72, pct: -5.01, high: 5682.55, low: 5226.87, updatedAt: "12/04 收盤" },
-      { id: "txf", symbol: "TXF", isTaifex: true, flag: "⚡", name: "台指期近月", detailUrl: "https://mis.taifex.com.tw/futures/", price: 41000, change: -969, pct: -2.31, high: 42440, low: 40920, updatedAt: "12/04 收盤" }
+      { id: "txf", symbol: "TXF", isTaifex: true, flag: "⚡", name: "台指期近月", detailUrl: "https://mis.taifex.com.tw/futures/", price: 37301, change: 779, pct: 2.13, high: 37350, low: 36550, updatedAt: "12/12 夜盤收" }
     ];
 
     const SEED_STOCKS = [
@@ -3957,8 +3957,8 @@
   var tw = (p.tw || "").split(",").map(function(s){return s.trim().toUpperCase();}).filter(Boolean);
   var us = (p.us || "").split(",").map(function(s){return s.trim().toUpperCase();}).filter(Boolean);
   var q = {}, chips = {}, tech = {}, news = [], etfList = [], etfDetail = null;
-  var h = {"User-Agent": "Mozilla/5.0"};
-  function n(v){return typeof v==="number"?v:(typeof v==="string"?parseFloat(v.replace(/,/g,"").trim()):NaN);}
+  var h = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9"};
+  function n(v){return typeof v==="number"?v:(typeof v==="string"?parseFloat(v.replace(/,/g,"").replace(/\\+/g,"").trim()):NaN);}
 
   // Mode: etf_list -> 同步證交所上市與櫃買上櫃最新 ETF 清單
   if (mode === "etf_list") {
@@ -4017,7 +4017,22 @@
     return ContentService.createTextOutput(JSON.stringify({etfDetail: etfDetail})).setMimeType(ContentService.MimeType.JSON);
   }
 
-  // 即時報價：台股、韓國KOSPI、台指期近月、美股（含盤前／盤後）＆總經
+  // Investing.com 熱門美股對應路徑（用於盤前／盤後報價交叉比對）
+  var INV_MAP = {
+    "NVDA": "https://www.investing.com/equities/nvidia-corp",
+    "TSM": "https://www.investing.com/equities/taiwan-semicond.manufacturing-co",
+    "AAPL": "https://www.investing.com/equities/apple-computer-inc",
+    "MSFT": "https://www.investing.com/equities/microsoft-corp",
+    "TSLA": "https://www.investing.com/equities/tesla-motors",
+    "AMD": "https://www.investing.com/equities/adv-micro-device",
+    "AVGO": "https://www.investing.com/equities/avago-technologies",
+    "AMZN": "https://www.investing.com/equities/amazon-com-inc",
+    "GOOGL": "https://www.investing.com/equities/google-inc",
+    "META": "https://www.investing.com/equities/facebook-inc"
+  };
+  var GF_EXCH = { "TSM": "NYSE", "BRK.B": "NYSE", "JPM": "NYSE", "V": "NYSE", "MA": "NYSE", "KO": "NYSE" };
+
+  // 即時報價：台股、韓國KOSPI、台指期近月（日／夜盤自動偵測）、美股（Investing.com＋Google＋Yahoo）
   var reqs = [], tags = [], twCh = [];
   if (us.indexOf("^TWII")>=0) twCh.push("tse_t00.tw");
   tw.forEach(function(s){twCh.push("tse_"+s+".tw","otc_"+s+".tw");});
@@ -4030,19 +4045,37 @@
     tags.push({t:"KR"});
   }
   if (us.indexOf("TXF")>=0) {
-    var hr=(new Date().getUTCHours()+8)%24, nt=(hr>=15||hr<8);
-    reqs.push({url:"https://mis.taifex.com.tw/futures/api/getQuoteList",method:"post",contentType:"application/json",muteHttpExceptions:true,payload:JSON.stringify({MarketType:nt?"1":"0",SymbolType:"F",KindID:"1",CID:"TXF",ExpireMonth:"",RowSize:"全部",PageNo:"",SortColumn:"",AscDesc:"A"})});
-    tags.push({t:"TXF"});
+    // 同時抓夜盤("1")與日盤("0")，依盤別與最新成交自動挑選真正台指期近月
+    var twNow = new Date(Date.now() + 8*3600000);
+    var twDay = twNow.getUTCDay(), twMin = twNow.getUTCHours()*60 + twNow.getUTCMinutes();
+    var isDaySession = (twDay >= 1 && twDay <= 5 && twMin >= 525 && twMin <= 840); // 週一~五 08:45~14:00
+    var primaryMkt = isDaySession ? "0" : "1";
+    var fallbackMkt = isDaySession ? "1" : "0";
+    reqs.push({url:"https://mis.taifex.com.tw/futures/api/getQuoteList",method:"post",contentType:"application/json",muteHttpExceptions:true,headers:h,payload:JSON.stringify({MarketType:primaryMkt,SymbolType:"F",KindID:"1",CID:"TXF",ExpireMonth:"",RowSize:"全部",PageNo:"",SortColumn:"",AscDesc:"A"})});
+    tags.push({t:"TXF", prio:1});
+    reqs.push({url:"https://mis.taifex.com.tw/futures/api/getQuoteList",method:"post",contentType:"application/json",muteHttpExceptions:true,headers:h,payload:JSON.stringify({MarketType:fallbackMkt,SymbolType:"F",KindID:"1",CID:"TXF",ExpireMonth:"",RowSize:"全部",PageNo:"",SortColumn:"",AscDesc:"A"})});
+    tags.push({t:"TXF", prio:2});
   }
   us.forEach(function(s){
     if(s==="^TWII"||s==="^KS11"||s==="TXF"||/\\.TWO?$/.test(s)) return;
     var isM=(s==="TWD=X"||s==="^TNX"||s==="^VIX");
-    var qs=isM?"interval=1d&range=1d":"interval=5m&range=1d&includePrePost=true";
+    var qs=isM?"interval=1d&range=1d":"interval=5m&range=5d&includePrePost=true";
     reqs.push({url:"https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(s)+"?"+qs,muteHttpExceptions:true,headers:h});
     tags.push({t:"US",s:s,isM:isM});
+    if (!isM) {
+      if (INV_MAP[s]) {
+        reqs.push({url:INV_MAP[s], muteHttpExceptions:true, headers:h});
+        tags.push({t:"US_INV", s:s});
+      }
+      var ex = GF_EXCH[s] || "NASDAQ";
+      reqs.push({url:"https://www.google.com/finance/quote/"+encodeURIComponent(s)+":"+ex, muteHttpExceptions:true, headers:h});
+      tags.push({t:"US_GF", s:s});
+    }
   });
 
   var resList = reqs.length ? UrlFetchApp.fetchAll(reqs) : [];
+  var invExt = {}, gfExt = {}, txfParsed = {};
+
   for (var i=0; i<resList.length; i++) {
     try {
       var txt = resList[i].getContentText(), tg = tags[i];
@@ -4068,10 +4101,20 @@
         }
       } else if (tg.t==="TXF") {
         var tlist = ((JSON.parse(txt).RtData || {}).QuoteList) || [];
-        var near = tlist.filter(function(r){ return /^TXF[A-Z]\\d$/.test(r.SymbolID || "") && n(r.CLastPrice) > 0; })[0];
+        // 正確比對台指期近月（排除價差契約含 "/" 及現貨 "-S"，支援 TXFL6-F / TXFL6-M 格式）
+        var near = tlist.filter(function(r){
+          var sid = String(r.SymbolID || "").trim();
+          return /^TXF[A-Z]\\d(?:-[FM])?$/.test(sid) && (n(r.CLastPrice) > 0 || n(r.CRefPrice) > 0);
+        })[0];
         if (near) {
-          var tp = n(near.CLastPrice), tc = n(near.CDiff), tpct = n(near.CDiffRate);
-          q["TXF"] = {price:Math.round(tp), change:isNaN(tc)?0:Math.round(tc), pct:isNaN(tpct)?0:+tpct.toFixed(2), high:Math.round(n(near.CHighPrice)||tp), low:Math.round(n(near.CLowPrice)||tp)};
+          var tp = n(near.CLastPrice);
+          if (isNaN(tp) || tp <= 0) tp = n(near.CRefPrice);
+          var tc = n(near.CDiff), tpct = n(near.CDiffRate), refP = n(near.CRefPrice);
+          if (isNaN(tc) && !isNaN(refP) && refP > 0) tc = tp - refP;
+          if (isNaN(tpct) && !isNaN(refP) && refP > 0) tpct = (tc / refP) * 100;
+          if (!isNaN(tp) && tp > 0) {
+            txfParsed[tg.prio] = {price:Math.round(tp), change:isNaN(tc)?0:Math.round(tc), pct:isNaN(tpct)?0:+tpct.toFixed(2), high:Math.round(n(near.CHighPrice)||tp), low:Math.round(n(near.CLowPrice)||tp)};
+          }
         }
       } else if (tg.t==="US") {
         var resObj = ((JSON.parse(txt).chart || {}).result || [])[0] || {};
@@ -4081,7 +4124,7 @@
           var uc = +(up - pv2).toFixed(3), upct = pv2 ? +((uc / pv2) * 100).toFixed(2) : 0;
           var item = {price:+up.toFixed(2), change:+uc.toFixed(2), pct:upct, high:meta.regularMarketDayHigh||up, low:meta.regularMarketDayLow||up};
 
-          // 解析美股盤後／盤前真實最新報價（Yahoo 5m includePrePost 時間序列）
+          // Yahoo Finance 5d 盤後／盤前時間序列（作為第 3 層備援）
           if (!tg.isM) {
             var extPrice = 0, extLabel = "盤後";
             var ts = resObj.timestamp || [];
@@ -4091,12 +4134,8 @@
             for (var k = ts.length - 1; k >= 0; k--) {
               var cv = closes[k];
               if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
-              if (postP.start && ts[k] >= postP.start) {
-                extPrice = cv; extLabel = "盤後"; break;
-              }
-              if (preP.start && preP.end && ts[k] >= preP.start && ts[k] < preP.end) {
-                extPrice = cv; extLabel = "盤前"; break;
-              }
+              if (postP.start && ts[k] >= postP.start) { extPrice = cv; extLabel = "盤後"; break; }
+              if (preP.start && preP.end && ts[k] >= preP.start && ts[k] < preP.end) { extPrice = cv; extLabel = "盤前"; break; }
             }
             if (extPrice > 0) {
               var ec = +(extPrice - up).toFixed(2);
@@ -4110,9 +4149,43 @@
           }
           q[tg.s] = item;
         }
+      } else if (tg.t==="US_INV") {
+        // 解析 Investing.com 盤後／盤前報價
+        var mInv = txt.match(/data-test="(after-hours|pre-market)-price"[^>]*>([\\d,]+\\.\\d+)/i)
+          || txt.match(/(After\\s*Hours|Pre-Market)[\\s\\S]{0,250}?([\\d,]+\\.\\d{2})\\s*([+-][\\d,]+\\.\\d{2})\\s*\\(\\s*([+-]?\\d+\\.\\d+)%\\s*\\)/i);
+        if (mInv) {
+          var isPre = /pre/i.test(mInv[1]);
+          var ip = n(mInv[2]);
+          if (!isNaN(ip) && ip > 0) invExt[tg.s] = { price: ip, label: isPre ? "盤前" : "盤後", src: "Investing.com" };
+        }
+      } else if (tg.t==="US_GF") {
+        // 解析 Google Finance 盤後／盤前報價
+        var mGf = txt.match(/(After\\s*hours|Pre-market|盤後|盤前)[\\s\\S]{0,350}?\\$([\\d,]+\\.\\d{2})/i);
+        if (mGf) {
+          var isPreG = /pre|盤前/i.test(mGf[1]);
+          var gp = n(mGf[2]);
+          if (!isNaN(gp) && gp > 0) gfExt[tg.s] = { price: gp, label: isPreG ? "盤前" : "盤後", src: "Google Finance" };
+        }
       }
     } catch(err){}
   }
+
+  // 套用台指期近月（優先主盤別，無資料則退回備援盤別）
+  if (txfParsed[1]) q["TXF"] = txfParsed[1];
+  else if (txfParsed[2]) q["TXF"] = txfParsed[2];
+
+  // 美股盤後／盤前優先順序：Investing.com -> Google Finance -> Yahoo Finance
+  Object.keys(q).forEach(function(sym){
+    var extSrc = invExt[sym] || gfExt[sym];
+    if (extSrc && q[sym] && q[sym].price > 0) {
+      var ep = extSrc.price;
+      var ec = +(ep - q[sym].price).toFixed(2);
+      q[sym].extPrice = +ep.toFixed(2);
+      q[sym].extChange = ec;
+      q[sym].extPct = +((ec / q[sym].price) * 100).toFixed(2);
+      q[sym].extLabel = extSrc.label;
+    }
+  });
 
   // Mode: full -> 凱基證券外資台指期未平倉空單（附期交所備援）
   if (mode === "full") {

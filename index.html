@@ -2189,63 +2189,100 @@
       const meta = document.getElementById("chu-scan-meta");
       if (!box) return;
       if (meta && data.updatedAt) {
-        meta.textContent = data.universeCount > 100 ? `全市場掃描 ${data.universeCount.toLocaleString()} 檔 → 精算 ${data.deepScannedCount || 0} 檔・${data.updatedAt}` : `已掃描 ${data.scannedCount || 0} 檔・${data.updatedAt}`;
+        meta.textContent = data.universeCount > 100
+          ? `全市場掃描 ${data.universeCount.toLocaleString()} 檔 → 精算 ${data.deepScannedCount || 0} 檔・${data.updatedAt}`
+          : `已掃描 ${data.scannedCount || 0} 檔・${data.updatedAt}`;
       }
       lastChuSignalsMap = {};
-      const buys = Array.isArray(data.buySignals) ? data.buySignals : [];
-      const watches = Array.isArray(data.watchSignals) ? data.watchSignals : [];
+      const buys = Array.isArray(data.buySignals) ? data.buySignals.slice(0, 10) : [];
+      const watches = Array.isArray(data.watchSignals) ? data.watchSignals.slice(0, 10) : [];
       [...buys, ...watches].forEach((s) => { lastChuSignalsMap[s.symbol] = s; });
 
       const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
-      let out = "";
-      if (buys.length) {
-        out += '<div class="text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-2">⭐ 全市場強力買進 Top 10（≥ 75 分・符合朱家泓四大金剛多頭買點）</div>';
-        out += '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 mb-3">';
-        buys.slice(0, 10).forEach((s, idx) => {
-          const cur = s.market === "US" ? "$" : "";
-          const pctCls = s.chgPct >= 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400";
-          const sign = s.chgPct >= 0 ? "+" : "";
-          const tagsHtml = (s.tags || []).map((t) => `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">${esc(t)}</span>`).join("");
-          out += `<div class="rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 p-3 flex flex-col justify-between gap-2 shadow-xs">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-1.5">
-                  <span class="px-1.5 py-0.5 rounded bg-slate-900 dark:bg-slate-700 text-white text-[10px] font-black">#${idx + 1}</span><span class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(s.symbol)} ${esc(s.name)}</span>
-                  <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white">${s.score}分</span>
-                </div>
-                <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">${esc(s.pattern)}</div>
+
+      function renderCard(s, rankIdx, isWatch) {
+        const cur = s.market === "US" ? "$" : "";
+        const pctCls = s.chgPct >= 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400";
+        const sign = s.chgPct >= 0 ? "+" : "";
+        const borderCls = isWatch ? "border-amber-200 dark:border-amber-900/50" : "border-rose-200 dark:border-rose-900/50";
+        const badgeCls = isWatch ? "bg-amber-500 text-white" : "bg-rose-600 text-white";
+        const tagBg = isWatch ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+        const tagsHtml = (s.tags || []).map((t) => `<span class="px-1.5 py-0.5 rounded ${tagBg} text-[10px] font-semibold">${esc(t)}</span>`).join("");
+        return `<div class="rounded-xl bg-white dark:bg-slate-900 border ${borderCls} p-3 flex flex-col justify-between gap-2 shadow-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded bg-slate-900 dark:bg-slate-700 text-white text-[10px] font-black">#${rankIdx + 1}</span>
+                <span class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(s.symbol)} ${esc(s.name)}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCls}">${s.score}分</span>
               </div>
-              <div class="text-right">
-                <div class="font-extrabold text-sm text-slate-900 dark:text-white">${cur}${s.price}</div>
-                <div class="text-[11px] font-bold ${pctCls}">${sign}${s.chgPct}%</div>
-              </div>
+              <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">${isWatch ? "👀 觀察｜" : "⭐ 強力買進｜"}${esc(s.pattern)}</div>
             </div>
-            <div class="flex flex-wrap gap-1">${tagsHtml}</div>
-            <div class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5 flex flex-wrap justify-between gap-1">
-              <span>🛡️ 紀律停損：<b>${cur}${s.stopLoss}</b>（紅K低 ${cur}${s.barLow}）</span>
-              <span>🎯 5MA ${cur}${s.ma5} / 20MA ${cur}${s.ma20}</span>
+            <div class="text-right">
+              <div class="font-extrabold text-sm text-slate-900 dark:text-white">${cur}${s.price}</div>
+              <div class="text-[11px] font-bold ${pctCls}">${sign}${s.chgPct}%</div>
             </div>
-            <button type="button" data-chu-kline="${esc(s.symbol)}" class="w-full py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">📈 開啟專業 K 線圖檢視</button>
-          </div>`;
-        });
-        out += "</div>";
-      } else {
-        out += '<div class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">今日暫無達 75 分以上強力買進標的（朱家泓心法：條件未全到位時嚴守紀律、寧缺勿濫）。</div>';
+          </div>
+          <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+          <div class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5 flex flex-wrap justify-between gap-1">
+            <span>🛡️ 紀律停損：<b>${cur}${s.stopLoss}</b>（紅K低 ${cur}${s.barLow}）</span>
+            <span>🎯 5MA ${cur}${s.ma5} / 20MA ${cur}${s.ma20}</span>
+          </div>
+          <button type="button" data-chu-kline="${esc(s.symbol)}" class="w-full py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">📈 開啟專業 K 線圖檢視</button>
+        </div>`;
       }
 
-      if (watches.length) {
-        out += '<div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-1.5">👀 潛力觀察名單（60–74 分・站穩月線待放量突破）</div>';
-        out += '<div class="flex flex-wrap gap-1.5">';
-        watches.forEach((s) => {
-          const cur = s.market === "US" ? "$" : "";
-          out += `<button type="button" data-chu-kline="${esc(s.symbol)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 transition cursor-pointer">${esc(s.symbol)} ${esc(s.name)} ${cur}${s.price}｜${esc(s.pattern)}（${s.score}分）</button>`;
-        });
+      // 合併排序清單（強力買進優先、不足 10 檔以觀察名單補足），預設僅顯示前 2 檔，其餘收納進下拉展開按鍵
+      const combined = [
+        ...buys.map((s) => ({ item: s, isWatch: false })),
+        ...watches.map((s) => ({ item: s, isWatch: true }))
+      ].slice(0, 10);
+
+      let out = "";
+      if (!combined.length) {
+        out = '<div class="text-xs font-semibold text-slate-600 dark:text-slate-300">今日全市場暫無達標買進或觀察標的（朱家泓心法：條件未全到位時嚴守紀律、寧缺勿濫）。</div>';
+      } else {
+        const headerLbl = buys.length
+          ? `⭐ 全市場嚴選 Top ${combined.length}（強力買進 ${buys.length} 檔${watches.length ? `・觀察 ${watches.length} 檔` : ""}）`
+          : `👀 全市場潛力觀察 Top ${combined.length}（暫無 75 分以上強力買進）`;
+        out += `<div class="text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-2">${headerLbl}</div>`;
+
+        const topTwo = combined.slice(0, 2);
+        const restList = combined.slice(2);
+
+        out += '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">';
+        topTwo.forEach((entry, i) => { out += renderCard(entry.item, i, entry.isWatch); });
         out += "</div>";
+
+        if (restList.length > 0) {
+          out += `<div class="mt-2.5">
+            <button id="btn-chu-toggle-more" type="button" aria-expanded="false" class="w-full py-2 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-slate-800 text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <span id="chu-toggle-label">▼ 展開其餘 ${restList.length} 檔推薦標的（#3 ～ #${combined.length}）</span>
+            </button>
+            <div id="chu-more-wrap" class="hidden grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-2.5">`;
+          restList.forEach((entry, i) => { out += renderCard(entry.item, i + 2, entry.isWatch); });
+          out += "</div></div>";
+        }
       }
+
       box.innerHTML = out;
       box.querySelectorAll("[data-chu-kline]").forEach((btn) => {
         btn.addEventListener("click", () => openKdModalForChuSignal(btn.getAttribute("data-chu-kline")));
       });
+      const toggleBtn = document.getElementById("btn-chu-toggle-more");
+      const moreWrap = document.getElementById("chu-more-wrap");
+      const toggleLbl = document.getElementById("chu-toggle-label");
+      if (toggleBtn && moreWrap && toggleLbl) {
+        const restCount = Math.max(0, combined.length - 2);
+        toggleBtn.addEventListener("click", () => {
+          const willOpen = moreWrap.classList.contains("hidden");
+          moreWrap.classList.toggle("hidden", !willOpen);
+          toggleBtn.setAttribute("aria-expanded", String(willOpen));
+          toggleLbl.textContent = willOpen
+            ? `▲ 收合其餘 ${restCount} 檔推薦標的`
+            : `▼ 展開其餘 ${restCount} 檔推薦標的（#3 ～ #${combined.length}）`;
+        });
+      }
     }
 
     const btnChuScan = document.getElementById("btn-chu-scan");

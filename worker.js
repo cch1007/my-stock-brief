@@ -1295,7 +1295,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         { url: "https://stock.wearn.com/taifexphoto.asp", opts: { headers: BASE_HEADERS, _decodeBig5: true } },
         { url: "https://www.wantgoo.com/futures/open-interest", opts: { headers: BASE_HEADERS } },
         { url: "https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate", opts: { headers: BASE_HEADERS } },
-        { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=TX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }
+        { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=TX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } },
+        { url: "https://histock.tw/stock/three.aspx?m=mg", opts: { headers: BASE_HEADERS } }
       ];
       const fRes = await Promise.all(fullReqs.map((r) => _fetchSafe(r.url, r.opts, 6500)));
       usedSubreqs += fullReqs.length;
@@ -1317,65 +1318,123 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (B) 證交所上市融資餘額
+      // 日期轉 YYYYMMDD 數值共用工具
+      const _toYmdNum = (s) => {
+        const str = String(s || "").trim();
+        const m8 = str.match(/(20\d{2})[\/-]?(\d{1,2})[\/-]?(\d{1,2})/);
+        if (m8) return parseInt(m8[1] + m8[2].padStart(2, "0") + m8[3].padStart(2, "0"), 10);
+        const mRoc = str.match(/^(\d{3})[\/-](\d{1,2})[\/-](\d{1,2})$/);
+        if (mRoc) return parseInt(String(parseInt(mRoc[1], 10) + 1911) + mRoc[2].padStart(2, "0") + mRoc[3].padStart(2, "0"), 10);
+        const mMd = str.match(/^(\d{1,2})\/(\d{1,2})$/);
+        if (mMd) {
+          const yr = new Date(Date.now() + 8 * 3600000).getUTCFullYear();
+          return parseInt(String(yr) + mMd[1].padStart(2, "0") + mMd[2].padStart(2, "0"), 10);
+        }
+        return 0;
+      };
+
+      // (B) 上市融資餘額＆增減（依資料日期取最新：證交所 MI_MARGN / HiStock / 玉山 / 凱基）
+      const marginCands = [];
       try {
         const mg = JSON.parse(fRes[1].text);
+        const mgYmd = _toYmdNum(mg && mg.date ? mg.date : "");
         const tbls = mg && mg.tables ? mg.tables : [];
         tbls.forEach((tb) => {
           (tb.data || []).forEach((row) => {
             if (String(row[0] || "").includes("融資金額")) {
               const prevM = _num(row[4]), curM = _num(row[5]);
               if (!isNaN(curM) && curM > 0) {
-                chips.marginBalance = +(curM / 1e5).toFixed(2);
-                if (!isNaN(prevM) && prevM > 0) chips.marginChange = +((curM - prevM) / 1e5).toFixed(2);
+                marginCands.push({
+                  ymd: mgYmd, prio: 4,
+                  bal: +(curM / 1e5).toFixed(2),
+                  chg: (!isNaN(prevM) && prevM > 0) ? +((curM - prevM) / 1e5).toFixed(2) : undefined,
+                  src: "TWSE"
+                });
               }
             }
           });
         });
       } catch (_) {}
 
-      // (B2) 大盤融資維持率
+      try {
+        const hsText = (fRes[16] && fRes[16].text ? fRes[16].text : "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+        const hsM = hsText.match(/(\d{1,2}\/\d{1,2})\s+([\d,]+(?:\.\d+)?)\s+([+-]?[\d,]+(?:\.\d+)?)\s+[\d,]+\s+[+-]?[\d,]+\s+[\d,]+\.\d{2}\s+[+-]?\d+\.\d+%?/);
+        if (hsM) {
+          const hb = _num(hsM[2]), hc = _num(hsM[3]);
+          if (!isNaN(hb) && hb > 0) {
+            marginCands.push({ ymd: _toYmdNum(hsM[1]), prio: 3, bal: +hb.toFixed(2), chg: !isNaN(hc) ? +hc.toFixed(2) : undefined, src: "HiStock" });
+          }
+        }
+      } catch (_) {}
+
+      // (B2) 大盤融資維持率（依日期取最新：玩股網 / 玉山證券 / 凱基證券）
       try {
         const maintTexts = [
           (fRes[8].text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " "),
           (fRes[9].text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " "),
           (fRes[11].text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
         ];
+        const maintCands = [];
+
+        // 玩股網大盤融資維持率（抓最新日期與對應維持率 %）
+        const wgText = maintTexts[2];
+        const wgM = wgText.match(/(20\d{2}\/\d{1,2}\/\d{1,2}|\d{1,2}\/\d{1,2})\s+[\d,]+(?:\.\d+)?\s+[+-]?[\d,]+(?:\.\d+)?(?:\s+[\d,]+(?:\.\d+)?){0,4}?\s+(\d{2,3}\.\d{1,2})\s*%/);
+        if (wgM) {
+          const wmr = parseFloat(wgM[2]);
+          if (!isNaN(wmr) && wmr >= 80 && wmr <= 350) {
+            maintCands.push({ ymd: _toYmdNum(wgM[1]), prio: 3, ratio: +wmr.toFixed(2), src: "玩股網" });
+          }
+        }
+
+        // 玉山證券 & 凱基證券（僅比對融資區塊鄰近日期，凱基優先於玉山，避免舊資料覆蓋）
         for (let ms = 0; ms < 2; ms++) {
-          const mm = maintTexts[ms].match(/融資維持率[^\d]{0,30}(\d{2,3}\.\d{1,2})\s*%/);
+          const txt = maintTexts[ms];
+          const mm = txt.match(/融資維持率[^\d]{0,30}(\d{2,3}\.\d{1,2})\s*%/);
           if (mm) {
             const mr = parseFloat(mm[1]);
-            if (!isNaN(mr) && mr >= 80 && mr <= 350) { chips.maintRatio = +mr.toFixed(2); break; }
+            if (!isNaN(mr) && mr >= 80 && mr <= 350) {
+              const ctxStart = Math.max(0, (mm.index || 0) - 250);
+              const ctxSlice = txt.slice(ctxStart, (mm.index || 0) + 250);
+              const dtM = ctxSlice.match(/(20\d{2}[\/-]\d{1,2}[\/-]\d{1,2}|\d{3}\/\d{1,2}\/\d{1,2}|\d{1,2}\/\d{1,2})/);
+              maintCands.push({ ymd: dtM ? _toYmdNum(dtM[1]) : 0, prio: ms === 1 ? 2 : 1, ratio: +mr.toFixed(2), src: ms === 0 ? "玉山" : "凱基" });
+            }
+          }
+          const mbM = txt.match(/融資餘額[^\d]{0,20}([\d,]+\.\d{1,2})\s*億/);
+          const mcM = txt.match(/融資增減[^\d+-]{0,20}([+-]?[\d,]+\.\d{1,2})\s*億/);
+          if (mbM) {
+            const mbv = _num(mbM[1]), mcv = mcM ? _num(mcM[1]) : NaN;
+            if (!isNaN(mbv) && mbv > 0) {
+              const ctx2 = txt.slice(Math.max(0, (mbM.index || 0) - 250), (mbM.index || 0) + 250);
+              const dtM2 = ctx2.match(/(20\d{2}[\/-]\d{1,2}[\/-]\d{1,2}|\d{3}\/\d{1,2}\/\d{1,2})/);
+              marginCands.push({ ymd: dtM2 ? _toYmdNum(dtM2[1]) : 0, prio: ms === 1 ? 2 : 1, bal: +mbv.toFixed(2), chg: !isNaN(mcv) ? +mcv.toFixed(2) : undefined, src: ms === 0 ? "玉山" : "凱基" });
+            }
           }
         }
-        if (typeof chips.maintRatio !== "number") {
-          const wgMr = maintTexts[2].match(/\d{1,2}\/\d{1,2}\s+[\d,]+(?:\.\d+)?\s+[+-]?[\d,]+(?:\.\d+)?\s+(\d{2,3}\.\d{1,2})\s*%/);
-          if (wgMr) {
-            const wmr = parseFloat(wgMr[1]);
-            if (!isNaN(wmr) && wmr >= 80 && wmr <= 350) chips.maintRatio = +wmr.toFixed(2);
-          }
+
+        if (marginCands.length > 0) {
+          marginCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
+          chips.marginBalance = marginCands[0].bal;
+          if (typeof marginCands[0].chg === "number") chips.marginChange = marginCands[0].chg;
         }
-        if (typeof chips.marginBalance !== "number" || chips.marginBalance <= 0) {
-          const mbM = (maintTexts[0] + " " + maintTexts[1]).match(/融資餘額[^\d]{0,20}([\d,]+\.\d{1,2})\s*億/);
-          if (mbM) { const mbv = _num(mbM[1]); if (!isNaN(mbv) && mbv > 0) chips.marginBalance = +mbv.toFixed(2); }
+        if (maintCands.length > 0) {
+          maintCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
+          chips.maintRatio = maintCands[0].ratio;
         }
-        if (typeof chips.marginChange !== "number") {
-          const mcM = maintTexts[0].match(/融資增減[^\d+-]{0,20}([+-]?[\d,]+\.\d{1,2})\s*億/);
-          if (mcM) { const mcv = _num(mcM[1]); if (!isNaN(mcv)) chips.marginChange = +mcv.toFixed(2); }
-        }
+        chips.marginDebug = {
+          twseStatus: fRes[1] ? fRes[1].status : 0,
+          hsStatus: fRes[16] ? fRes[16].status : 0,
+          wgStatus: fRes[11] ? fRes[11].status : 0,
+          esunStatus: fRes[8] ? fRes[8].status : 0,
+          kgiStatus: fRes[9] ? fRes[9].status : 0,
+          marginCands: marginCands.map((c) => `${c.src}:${c.ymd}:${c.bal}`),
+          maintCands: maintCands.map((c) => `${c.src}:${c.ymd}:${c.ratio}`)
+        };
       } catch (_) {}
 
       // (C) 期交所外資台指期未平倉（依資料日期取最新：期交所 / OpenAPI / 聚財網 / 凱基證券）＋散戶多空比
       try {
         const oiCands = [];
-        const _toYmdNum = (s) => {
-          const str = String(s || "").trim();
-          const m8 = str.match(/(20\d{2})[\/-]?(\d{1,2})[\/-]?(\d{1,2})/);
-          if (m8) return parseInt(m8[1] + m8[2].padStart(2, "0") + m8[3].padStart(2, "0"), 10);
-          const mRoc = str.match(/^(\d{3})[\/-](\d{1,2})[\/-](\d{1,2})$/);
-          if (mRoc) return parseInt(String(parseInt(mRoc[1], 10) + 1911) + mRoc[2].padStart(2, "0") + mRoc[3].padStart(2, "0"), 10);
-          return 0;
-        };
+
 
         const tfHtml = fRes[3].text || "";
         const mTf = tfHtml.match(/臺股期貨[\s\S]{0,2500}?外資[\s\S]{0,1200}?<\/tr>/i);
@@ -1704,7 +1763,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v2.6",
+      service: "每日股市&ETF Cloudflare Worker v2.8",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

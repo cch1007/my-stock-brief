@@ -36,6 +36,10 @@ const US_HOLIDAYS = {
 };
 
 const EXT_SYMS_GLOBAL = { TSM: true, NVDA: true };
+const INV_HK_URLS = {
+  TSM: "https://hk.investing.com/equities/taiwan-semicond.manufacturing-co",
+  NVDA: "https://hk.investing.com/equities/nvidia-corp"
+};
 
 const GF_EXCH = { TSM: "NYSE", "BRK.B": "NYSE", JPM: "NYSE", V: "NYSE", MA: "NYSE", KO: "NYSE" };
 
@@ -257,7 +261,7 @@ function _getMarketSessionFlags(forceAll) {
   const isTxfNight = !txfNightHoliday && ((twDay >= 1 && twDay <= 5 && twMin >= 895) || (twDay >= 2 && twDay <= 6 && twMin <= 305));
   const isTxfOpen = forceAll || isTxfDay || isTxfNight;
   const isUsRegularOpen = forceAll || (!usHoliday && ((twDay >= 1 && twDay <= 5 && twMin >= 1285) || (twDay >= 2 && twDay <= 6 && twMin <= 305)));
-  const isUsExtOpen = forceAll || (!usHoliday && ((twDay >= 1 && twDay <= 5 && twMin >= 955) || (twDay >= 2 && twDay <= 6 && twMin <= 545)));
+  const isUsExtOpen = forceAll || (!usHoliday && ((twDay >= 1 && twDay <= 5) || (twDay === 6 && twMin <= 545)));
   const isMacroOpen = forceAll || ((twDay >= 2 && twDay <= 5) || (twDay === 1 && twMin >= 360) || (twDay === 6 && twMin <= 305));
 
   return {
@@ -894,7 +898,7 @@ async function _handleQuotesAndFull(params, mode, ctx) {
       const cachedUs = !bypassCache ? _memGet("usq:" + s) : null;
       if (cachedUs && (!usIsLiveNow || !forceAll)) { q[s] = cachedUs; return; }
     }
-    const qs = isM || !wantExt ? "interval=1d&range=5d" : "interval=5m&range=5d&includePrePost=true";
+    const qs = isM || !wantExt ? "interval=1d&range=5d" : "interval=1m&range=1d&includePrePost=true";
     reqs.push({
       url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?" + qs,
       opts: { headers: BASE_HEADERS },
@@ -915,6 +919,14 @@ async function _handleQuotesAndFull(params, mode, ctx) {
         timeoutMs: 2200
       });
       tags.push({ t: "US_GF", s });
+      if (INV_HK_URLS[s]) {
+        reqs.push({
+          url: INV_HK_URLS[s],
+          opts: { headers: BASE_HEADERS },
+          timeoutMs: 2000
+        });
+        tags.push({ t: "US_INV", s });
+      }
     }
   });
 
@@ -924,7 +936,7 @@ async function _handleQuotesAndFull(params, mode, ctx) {
 
   const resList = reqs.length ? await Promise.all(reqs.map((r) => _fetchSafe(r.url, r.opts, r.timeoutMs || 3200))) : [];
   let usedSubreqs = reqs.length;
-  const nsqPri = {}, nsqExt = {}, gfExt = {}, txfParsed = {}, cnyesQ = {};
+  const nsqPri = {}, nsqExt = {}, gfExt = {}, invExt = {}, txfParsed = {}, cnyesQ = {};
 
   for (let i = 0; i < resList.length; i++) {
     try {
@@ -1055,8 +1067,12 @@ async function _handleQuotesAndFull(params, mode, ctx) {
             for (let k = ts.length - 1; k >= 0; k--) {
               const cv = closes[k];
               if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
-              if (postP.start && ts[k] >= postP.start) { extPrice = cv; extLabel = "盤後"; break; }
-              if (preP.start && preP.end && ts[k] >= preP.start && ts[k] < preP.end) { extPrice = cv; extLabel = "盤前"; break; }
+              if (postP.start && postP.end && ts[k] >= postP.start && ts[k] <= postP.end) { extPrice = cv; extLabel = "盤後"; break; }
+              if (preP.start && preP.end && ts[k] >= preP.start && ts[k] <= preP.end) { extPrice = cv; extLabel = "盤前"; break; }
+            }
+            if (extPrice <= 0) {
+              if (typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0) { extPrice = meta.postMarketPrice; extLabel = "盤後"; }
+              else if (typeof meta.preMarketPrice === "number" && meta.preMarketPrice > 0) { extPrice = meta.preMarketPrice; extLabel = "盤前"; }
             }
             if (extPrice > 0) {
               const ec = +(extPrice - up).toFixed(2);
@@ -1101,11 +1117,21 @@ async function _handleQuotesAndFull(params, mode, ctx) {
           };
         }
       } else if (tg.t === "US_GF") {
-        const mGf = txt.match(/(After\s*hours|Pre-market|盤後|盤前)[\s\S]{0,350}?\$([\d,]+\.\d{2})/i);
+        const mGf = txt.match(/(After\s*hours|Pre-market|Overnight|盤後|盤前|夜盤)[\s\S]{0,350}?\$([\d,]+\.\d{2})/i);
         if (mGf) {
           const isPreG = /pre|盤前/i.test(mGf[1]);
+          const isOvG = /overnight|夜盤/i.test(mGf[1]);
           const gp = _num(mGf[2]);
-          if (!isNaN(gp) && gp > 0) gfExt[tg.s] = { price: gp, label: isPreG ? "盤前" : "盤後" };
+          if (!isNaN(gp) && gp > 0) gfExt[tg.s] = { price: gp, label: isOvG ? "夜盤" : (isPreG ? "盤前" : "盤後") };
+        }
+      } else if (tg.t === "US_INV") {
+        const mInv =
+          txt.match(/data-test="(after-hours-price|pre-market-price)"[^>]*>\s*([\d,]+\.\d{2})/i) ||
+          txt.match(/(收市後|盤前|盤後|After\s*hours|Pre-market)[\s\S]{0,220}?([\d,]+\.\d{2})/i);
+        if (mInv) {
+          const isPreI = /pre|盤前/i.test(mInv[1]);
+          const ip = _num(mInv[2]);
+          if (!isNaN(ip) && ip > 0) invExt[tg.s] = { price: ip, label: isPreI ? "盤前" : "盤後" };
         }
       }
     } catch (_) {}
@@ -1129,11 +1155,11 @@ async function _handleQuotesAndFull(params, mode, ctx) {
   });
 
   Object.keys(q).forEach((sym) => {
-    const extSrc = nsqExt[sym] || gfExt[sym];
+    const extSrc = invExt[sym] || gfExt[sym] || nsqExt[sym];
     if (extSrc && q[sym] && q[sym].price > 0) {
       const ep = extSrc.price;
-      const ec = typeof extSrc.change === "number" && !isNaN(extSrc.change) ? +extSrc.change.toFixed(2) : +(ep - q[sym].price).toFixed(2);
-      const epct = typeof extSrc.pct === "number" && !isNaN(extSrc.pct) ? +extSrc.pct.toFixed(2) : +((ec / q[sym].price) * 100).toFixed(2);
+      const ec = +(ep - q[sym].price).toFixed(2);
+      const epct = +((ec / q[sym].price) * 100).toFixed(2);
       q[sym].extPrice = +ep.toFixed(2);
       q[sym].extChange = ec;
       q[sym].extPct = epct;
@@ -1450,7 +1476,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v1.4",
+      service: "每日股市&ETF Cloudflare Worker v1.5",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

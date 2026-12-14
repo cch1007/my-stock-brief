@@ -90,7 +90,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v14.9 · 美股24h盤後強化版">v14.9</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v15.0 · 期貨夜盤與全時段重定義版">v15.0</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1115,19 +1115,30 @@
       const dayOfWeek = tw.getDay();
       const hr = tw.getHours();
       const mins = hr * 60 + tw.getMinutes();
-      let sessionLabel = "盤後休市";
+      let sessionLabel = "假日休市";
       let sessionCls = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
-      if (dayOfWeek >= 1 && dayOfWeek <= 5) {
-        if (mins >= 540 && mins <= 810) {
+      const isSatEarly = dayOfWeek === 6 && mins <= 305;
+      const isSatExt = dayOfWeek === 6 && mins > 305 && mins <= 545;
+      if (isSatEarly || (dayOfWeek >= 1 && dayOfWeek <= 5 && (mins >= 1285 || mins <= 305))) {
+        sessionLabel = "期貨夜盤／美股開盤中";
+        sessionCls = "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300";
+      } else if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+        if (mins >= 535 && mins <= 815) {
           sessionLabel = "台韓開盤中";
           sessionCls = "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300";
-        } else if (mins >= 480 && mins < 540) {
-          sessionLabel = "韓股／台指期開盤";
+        } else if (mins >= 475 && mins < 535) {
+          sessionLabel = "韓股／台指期早盤";
           sessionCls = "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300";
-        } else if (mins >= 900 || mins < 300) {
-          sessionLabel = "夜盤／美股時段";
-          sessionCls = "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300";
+        } else if (mins >= 895 && mins < 1285) {
+          sessionLabel = "台指期夜盤開盤中";
+          sessionCls = "bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300";
+        } else {
+          sessionLabel = "盤間（美股24h）";
+          sessionCls = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
         }
+      } else if (isSatExt) {
+        sessionLabel = "美股盤後時段";
+        sessionCls = "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300";
       }
       let syncSlot = `${dateStr}-pre06`;
       if (hr >= 22) syncSlot = `${dateStr}-22`;
@@ -2365,9 +2376,11 @@
           idx.price = np;
           idx.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
           idx.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
-          if (np > (idx.high || 0)) idx.high = np;
-          if (!idx.low || np < idx.low) idx.low = np;
-          idx.updatedAt = timeStamp;
+          if (typeof q.high === "number" && q.high > 0) idx.high = Number(q.high.toFixed(2));
+          else if (np > (idx.high || 0)) idx.high = np;
+          if (typeof q.low === "number" && q.low > 0) idx.low = Number(q.low.toFixed(2));
+          else if (!idx.low || np < idx.low) idx.low = np;
+          idx.updatedAt = q.sessionTag ? `${q.sessionTag} ${timeStamp}` : timeStamp;
           count++;
         }
       });
@@ -2413,7 +2426,7 @@
         krOpen: (d >= 1 && d <= 5 && m >= 475 && m <= 875),
         txfOpen: (!twHol && d >= 1 && d <= 5 && m >= 520 && m <= 830) || (!txfNightHol && ((d >= 1 && d <= 5 && m >= 895) || (d >= 2 && d <= 6 && m <= 305))),
         usRegularOpen: !usHol && ((d >= 1 && d <= 5 && m >= 1285) || (d >= 2 && d <= 6 && m <= 305)),
-        usExtOpen: !usHol && ((d >= 1 && d <= 5 && m >= 955) || (d >= 2 && d <= 6 && m <= 545)),
+        usExtOpen: !usHol && ((d >= 1 && d <= 5) || (d === 6 && m <= 545)),
         macroOpen: (d >= 2 && d <= 5) || (d === 1 && m >= 360) || (d === 6 && m <= 305),
         twHoliday: twHol ? twHolMap[twYmd] : "",
         usHoliday: usHol ? usHolMap[usSessionYmd] : ""

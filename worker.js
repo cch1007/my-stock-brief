@@ -1361,20 +1361,60 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (C) 期交所外資台指期未平倉（官方優先＋凱基證券合理範圍備援）＋散戶多空比
+      // (C) 期交所外資台指期未平倉（依資料日期取最新：期交所 / OpenAPI / 聚財網 / 凱基證券）＋散戶多空比
       try {
+        const oiCands = [];
+        const _toYmdNum = (s) => {
+          const str = String(s || "").trim();
+          const m8 = str.match(/(20\d{2})[\/-]?(\d{1,2})[\/-]?(\d{1,2})/);
+          if (m8) return parseInt(m8[1] + m8[2].padStart(2, "0") + m8[3].padStart(2, "0"), 10);
+          const mRoc = str.match(/^(\d{3})[\/-](\d{1,2})[\/-](\d{1,2})$/);
+          if (mRoc) return parseInt(String(parseInt(mRoc[1], 10) + 1911) + mRoc[2].padStart(2, "0") + mRoc[3].padStart(2, "0"), 10);
+          return 0;
+        };
+
         const tfHtml = fRes[3].text || "";
         const mTf = tfHtml.match(/臺股期貨[\s\S]{0,2500}?外資[\s\S]{0,1200}?<\/tr>/i);
         if (mTf) {
           const tfNums = (mTf[0].replace(/<[^>]+>/g, " ").match(/-?\d[\d,]*/g) || []).map((x) => parseInt(x.replace(/,/g, ""), 10));
           if (tfNums.length >= 12 && Math.abs(tfNums[10]) <= 350000) {
-            chips.foreignOiNet = tfNums[10];
-            chips.foreignOiChange = Math.abs(tfNums[4]) <= 200000 ? tfNums[4] : 0;
-            chips.foreignOiSource = "臺灣期交所";
+            const tfDateM = tfHtml.match(/日期[：:\s]*(20\d{2}\/\d{1,2}\/\d{1,2})/);
+            oiCands.push({
+              ymd: tfDateM ? _toYmdNum(tfDateM[1]) : 0, prio: 4,
+              net: tfNums[10], chg: Math.abs(tfNums[4]) <= 200000 ? tfNums[4] : 0, src: "臺灣期交所"
+            });
           }
         }
-        // 備援 1：期交所 OpenAPI JSON
-        if (typeof chips.foreignOiNet !== "number" || isNaN(chips.foreignOiNet)) {
+
+        // 聚財網外資台指期未平倉（含民國日期，自動計算當日與前日差額）
+        try {
+          const wHtml = fRes[12] && fRes[12].text ? fRes[12].text : "";
+          const trMatches = wHtml.split(/<tr[^>]*>/i);
+          const wearnRows = [];
+          for (const rawTr of trMatches) {
+            const tr = rawTr.split(/<\/tr>/i)[0] || "";
+            if (!/\d{3}\/\d{1,2}\/\d{1,2}/.test(tr)) continue;
+            const clean = tr.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
+            const dm = clean.match(/^(\d{3}\/\d{1,2}\/\d{1,2})\s+(.+)$/);
+            if (!dm) continue;
+            const nums = (dm[2].match(/-?\d[\d,]*/g) || []).map((x) => parseInt(x.replace(/,/g, ""), 10));
+            if (nums.length >= 6 && !isNaN(nums[4]) && Math.abs(nums[4]) <= 350000) {
+              wearnRows.push({ ymd: _toYmdNum(dm[1]), net: nums[4] });
+              if (wearnRows.length >= 2) break;
+            }
+          }
+          if (wearnRows.length > 0) {
+            const diff = wearnRows.length >= 2 ? (wearnRows[0].net - wearnRows[1].net) : 0;
+            oiCands.push({
+              ymd: wearnRows[0].ymd, prio: 3,
+              net: wearnRows[0].net, chg: Math.abs(diff) <= 200000 ? diff : 0, src: "聚財網"
+            });
+          }
+        } catch (_) {}
+
+        // 若期交所與聚財網都沒抓到今日資料，再補抓期交所 OpenAPI JSON
+        const twTodayYmd = parseInt(_fmtYmdUtc(new Date(Date.now() + 8 * 3600000)).replace(/-/g, ""), 10);
+        if (!oiCands.some((c) => c.ymd >= twTodayYmd)) {
           try {
             const oaRes = await _fetchSafe("https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate", { headers: BASE_HEADERS }, 4500);
             usedSubreqs += 1;
@@ -1385,42 +1425,18 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
                 const netV = _num(row["未平倉餘額多空淨額口數"] ?? row["多空未平倉淨額口數"] ?? row.NetOpenInterest);
                 const chgV = _num(row["多空交易淨額口數"] ?? row.NetTradingVolume ?? 0);
                 if (!isNaN(netV) && Math.abs(netV) <= 350000) {
-                  chips.foreignOiNet = Math.round(netV);
-                  chips.foreignOiChange = !isNaN(chgV) && Math.abs(chgV) <= 200000 ? Math.round(chgV) : 0;
-                  chips.foreignOiSource = "期交所 OpenAPI";
+                  oiCands.push({
+                    ymd: _toYmdNum(row["日期"] || row.Date || ""), prio: 2,
+                    net: Math.round(netV), chg: !isNaN(chgV) && Math.abs(chgV) <= 200000 ? Math.round(chgV) : 0, src: "期交所 OpenAPI"
+                  });
                 }
               }
             }
           } catch (_) {}
         }
-        // 備援 2：聚財網外資台指期未平倉（自動計算當日與前日差額）
-        if (typeof chips.foreignOiNet !== "number" || isNaN(chips.foreignOiNet)) {
-          try {
-            const wHtml = fRes[12] && fRes[12].text ? fRes[12].text : "";
-            const trMatches = wHtml.split(/<tr[^>]*>/i);
-            const wearnRows = [];
-            for (const rawTr of trMatches) {
-              const tr = rawTr.split(/<\/tr>/i)[0] || "";
-              if (!/\d{3}\/\d{1,2}\/\d{1,2}/.test(tr)) continue;
-              const clean = tr.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
-              const dm = clean.match(/^(\d{3}\/\d{1,2}\/\d{1,2})\s+(.+)$/);
-              if (!dm) continue;
-              const nums = (dm[2].match(/-?\d[\d,]*/g) || []).map((x) => parseInt(x.replace(/,/g, ""), 10));
-              if (nums.length >= 6 && !isNaN(nums[4]) && Math.abs(nums[4]) <= 350000) {
-                wearnRows.push(nums[4]);
-                if (wearnRows.length >= 2) break;
-              }
-            }
-            if (wearnRows.length > 0) {
-              chips.foreignOiNet = wearnRows[0];
-              const diff = wearnRows.length >= 2 ? (wearnRows[0] - wearnRows[1]) : 0;
-              chips.foreignOiChange = Math.abs(diff) <= 200000 ? diff : 0;
-              chips.foreignOiSource = "聚財網";
-            }
-          } catch (_) {}
-        }
-        // 備援 3：凱基證券（過濾掉契約金額大數字，僅取合理口數）
-        if (typeof chips.foreignOiNet !== "number" || isNaN(chips.foreignOiNet)) {
+
+        // 凱基證券備援
+        if (oiCands.length === 0) {
           const html0 = fRes[2].text || "";
           const mRow = html0.match(/臺股期貨[\s\S]{0,1200}?外資[\s\S]{0,600}?<\/tr>/i) || html0.match(/台指期[\s\S]{0,1200}?外資[\s\S]{0,600}?<\/tr>/i);
           if (mRow) {
@@ -1428,11 +1444,16 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             const candNet = nums.length >= 12 ? nums[10] : (nums.length >= 6 ? nums[nums.length - 2] : NaN);
             const candChg = nums.length >= 12 ? nums[4] : (nums.length >= 8 ? nums[nums.length - 4] : 0);
             if (!isNaN(candNet) && Math.abs(candNet) <= 350000) {
-              chips.foreignOiNet = candNet;
-              chips.foreignOiChange = Math.abs(candChg) <= 200000 ? candChg : 0;
-              chips.foreignOiSource = "凱基證券";
+              oiCands.push({ ymd: 0, prio: 1, net: candNet, chg: Math.abs(candChg) <= 200000 ? candChg : 0, src: "凱基證券" });
             }
           }
+        }
+
+        if (oiCands.length > 0) {
+          oiCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
+          chips.foreignOiNet = oiCands[0].net;
+          chips.foreignOiChange = oiCands[0].chg;
+          chips.foreignOiSource = oiCands[0].src;
         }
         try {
           const wgHtml = fRes[10].text || "";
@@ -1630,7 +1651,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v2.2",
+      service: "每日股市&ETF Cloudflare Worker v2.3",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

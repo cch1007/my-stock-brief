@@ -1278,6 +1278,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   // 2. Mode: full -> 三大法人＋融資＋期貨未平倉＋多空情緒＋Google News＋技術指標
   if (mode === "full") {
     try {
+      const fmStart = _fmtYmdUtc(new Date(Date.now() + 8 * 3600000 - 12 * 86400000));
       const fullReqs = [
         { url: "https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", opts: { headers: BASE_HEADERS } },
         { url: "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json", opts: { headers: BASE_HEADERS } },
@@ -1293,7 +1294,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         { url: "https://www.wantgoo.com/stock/margin-trading/market-price/taiex", opts: { headers: BASE_HEADERS } },
         { url: "https://stock.wearn.com/taifexphoto.asp", opts: { headers: BASE_HEADERS, _decodeBig5: true } },
         { url: "https://www.wantgoo.com/futures/open-interest", opts: { headers: BASE_HEADERS } },
-        { url: "https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate", opts: { headers: BASE_HEADERS } }
+        { url: "https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate", opts: { headers: BASE_HEADERS } },
+        { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=TX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }
       ];
       const fRes = await Promise.all(fullReqs.map((r) => _fetchSafe(r.url, r.opts, 6500)));
       usedSubreqs += fullReqs.length;
@@ -1388,6 +1390,34 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           }
         }
 
+        // FinMind 官方期貨三大法人 JSON API（純 JSON、免爬蟲、16:30 後更新）
+        try {
+          const fmJson = JSON.parse((fRes[15] && fRes[15].text) || "{}");
+          const fmArr = Array.isArray(fmJson.data) ? fmJson.data : [];
+          const fmByDate = {};
+          for (const r of fmArr) {
+            const inv = String(r.institutional_investors || "");
+            if (!/外資|Foreign/i.test(inv)) continue;
+            const dt = String(r.date || "").slice(0, 10);
+            const ymd = _toYmdNum(dt);
+            if (!ymd) continue;
+            const lOi = _num(r.long_open_interest_balance_volume);
+            const sOi = _num(r.short_open_interest_balance_volume);
+            if (!isNaN(lOi) && !isNaN(sOi)) {
+              fmByDate[ymd] = (fmByDate[ymd] || 0) + Math.round(lOi - sOi);
+            }
+          }
+          const fmDates = Object.keys(fmByDate).map(Number).sort((a, b) => b - a);
+          if (fmDates.length > 0 && Math.abs(fmByDate[fmDates[0]]) <= 350000) {
+            const net0 = fmByDate[fmDates[0]];
+            const chg0 = fmDates.length >= 2 ? (net0 - fmByDate[fmDates[1]]) : 0;
+            oiCands.push({
+              ymd: fmDates[0], prio: 6,
+              net: net0, chg: Math.abs(chg0) <= 200000 ? chg0 : 0, src: "FinMind"
+            });
+          }
+        } catch (_) {}
+
         // 玩股網外資台指期未平倉（與小台散戶多空比同源，Cloudflare 穩定可抓）
         try {
           const wgOiText = (fRes[13] && fRes[13].text ? fRes[13].text : "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
@@ -1454,6 +1484,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           wearnStatus: fRes[12] ? fRes[12].status : 0,
           tfStatus: fRes[3] ? fRes[3].status : 0,
           oaStatus: fRes[14] ? fRes[14].status : 0,
+          fmStatus: fRes[15] ? fRes[15].status : 0,
           cands: oiCands.map((c) => `${c.src}:${c.ymd}:${c.net}`)
         };
 
@@ -1673,7 +1704,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v2.5",
+      service: "每日股市&ETF Cloudflare Worker v2.6",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

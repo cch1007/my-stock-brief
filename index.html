@@ -97,7 +97,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v15.8 · FinMind 期貨法人 JSON 串接版">v15.8</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v15.9 · 開啟自動更新籌碼與總經看板">v15.9</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -414,7 +414,7 @@
             <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
           </span>
           <h2 class="text-base font-bold text-slate-900 dark:text-white">籌碼與總經看板</h2>
-          <span id="chips-sync-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">06/15/18/22 點自動同步</span>
+          <span id="chips-sync-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">開啟自動同步 · 06/15/18/22 定時更新</span>
         </div>
         <button id="toggle-chips-edit-btn" type="button" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 rounded-xl cursor-pointer">
           <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
@@ -2515,7 +2515,7 @@
         const twSyms = stocks.filter((s) => s.market === "TW").map((s) => s.symbol).join(",");
         const usSyms = [...stocks.filter((s) => s.market === "US").map((s) => s.symbol), ...marketIndices.map((i) => i.symbol), "TWD=X", "^TNX", "^VIX"].join(",");
         const sep = gasBridgeUrl.includes("?") ? "&" : "?";
-        const nocacheQ = silent ? "" : "&nocache=1";
+        const nocacheQ = (!silent || options.nocache) ? "&nocache=1" : "";
         const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}mode=full&tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}${nocacheQ}&_=${Date.now()}`, 45000);
         if (payload && typeof payload === "object") {
           if (payload.quotes) applyQuotesPayload(payload.quotes, timeStamp);
@@ -3041,7 +3041,7 @@
     if (gasBridgeUrl.trim()) {
       setAutoRefresh(true, true);
       refreshLiveQuotes({ silent: true });
-      checkDailyAutoSync();
+      refreshFullMarketData({ silent: true, nocache: true });
       setInterval(checkDailyAutoSync, 60000);
       // 分頁重新顯示時立即補抓最新大盤與自選股報價（每日快訊與籌碼僅於 06:00 / 15:00 / 18:00 / 22:00 自動同步）
       document.addEventListener("visibilitychange", () => {

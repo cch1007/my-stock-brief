@@ -222,10 +222,10 @@
       <form id="api-config-form" class="hidden mb-3.5 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5" novalidate>
         <label for="gas-url-input" class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
           <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
-          <span>Google Apps Script 專屬全自動網址（台韓大盤＋個股＋新聞＋籌碼）</span>
+          <span>Cloudflare Workers 專屬即時 API 網址（已內建預設，換裝置免重貼）</span>
         </label>
         <div class="flex flex-wrap gap-2">
-          <input id="gas-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs outline-none focus:border-indigo-500" />
+          <input id="gas-url-input" type="url" placeholder="https://my-stock-api.cch1007.workers.dev（已內建預設）" class="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs outline-none focus:border-indigo-500" />
           <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 transition cursor-pointer">儲存並同步</button>
         </div>
         <p class="text-[11px] text-slate-500 dark:text-slate-400">僅存於本機瀏覽器。大盤與自選股維持 10 秒更新（切離分頁自動暫停）；ETF 依開盤時段分層抓取（休市自動停止）；財經快訊與籌碼總經於每日 06:00、18:00、22:00 自動同步。</p>
@@ -729,7 +729,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-sm sm:text-xs font-bold flex items-center gap-1.5">
               <i data-lucide="zap" class="w-4 h-4 text-blue-500"></i>
-              Google Apps Script 即時報價串接（直接共用「每日股市財經收集站」網址）
+              Cloudflare Workers 即時報價串接（已內建預設網址，免重複貼上）
             </div>
             <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer select-none">
               <input id="chk-auto-refresh" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" checked />
@@ -737,7 +737,7 @@
             </label>
           </div>
           <div class="flex flex-col sm:flex-row gap-2">
-            <input id="gas-endpoint-input" type="url" placeholder="貼上 https://script.google.com/macros/s/.../exec" class="flex-1 px-3 py-2.5 sm:py-2 rounded-lg text-sm sm:text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="gas-endpoint-input" type="url" placeholder="已內建 https://my-stock-api.cch1007.workers.dev" class="flex-1 px-3 py-2.5 sm:py-2 rounded-lg text-sm sm:text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
             <div class="flex gap-2 shrink-0">
               <button id="btn-save-gas" type="button" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-sm sm:text-xs font-bold bg-blue-600 text-white hover:bg-blue-500 transition">儲存端點</button>
               <button id="btn-run-live-sync" type="button" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-sm sm:text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition">
@@ -892,6 +892,7 @@
   <!-- ==================== 全站整合後台同步與主題協調器 ==================== -->
   <script>
   (() => {
+    const DEFAULT_API_URL = 'https://my-stock-api.cch1007.workers.dev';
     const KEY_BRIEF_GAS = 'daily_market_brief_gas_url';
     const KEY_ETF_GAS = 'tw_etf_gas_url_v1';
     const KEY_BRIEF_THEME = 'daily_market_brief_theme';
@@ -904,19 +905,31 @@
       try { localStorage.setItem(k, v); } catch (e) {}
     }
 
+    function sanitizeApiUrl(raw) {
+      let s = String(raw || '').trim();
+      if (!s) return DEFAULT_API_URL;
+      // 自動修復不小心貼到 Markdown 連結格式 [url](url)
+      const mdMatch = s.match(/\((https?:\/\/[^)\s]+)\)/);
+      if (mdMatch && mdMatch[1]) s = mdMatch[1].trim();
+      s = s.replace(/[\s\]]+$/, '').replace(/^\[+/, '');
+      // 若為舊版 Google Apps Script 網址或無效格式，自動升級為內建 Cloudflare Workers 網址
+      if (!/^https?:\/\//i.test(s) || /script\.google\.com/i.test(s)) return DEFAULT_API_URL;
+      return s.replace(/\/+$/, '');
+    }
+
     function readGasUrl() {
       const b = (safeGet(KEY_BRIEF_GAS) || '').trim();
-      if (b) return b;
+      if (b) return sanitizeApiUrl(b);
       const eRaw = safeGet(KEY_ETF_GAS);
       if (eRaw) {
         try {
           const parsed = JSON.parse(eRaw);
-          if (typeof parsed === 'string' && parsed.trim()) return parsed.trim();
+          if (typeof parsed === 'string' && parsed.trim()) return sanitizeApiUrl(parsed);
         } catch (_) {
-          if (eRaw.trim()) return eRaw.trim();
+          if (eRaw.trim()) return sanitizeApiUrl(eRaw);
         }
       }
-      return '';
+      return DEFAULT_API_URL;
     }
 
     function readInitialDark() {
@@ -980,11 +993,13 @@
 
   window.__appHub = {
       getGasUrl: () => currentGasUrl,
+      getDefaultGasUrl: () => DEFAULT_API_URL,
       setGasUrl: (url, source) => {
-        currentGasUrl = (url || '').trim();
+        currentGasUrl = sanitizeApiUrl(url);
         safeSet(KEY_BRIEF_GAS, currentGasUrl);
         safeSet(KEY_ETF_GAS, JSON.stringify(currentGasUrl));
         gasListeners.forEach((fn) => { try { fn(currentGasUrl, source); } catch (_) {} });
+        return currentGasUrl;
       },
       onGasUrl: (fn) => gasListeners.push(fn),
       isDark: () => currentDark,
@@ -2627,9 +2642,9 @@
     });
     document.getElementById("api-config-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      gasBridgeUrl = document.getElementById("gas-url-input").value.trim();
-      if (window.__appHub) window.__appHub.setGasUrl(gasBridgeUrl, "brief");
-      else { try { localStorage.setItem(STORAGE_KEYS.gasUrl, gasBridgeUrl); } catch (err) {} }
+      const rawInputUrl = document.getElementById("gas-url-input").value.trim();
+      if (window.__appHub) gasBridgeUrl = window.__appHub.setGasUrl(rawInputUrl, "brief");
+      else { gasBridgeUrl = rawInputUrl || "https://my-stock-api.cch1007.workers.dev"; try { localStorage.setItem(STORAGE_KEYS.gasUrl, gasBridgeUrl); } catch (err) {} }
       document.getElementById("api-config-form").classList.add("hidden");
       if (gasBridgeUrl) {
         setAutoRefresh(true, true);
@@ -5282,9 +5297,10 @@
     }
   })();
   document.getElementById('btn-save-gas').addEventListener('click', () => {
-    state.gasUrl = document.getElementById('gas-endpoint-input').value.trim();
-    if (window.__appHub) window.__appHub.setGasUrl(state.gasUrl, 'etf');
-    else saveStorage(LS_GAS_KEY, state.gasUrl);
+    const rawEtfUrl = document.getElementById('gas-endpoint-input').value.trim();
+    if (window.__appHub) state.gasUrl = window.__appHub.setGasUrl(rawEtfUrl, 'etf');
+    else { state.gasUrl = rawEtfUrl || 'https://my-stock-api.cch1007.workers.dev'; saveStorage(LS_GAS_KEY, state.gasUrl); }
+    document.getElementById('gas-endpoint-input').value = state.gasUrl;
     startAutoRefreshTimer();
     updateEtfCoverageUI();
     if (state.gasUrl) {

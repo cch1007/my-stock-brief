@@ -90,7 +90,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v14.5 · Cloudflare Worker 內建版">v14.5</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v14.6 · Cloudflare Worker 內建版">v14.6</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -163,7 +163,7 @@
             <a href="#sec-calendar" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">重要經濟數據</a>
           </nav>
           <div id="hub-bg-coverage" class="hidden lg:block text-[11px] text-slate-500 dark:text-slate-400 truncate shrink-0">
-            智慧節能：開盤 10s 報價（TSM/NVDA 含盤前盤後）・休市停更｜籌碼 06/18/22 點同步
+            智慧節能：開盤 10s 報價（TSM/NVDA 含盤前盤後）・休市停更｜籌碼 06/15/18/22 點同步
           </div>
         </div>
       </div>
@@ -226,7 +226,7 @@
           <input id="gas-url-input" type="url" placeholder="https://my-stock-api.cch1007.workers.dev（已內建預設）" class="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs outline-none focus:border-indigo-500" />
           <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 transition cursor-pointer">儲存並同步</button>
         </div>
-        <p class="text-[11px] text-slate-500 dark:text-slate-400">僅存於本機瀏覽器。大盤與自選股維持 10 秒更新（切離分頁自動暫停）；ETF 依開盤時段分層抓取（休市自動停止）；財經快訊與籌碼總經於每日 06:00、18:00、22:00 自動同步。</p>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">僅存於本機瀏覽器。大盤與自選股維持 10 秒更新（切離分頁自動暫停）；ETF 依開盤時段分層抓取（休市自動停止）；財經快訊與籌碼總經於每日 06:00、15:00、18:00、22:00 自動同步。</p>
       </form>
 
       <!-- 新增自選股表單 -->
@@ -407,7 +407,7 @@
             <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
           </span>
           <h2 class="text-base font-bold text-slate-900 dark:text-white">籌碼與總經看板</h2>
-          <span id="chips-sync-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">18:00／22:00 自動同步</span>
+          <span id="chips-sync-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">06/15/18/22 點自動同步</span>
         </div>
         <button id="toggle-chips-edit-btn" type="button" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 rounded-xl cursor-pointer">
           <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
@@ -1132,6 +1132,7 @@
       let syncSlot = `${dateStr}-pre06`;
       if (hr >= 22) syncSlot = `${dateStr}-22`;
       else if (hr >= 18) syncSlot = `${dateStr}-18`;
+      else if (hr >= 15) syncSlot = `${dateStr}-15`;
       else if (hr >= 6) syncSlot = `${dateStr}-06`;
       return { dateStr, clockStr: `${dateStr.replace(/-/g, "/")} ${hh}:${mm}:${ss}`, timeStamp: `${hh}:${mm}:${ss}`, hr, sessionLabel, sessionCls, syncSlot };
     }
@@ -1657,12 +1658,12 @@
                 </div>
                 ${Array.isArray(st.hotTopics) && st.hotTopics.length ? `<div class="mt-1.5 flex flex-wrap gap-1">${st.hotTopics.slice(0, 5).map(t => `<span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-[10px] font-semibold text-slate-700 dark:text-slate-200">#${escapeHtml(t)}</span>`).join("")}</div>` : ""}
               </div>`
-            : `<div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-900/60 rounded-lg px-2.5 py-1.5">PTT 股版聲量多空比：部署新版 GAS 後將於 06/18/22 點或點「全部更新」自動分析</div>`;
+            : `<div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-900/60 rounded-lg px-2.5 py-1.5">PTT 股版聲量多空比：部署新版 GAS 後將於 06/15/18/22 點或點「全部更新」自動分析</div>`;
           return `
         <div class="sm:col-span-2 rounded-xl border border-indigo-200/70 dark:border-indigo-900/50 bg-indigo-50/30 dark:bg-indigo-950/15 p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
             <span class="inline-flex items-center gap-1.5"><i data-lucide="flame" class="w-3.5 h-3.5 text-orange-500"></i> 網路聲量 ＆ 市場多空情緒指標</span>
-            <span class="text-[10px] text-slate-400 tabular-nums">${escapeHtml(st.updatedAt || "06/18/22 點同步")}</span>
+            <span class="text-[10px] text-slate-400 tabular-nums">${escapeHtml(st.updatedAt || "06/15/18/22 點同步")}</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3 mt-2 items-center">
             <div class="md:col-span-6">${buzzBar}</div>
@@ -3002,7 +3003,7 @@
       refreshLiveQuotes({ silent: true });
       checkDailyAutoSync();
       setInterval(checkDailyAutoSync, 60000);
-      // 分頁重新顯示時立即補抓最新大盤與自選股報價（每日快訊與籌碼僅於 06:00 / 18:00 / 22:00 自動同步）
+      // 分頁重新顯示時立即補抓最新大盤與自選股報價（每日快訊與籌碼僅於 06:00 / 15:00 / 18:00 / 22:00 自動同步）
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden && gasBridgeUrl.trim() && isAutoRefreshOn) {
           refreshLiveQuotes({ silent: true });
@@ -4766,11 +4767,11 @@
     }
     if (hubCov) {
       if (!state.gasUrl) {
-        hubCov.textContent = '智慧節能：大盤與自選 10s｜ETF 盤中分層・休市停更｜快訊籌碼 06/18/22 點同步';
+        hubCov.textContent = '智慧節能：大盤與自選 10s｜ETF 盤中分層・休市停更｜快訊籌碼 06/15/18/22 點同步';
       } else if (!marketOpen) {
-        hubCov.textContent = `節能模式：大盤與自選 10s（切頁暫停）｜台股休市 ETF 已停更｜快訊籌碼 06/18/22 點同步`;
+        hubCov.textContent = `節能模式：大盤與自選 10s（切頁暫停）｜台股休市 ETF 已停更｜快訊籌碼 06/15/18/22 點同步`;
       } else {
-        hubCov.textContent = `盤中節能同步：大盤自選 10s｜ETF 分層即時（${covered}/${total} 檔）｜快訊籌碼 06/18/22 點同步`;
+        hubCov.textContent = `盤中節能同步：大盤自選 10s｜ETF 分層即時（${covered}/${total} 檔）｜快訊籌碼 06/15/18/22 點同步`;
       }
     }
   }

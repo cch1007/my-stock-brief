@@ -39,10 +39,10 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
-    html { font-size: 16px; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-    body { font-family: 'Inter', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; line-height: 1.5; }
-    html[data-font="sm"] { font-size: 14px; }
-    html[data-font="lg"] { font-size: 16px; }
+    html { font-size: 17px; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    body { font-family: 'Inter', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; line-height: 1.55; }
+    html[data-font="sm"] { font-size: 15px; }
+    html[data-font="lg"] { font-size: 18px; }
     .scroll-anchor { scroll-margin-top: 78px; }
     @media (min-width: 768px) { .scroll-anchor { scroll-margin-top: 112px; } }
     @keyframes spinSlow {
@@ -68,8 +68,9 @@
     .card-hover:hover { transform: translateY(-2px); }
     .chip-active { box-shadow: 0 0 0 2px #3b82f6; }
     @media (max-width: 767px) {
-      html { font-size: 15px; -webkit-text-size-adjust: 100%; }
-      body { font-size: 14px; line-height: 1.45; overflow-x: hidden; padding-bottom: env(safe-area-inset-bottom, 0px); }
+      html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+      html[data-font="lg"] { font-size: 17px; }
+      body { font-size: 15px; line-height: 1.5; overflow-x: hidden; padding-bottom: env(safe-area-inset-bottom, 0px); }
       input, select, textarea { font-size: 16px !important; }
     }
   </style>
@@ -97,7 +98,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v15.9 · 開啟自動更新籌碼與總經看板">v15.9</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v16.0 · 電腦手機字體放大防重疊版">v16.0</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1320,25 +1321,25 @@
         const mobileTile = idx.id === "ks11"
           ? `
             <div class="md:hidden block rounded-lg border ${borderCls} bg-white dark:bg-slate-950 overflow-hidden">
-              <div class="px-2 py-1 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${idx.flag} ${escapeHtml(shortName)}</span>
-                <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(idx.symbol)}・${escapeHtml(idx.updatedAt)}</span>
+              <div class="px-2.5 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate min-w-0">${idx.flag} ${escapeHtml(shortName)}</span>
+                <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(idx.symbol)}・${escapeHtml(idx.updatedAt)}</span>
               </div>
-              <div class="px-2.5 py-1.5 flex items-baseline justify-between gap-2 tabular-nums">
-                <span class="text-xl font-extrabold tracking-tight ${priceCls}">${priceFmt}</span>
-                <span class="text-xs font-bold ${priceCls}">${arrow} ${absChg}　${absPct}%</span>
+              <div class="px-2.5 py-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 tabular-nums">
+                <span class="text-2xl leading-tight font-extrabold tracking-tight ${priceCls}">${priceFmt}</span>
+                <span class="text-sm font-bold whitespace-nowrap ${priceCls}">${arrow} ${absChg}　${absPct}%</span>
               </div>
             </div>`
           : `
             <div class="md:hidden block rounded-lg border ${borderCls} bg-white dark:bg-slate-950 overflow-hidden">
-              <div class="px-2 py-1 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-1">
-                <span class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(shortName)}</span>
-                <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(idx.symbol)}</span>
+              <div class="px-2 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-1">
+                <span class="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate min-w-0">${escapeHtml(shortName)}</span>
+                <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(idx.symbol)}</span>
               </div>
-              <div class="px-2 pt-1.5 pb-1 text-center">
-                <div class="text-[22px] leading-tight font-extrabold tracking-tight tabular-nums ${priceCls}">${priceFmt}</div>
+              <div class="px-2 pt-2 pb-1 text-center">
+                <div class="text-2xl leading-tight font-extrabold tracking-tight tabular-nums ${priceCls}">${priceFmt}</div>
               </div>
-              <div class="px-2 pb-1.5 flex items-center justify-between text-xs font-bold tabular-nums ${priceCls}">
+              <div class="px-2 pb-2 flex items-center justify-between gap-1 text-[13px] font-bold tabular-nums whitespace-nowrap ${priceCls}">
                 <span>${arrow} ${absChg}</span>
                 <span>${absPct}%</span>
               </div>
@@ -1349,15 +1350,15 @@
             <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
               <div class="flex items-center gap-1 min-w-0">
                 <span class="text-sm leading-none">${idx.flag}</span>
-                <span class="text-sm font-bold text-slate-900 dark:text-white whitespace-nowrap">${idx.name}</span>
+                <span class="text-base font-bold text-slate-900 dark:text-white whitespace-nowrap">${idx.name}</span>
               </div>
-              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 tabular-nums">${escapeHtml(idx.updatedAt)}</span>
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 tabular-nums shrink-0">${escapeHtml(idx.updatedAt)}</span>
             </div>
-            <div class="flex flex-wrap items-baseline justify-between gap-1.5">
-              <span class="text-2xl font-extrabold tracking-tight tabular-nums ${tone}">${priceFmt}</span>
-              <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg text-xs font-bold border tabular-nums ${badgeCls}">${arrow} ${chgFmt} (${sign}${Number(idx.pct).toFixed(2)}%)</span>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <span class="text-3xl leading-tight font-extrabold tracking-tight tabular-nums ${tone}">${priceFmt}</span>
+              <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg text-sm font-bold border tabular-nums whitespace-nowrap ${badgeCls}">${arrow} ${chgFmt} (${sign}${Number(idx.pct).toFixed(2)}%)</span>
             </div>
-            <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
+            <div class="mt-2 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 tabular-nums">
               <span>高 ${Math.round(idx.high || idx.price).toLocaleString("en-US")}</span>
               <span>低 ${Math.round(idx.low || idx.price).toLocaleString("en-US")}</span>
             </div>
@@ -1452,13 +1453,13 @@
         const absChg = Math.abs(chg).toFixed(2);
         const absPct = Math.abs(pct).toFixed(2);
         const mobSubMeta = (stk.market === "US" && Number(stk.extPrice) > 0)
-          ? `<span class="truncate text-[10px] font-semibold ${dirColor(Number(stk.extChange) || 0)}">${escapeHtml(stk.extLabel || "盤後")} $${Number(stk.extPrice).toFixed(2)}</span>`
+          ? `<span class="truncate text-[11px] font-semibold ${dirColor(Number(stk.extChange) || 0)}">${escapeHtml(stk.extLabel || "盤後")} $${Number(stk.extPrice).toFixed(2)}</span>`
           : (Number(stk.shares) > 0 && Number(stk.avgCost) > 0)
             ? (() => {
                 const roi = ((price - stk.avgCost) / stk.avgCost) * 100;
-                return `<span class="truncate text-[10px] font-bold ${dirColor(roi)}">損益 ${roi > 0 ? "+" : ""}${roi.toFixed(1)}%</span>`;
+                return `<span class="truncate text-[11px] font-bold ${dirColor(roi)}">損益 ${roi > 0 ? "+" : ""}${roi.toFixed(1)}%</span>`;
               })()
-            : `<span class="truncate text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</span>`;
+            : `<span class="truncate text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</span>`;
 
         const extHtml = (stk.market === "US" && Number(stk.extPrice) > 0) ? (() => {
           const ec = Number(stk.extChange) || 0, ep = Number(stk.extPct) || 0, es = ec > 0 ? "+" : "", ea = ec > 0 ? "▲" : ec < 0 ? "▼" : "—";
@@ -1474,16 +1475,16 @@
           <div class="h-full">
             <!-- 手機版：券商雙欄報價磚 -->
             <div class="md:hidden h-full rounded-lg border ${mobBorderCls} bg-white dark:bg-slate-950 overflow-hidden flex flex-col justify-between">
-              <div class="px-2 py-1 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-1">
+              <div class="px-2 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-1">
                 <div class="flex items-center gap-1 min-w-0">
-                  <span class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(stk.name)}</span>
+                  <span class="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(stk.name)}</span>
                   ${mobAlertDot}
                 </div>
-                <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(stk.symbol)}</span>
+                <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(stk.symbol)}</span>
               </div>
-              <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="w-full text-left px-2 pt-1.5 pb-1 cursor-pointer active:opacity-80">
-                <div class="text-[22px] leading-tight font-extrabold tracking-tight text-center tabular-nums ${priceCls}">${cur}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                <div class="mt-1 flex items-center justify-between text-xs font-bold tabular-nums ${priceCls}">
+              <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="w-full text-left px-2 pt-2 pb-1.5 cursor-pointer active:opacity-80">
+                <div class="text-2xl leading-tight font-extrabold tracking-tight text-center tabular-nums ${priceCls}">${cur}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                <div class="mt-1 flex items-center justify-between gap-1 text-[13px] font-bold tabular-nums whitespace-nowrap ${priceCls}">
                   <span>${arrow} ${absChg}</span>
                   <span>${absPct}%</span>
                 </div>
@@ -1502,30 +1503,30 @@
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-base font-extrabold text-slate-900 dark:text-white">${escapeHtml(stk.symbol)}</span>
-                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">${stk.market === "TW" ? "台股" : "美股"}</span>
+                    <span class="text-lg font-extrabold text-slate-900 dark:text-white">${escapeHtml(stk.symbol)}</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">${stk.market === "TW" ? "台股" : "美股"}</span>
                     ${alertTag}
                   </div>
-                  <div class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(stk.name)}</div>
+                  <div class="text-sm text-slate-500 dark:text-slate-400 truncate">${escapeHtml(stk.name)}</div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   <button type="button" data-edit-stk="${escapeHtml(stk.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 rounded-lg cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                   <button type="button" data-del-stk="${escapeHtml(stk.id)}" class="p-1.5 text-slate-400 hover:text-red-500 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
                 </div>
               </div>
-              <div class="flex items-baseline justify-between gap-2 mt-2">
-                <span class="text-3xl font-extrabold tracking-tight tabular-nums ${dirColor(chg)}">${cur}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                <span class="px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${pillCls}">${arrow} ${sign}${pct.toFixed(2)}%</span>
+              <div class="flex flex-wrap items-baseline justify-between gap-2 mt-2">
+                <span class="text-[32px] leading-tight font-extrabold tracking-tight tabular-nums ${dirColor(chg)}">${cur}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span class="px-2 py-0.5 rounded-lg text-sm font-bold tabular-nums whitespace-nowrap ${pillCls}">${arrow} ${sign}${pct.toFixed(2)}%</span>
               </div>
               ${extHtml}
               <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${sig.s.cls}">${sig.s.text}</span>
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${sig.m.cls}">${sig.m.text}</span>
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${sig.l.cls}">${sig.l.text}</span>
-                <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 cursor-pointer"><i data-lucide="line-chart" class="w-3.5 h-3.5"></i>KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</button>
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold border ${sig.s.cls}">${sig.s.text}</span>
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold border ${sig.m.cls}">${sig.m.text}</span>
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold border ${sig.l.cls}">${sig.l.text}</span>
+                <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 cursor-pointer"><i data-lucide="line-chart" class="w-3.5 h-3.5"></i>KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</button>
               </div>
               ${holdHtml}
-              <div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+              <div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 tabular-nums">
                 <span>${stk.targetPrice ? `🎯${cur}${stk.targetPrice}` : ""} ${stk.stopPrice ? `🛡️${cur}${stk.stopPrice}` : ""}</span>
                 <span>${escapeHtml(stk.updatedAt)}</span>
               </div>
@@ -1629,35 +1630,35 @@
 
       const sgn = (v) => (v > 0 ? "+" : "");
       document.getElementById("chips-cards-grid").innerHTML = `
-        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5">
-          <div class="flex items-center justify-between text-xs font-semibold text-slate-500"><span>三大法人買賣超</span></div>
-          <div class="text-2xl font-extrabold tabular-nums mt-1 ${dirColor(instTotal)}">${sgn(instTotal)}${instTotal.toFixed(2)} 億</div>
-          <div class="mt-1.5 space-y-0.5 text-xs tabular-nums">
-            <div class="flex justify-between"><span class="text-slate-500">外資</span><span class="font-bold ${dirColor(c.instForeign)}">${sgn(c.instForeign)}${Number(c.instForeign).toFixed(2)} 億</span></div>
-            <div class="flex justify-between"><span class="text-slate-500">投信</span><span class="font-bold ${dirColor(c.instTrust)}">${sgn(c.instTrust)}${Number(c.instTrust).toFixed(2)} 億</span></div>
-            <div class="flex justify-between"><span class="text-slate-500">自營</span><span class="font-bold ${dirColor(c.instDealer)}">${sgn(c.instDealer)}${Number(c.instDealer).toFixed(2)} 億</span></div>
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 md:p-4">
+          <div class="flex items-center justify-between text-sm font-semibold text-slate-500"><span>三大法人買賣超</span></div>
+          <div class="text-3xl leading-tight font-extrabold tabular-nums mt-1 ${dirColor(instTotal)}">${sgn(instTotal)}${instTotal.toFixed(2)} 億</div>
+          <div class="mt-2 space-y-1 text-sm tabular-nums">
+            <div class="flex justify-between gap-2"><span class="text-slate-500">外資</span><span class="font-bold ${dirColor(c.instForeign)}">${sgn(c.instForeign)}${Number(c.instForeign).toFixed(2)} 億</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">投信</span><span class="font-bold ${dirColor(c.instTrust)}">${sgn(c.instTrust)}${Number(c.instTrust).toFixed(2)} 億</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">自營</span><span class="font-bold ${dirColor(c.instDealer)}">${sgn(c.instDealer)}${Number(c.instDealer).toFixed(2)} 億</span></div>
           </div>
         </div>
-        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5">
-          <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 md:p-4">
+          <div class="flex items-center justify-between text-sm font-semibold text-slate-500">
             <span>外資期貨未平倉</span>
           </div>
-          <div class="text-2xl font-extrabold tabular-nums mt-1 ${dirColor(c.foreignOiNet)}">${Number(c.foreignOiNet).toLocaleString("en-US")} 口</div>
-          <div class="mt-2 flex justify-between text-xs tabular-nums"><span class="text-slate-500">日變動</span><span class="font-bold ${dirColor(c.foreignOiChange)}">${sgn(c.foreignOiChange)}${Number(c.foreignOiChange).toLocaleString("en-US")} 口</span></div>
+          <div class="text-3xl leading-tight font-extrabold tabular-nums mt-1 ${dirColor(c.foreignOiNet)}">${Number(c.foreignOiNet).toLocaleString("en-US")} 口</div>
+          <div class="mt-2.5 flex justify-between gap-2 text-sm tabular-nums"><span class="text-slate-500">日變動</span><span class="font-bold ${dirColor(c.foreignOiChange)}">${sgn(c.foreignOiChange)}${Number(c.foreignOiChange).toLocaleString("en-US")} 口</span></div>
         </div>
-        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5">
-          <div class="flex items-center justify-between text-xs font-semibold text-slate-500"><span>上市融資餘額 ＆ 維持率</span></div>
-          <div class="flex items-baseline justify-between mt-1">
-            <span class="text-2xl font-extrabold tabular-nums">${Number(c.marginBalance).toLocaleString("en-US")} 億</span>
-            <span class="text-sm font-bold tabular-nums text-indigo-600 dark:text-indigo-400">維持率 ${Number(c.maintRatio).toFixed(2)}%</span>
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 md:p-4">
+          <div class="flex items-center justify-between text-sm font-semibold text-slate-500"><span>上市融資餘額 ＆ 維持率</span></div>
+          <div class="flex flex-wrap items-baseline justify-between gap-2 mt-1">
+            <span class="text-3xl leading-tight font-extrabold tabular-nums">${Number(c.marginBalance).toLocaleString("en-US")} 億</span>
+            <span class="text-base font-bold tabular-nums text-indigo-600 dark:text-indigo-400 whitespace-nowrap">維持率 ${Number(c.maintRatio).toFixed(2)}%</span>
           </div>
-          <div class="mt-2 flex justify-between text-xs tabular-nums"><span class="text-slate-500">融資增減</span><span class="font-bold ${dirColor(c.marginChange)}">${sgn(c.marginChange)}${Number(c.marginChange).toFixed(2)} 億</span></div>
+          <div class="mt-2.5 flex justify-between gap-2 text-sm tabular-nums"><span class="text-slate-500">融資增減</span><span class="font-bold ${dirColor(c.marginChange)}">${sgn(c.marginChange)}${Number(c.marginChange).toFixed(2)} 億</span></div>
         </div>
-        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5">
-          <div class="flex items-center justify-between text-xs font-semibold text-slate-500"><span>VIX・台幣匯率・美債10Y</span><span class="text-[10px] text-indigo-500 font-bold">即時連動</span></div>
-          <div class="mt-2 space-y-1.5 text-xs tabular-nums">
-            <div class="flex justify-between"><span class="text-slate-500">恐慌指數 VIX</span><span class="font-extrabold text-sm">${Number(c.vixValue).toFixed(2)} <span class="${dirColor(-c.vixChange)}">(${sgn(c.vixChange)}${Number(c.vixChange).toFixed(2)})</span></span></div>
-            <div class="flex justify-between"><span class="text-slate-500">新臺幣 USD/TWD</span><span class="font-extrabold text-sm">${Number(c.usdTwd).toFixed(3)} <span class="${dirColor(-c.usdTwdChange)}">(${sgn(c.usdTwdChange)}${Number(c.usdTwdChange).toFixed(3)})</span></span></div>
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 md:p-4">
+          <div class="flex items-center justify-between gap-2 text-sm font-semibold text-slate-500"><span>VIX・台幣匯率・美債10Y</span><span class="text-xs text-indigo-500 font-bold shrink-0">即時連動</span></div>
+          <div class="mt-2 space-y-1.5 text-sm tabular-nums">
+            <div class="flex justify-between gap-2"><span class="text-slate-500">恐慌指數 VIX</span><span class="font-extrabold text-base">${Number(c.vixValue).toFixed(2)} <span class="${dirColor(-c.vixChange)}">(${sgn(c.vixChange)}${Number(c.vixChange).toFixed(2)})</span></span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">新臺幣 USD/TWD</span><span class="font-extrabold text-base">${Number(c.usdTwd).toFixed(3)} <span class="${dirColor(-c.usdTwdChange)}">(${sgn(c.usdTwdChange)}${Number(c.usdTwdChange).toFixed(3)})</span></span></div>
             <div class="flex justify-between"><span class="text-slate-500">美債 10Y 殖利率</span><span class="font-extrabold text-sm">${Number(c.us10y).toFixed(2)}% <span class="${dirColor(-c.us10yChange)}">(${sgn(c.us10yChange)}${Number(c.us10yChange).toFixed(2)}%)</span></span></div>
           </div>
         </div>

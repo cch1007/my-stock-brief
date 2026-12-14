@@ -262,13 +262,33 @@ function _getMarketSessionFlags(forceAll) {
   const isTxfDay = !twHoliday && twDay >= 1 && twDay <= 5 && twMin >= 520 && twMin <= 830;
   const isTxfNight = !txfNightHoliday && ((twDay >= 1 && twDay <= 5 && twMin >= 895) || (twDay >= 2 && twDay <= 6 && twMin <= 305));
   const isTxfOpen = forceAll || isTxfDay || isTxfNight;
-  const isUsRegularOpen = forceAll || (!usHoliday && ((twDay >= 1 && twDay <= 5 && twMin >= 1285) || (twDay >= 2 && twDay <= 6 && twMin <= 305)));
-  const isUsExtOpen = forceAll || (!usHoliday && ((twDay >= 1 && twDay <= 5) || (twDay === 6 && twMin <= 545)));
+  // 精準美東時間（America/New_York，自動處理夏令 EDT / 冬令 EST）
+  let usSession = "closed", etDay = 0, etMin = 0;
+  try {
+    const etParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
+    }).formatToParts(new Date(nowMs));
+    const wdMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    const wdStr = (etParts.find((p) => p.type === "weekday") || {}).value || "Sun";
+    const hh = parseInt((etParts.find((p) => p.type === "hour") || {}).value || "0", 10) % 24;
+    const mm = parseInt((etParts.find((p) => p.type === "minute") || {}).value || "0", 10);
+    etDay = wdMap[wdStr] ?? 0;
+    etMin = hh * 60 + mm;
+    if (!usHoliday && etDay >= 1 && etDay <= 5) {
+      if (etMin >= 240 && etMin < 570) usSession = "pre";
+      else if (etMin >= 570 && etMin < 960) usSession = "regular";
+      else if (etMin >= 960 && etMin < 1200) usSession = "post";
+      else usSession = "overnight";
+    }
+  } catch (_) {}
+
+  const isUsRegularOpen = forceAll || (!usHoliday && usSession === "regular");
+  const isUsExtOpen = forceAll || (!usHoliday && ((etDay >= 1 && etDay <= 5) || (twDay >= 1 && twDay <= 5) || (twDay === 6 && twMin <= 545)));
   const isMacroOpen = forceAll || ((twDay >= 2 && twDay <= 5) || (twDay === 1 && twMin >= 360) || (twDay === 6 && twMin <= 305));
 
   return {
     isTwOpen, isKrOpen, isTxfDay, isTxfNight, isTxfOpen,
-    isUsRegularOpen, isUsExtOpen, isMacroOpen,
+    isUsRegularOpen, isUsExtOpen, isMacroOpen, usSession,
     twHoliday: twHoliday ? TW_HOLIDAYS[twYmd] : "",
     usHoliday: usHoliday ? US_HOLIDAYS[usSessionYmd] : ""
   };
@@ -836,6 +856,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   // 富果 Fugle MarketData v1.0 官方台股即時行情（需於 Cloudflare 變數與機密設定 FUGLE_API_KEY）
   // 免費基本方案額度 60 次/分鐘：每檔採 7 秒快取＋單次最多 6 檔，確保不觸發 429 限流
   const fugleKey = env && env.FUGLE_API_KEY ? String(env.FUGLE_API_KEY).trim() : "";
+  const finnhubKey = env && env.FINNHUB_API_KEY ? String(env.FINNHUB_API_KEY).trim() : "";
   const fugleQ = {};
   if (fugleKey && mf.isTwOpen && Date.now() >= _fugleSkipUntil) {
     const fugleTargets = [];
@@ -937,12 +958,20 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
     const qs = isM || !wantExt ? "interval=1d&range=5d" : "interval=1m&range=1d&includePrePost=true";
     reqs.push({
-      url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?" + qs,
+      url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?" + qs + "&_t=" + Math.floor(Date.now() / 4000),
       opts: { headers: BASE_HEADERS },
       timeoutMs: 2200
     });
     tags.push({ t: "US", s, isM, wantExt });
     if (!isM && wantExt) {
+      if (finnhubKey) {
+        reqs.push({
+          url: "https://finnhub.io/api/v1/quote?symbol=" + encodeURIComponent(s) + "&token=" + encodeURIComponent(finnhubKey),
+          opts: { headers: { Accept: "application/json" } },
+          timeoutMs: 1800
+        });
+        tags.push({ t: "US_FH", s });
+      }
       reqs.push({
         url: "https://api.nasdaq.com/api/quote/" + encodeURIComponent(s) + "/info?assetclass=stocks",
         opts: { headers: NSQ_HEADERS },
@@ -973,7 +1002,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
 
   const resList = reqs.length ? await Promise.all(reqs.map((r) => _fetchSafe(r.url, r.opts, r.timeoutMs || 3200))) : [];
   let usedSubreqs = reqs.length;
-  const nsqPri = {}, nsqExt = {}, gfExt = {}, invExt = {}, txfParsed = {}, cnyesQ = {};
+  const nsqPri = {}, nsqExt = {}, gfExt = {}, invExt = {}, fhQ = {}, txfParsed = {}, cnyesQ = {};
 
   for (let i = 0; i < resList.length; i++) {
     try {
@@ -1150,20 +1179,30 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             low: meta.regularMarketDayLow || up
           };
           if (!tg.isM && tg.wantExt) {
-            let extPrice = 0, extLabel = "盤後";
+            const curSess = liveFlags.usSession;
+            let extPrice = 0, extLabel = curSess === "pre" ? "盤前" : "盤後";
             const ts = resObj.timestamp || [];
             const closes = (((resObj.indicators || {}).quote || [])[0] || {}).close || [];
             const ctp = meta.currentTradingPeriod || {};
             const postP = ctp.post || {}, preP = ctp.pre || {};
-            for (let k = ts.length - 1; k >= 0; k--) {
-              const cv = closes[k];
-              if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
-              if (postP.start && postP.end && ts[k] >= postP.start && ts[k] <= postP.end) { extPrice = cv; extLabel = "盤後"; break; }
-              if (preP.start && preP.end && ts[k] >= preP.start && ts[k] <= preP.end) { extPrice = cv; extLabel = "盤前"; break; }
-            }
-            if (extPrice <= 0) {
-              if (typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0) { extPrice = meta.postMarketPrice; extLabel = "盤後"; }
-              else if (typeof meta.preMarketPrice === "number" && meta.preMarketPrice > 0) { extPrice = meta.preMarketPrice; extLabel = "盤前"; }
+            if (curSess === "pre") {
+              for (let k = ts.length - 1; k >= 0; k--) {
+                const cv = closes[k];
+                if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
+                if (preP.start && preP.end && ts[k] >= preP.start && ts[k] <= preP.end) { extPrice = cv; extLabel = "盤前"; break; }
+              }
+              if (extPrice <= 0 && typeof meta.preMarketPrice === "number" && meta.preMarketPrice > 0) {
+                extPrice = meta.preMarketPrice; extLabel = "盤前";
+              }
+            } else if (curSess !== "regular") {
+              for (let k = ts.length - 1; k >= 0; k--) {
+                const cv = closes[k];
+                if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
+                if (postP.start && postP.end && ts[k] >= postP.start && ts[k] <= postP.end) { extPrice = cv; extLabel = "盤後"; break; }
+              }
+              if (extPrice <= 0 && typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0) {
+                extPrice = meta.postMarketPrice; extLabel = "盤後";
+              }
             }
             if (extPrice > 0) {
               const ec = +(extPrice - up).toFixed(2);
@@ -1173,10 +1212,22 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               item.extLabel = extLabel;
             } else {
               item.extPrice = 0;
+              item.extLabel = "";
             }
           }
           q[tg.s] = item;
           if (tg.isM) _memSet("macro:" + tg.s, item, 4);
+        }
+      } else if (tg.t === "US_FH") {
+        const fh = JSON.parse(txt) || {};
+        if (typeof fh.c === "number" && fh.c > 0) {
+          fhQ[tg.s] = {
+            price: +fh.c.toFixed(2),
+            change: typeof fh.d === "number" ? +fh.d.toFixed(2) : 0,
+            pct: typeof fh.dp === "number" ? +fh.dp.toFixed(2) : 0,
+            high: typeof fh.h === "number" && fh.h > 0 ? +fh.h.toFixed(2) : +fh.c.toFixed(2),
+            low: typeof fh.l === "number" && fh.l > 0 ? +fh.l.toFixed(2) : +fh.c.toFixed(2)
+          };
         }
       } else if (tg.t === "US_NSQ") {
         const nd = (JSON.parse(txt) || {}).data || {};
@@ -1260,16 +1311,45 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     if (!q[sym] && nsqPri[sym] && nsqPri[sym].price > 0) q[sym] = nsqPri[sym];
   });
 
+  Object.keys(fhQ).forEach((sym) => {
+    if (!q[sym] && fhQ[sym] && fhQ[sym].price > 0) q[sym] = Object.assign({}, fhQ[sym]);
+    else if (liveFlags.usSession === "regular" && fhQ[sym] && fhQ[sym].price > 0 && q[sym]) {
+      q[sym].price = fhQ[sym].price;
+      q[sym].change = fhQ[sym].change;
+      q[sym].pct = fhQ[sym].pct;
+    }
+  });
+
   Object.keys(q).forEach((sym) => {
-    const extSrc = invExt[sym] || gfExt[sym] || nsqExt[sym];
-    if (extSrc && q[sym] && q[sym].price > 0) {
-      const ep = extSrc.price;
-      const ec = +(ep - q[sym].price).toFixed(2);
-      const epct = +((ec / q[sym].price) * 100).toFixed(2);
-      q[sym].extPrice = +ep.toFixed(2);
-      q[sym].extChange = ec;
-      q[sym].extPct = epct;
-      q[sym].extLabel = extSrc.label;
+    const curSess = liveFlags.usSession;
+    const isExtAllowed = (src) => {
+      if (!src || !(src.price > 0)) return false;
+      if (curSess === "pre") return src.label === "盤前";
+      if (curSess === "post") return src.label === "盤後";
+      if (curSess === "overnight") return src.label === "夜盤" || src.label === "盤後";
+      return false;
+    };
+    if (q[sym] && q[sym].price > 0 && curSess !== "regular") {
+      // 優先順序：1. Nasdaq 官方即時盤前/盤後 -> 2. Yahoo 1分K即時盤前/盤後 -> 3. Finnhub (若有設定 Key) -> 4. Google Finance / Investing 備援（嚴格比對時段，絕不讓早上舊盤前蓋掉盤後）
+      const yahooExt = (q[sym].extPrice > 0) ? { price: q[sym].extPrice, label: q[sym].extLabel || (curSess === "pre" ? "盤前" : "盤後") } : null;
+      const fhExt = (fhQ[sym] && fhQ[sym].price > 0 && Math.abs(fhQ[sym].price - q[sym].price) >= 0.01)
+        ? { price: fhQ[sym].price, label: curSess === "pre" ? "盤前" : "盤後" } : null;
+      const bestExt =
+        (isExtAllowed(nsqExt[sym]) && nsqExt[sym]) ||
+        (isExtAllowed(yahooExt) && yahooExt) ||
+        (isExtAllowed(fhExt) && fhExt) ||
+        (isExtAllowed(gfExt[sym]) && gfExt[sym]) ||
+        (isExtAllowed(invExt[sym]) && invExt[sym]) ||
+        null;
+      if (bestExt) {
+        const ep = bestExt.price;
+        const ec = +(ep - q[sym].price).toFixed(2);
+        const epct = +((ec / q[sym].price) * 100).toFixed(2);
+        q[sym].extPrice = +ep.toFixed(2);
+        q[sym].extChange = ec;
+        q[sym].extPct = epct;
+        q[sym].extLabel = bestExt.label;
+      }
     }
     if (q[sym] && q[sym].price > 0 && us.includes(sym) && sym !== "^TWII" && sym !== "^KS11" && sym !== "TXF" && sym !== "TWD=X" && sym !== "^TNX" && sym !== "^VIX") {
       const isLiveUs = liveFlags.isUsExtOpen;
@@ -1281,7 +1361,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   if (mode === "full") {
     try {
       const fmStart = _fmtYmdUtc(new Date(Date.now() + 8 * 3600000 - 12 * 86400000));
-      // v3.3：移除 4 個純前端 JS 渲染之無效頁（玉山/凱基/玩股網融資/玩股網期貨），子請求由 20 降至 16
+      // v3.4：移除 4 個純前端 JS 渲染之無效頁（玉山/凱基/玩股網融資/玩股網期貨），子請求由 20 降至 16
       const fullReqEntries = [
         ["bfi", { url: "https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", opts: { headers: BASE_HEADERS } }],
         ["margn", { url: "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json", opts: { headers: BASE_HEADERS } }],
@@ -1751,11 +1831,12 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v3.3",
+      service: "每日股市&ETF Cloudflare Worker v3.4",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
       fugleEnabled: !!(env && env.FUGLE_API_KEY),
+      finnhubEnabled: !!(env && env.FINNHUB_API_KEY),
       quotes: {}
     });
   }

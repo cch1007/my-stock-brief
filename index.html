@@ -41,8 +41,20 @@
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
     html { font-size: 17px; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
     body { font-family: 'Inter', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; line-height: 1.55; }
-    html[data-font="sm"] { font-size: 15px; }
-    html[data-font="lg"] { font-size: 18px; }
+    html[data-font="sm"] { font-size: 15.5px; }
+    html[data-font="lg"] { font-size: 19px; }
+
+    /* v17.2 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
+    .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.82rem !important; line-height: 1.35 !important; }
+    .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.88rem !important; line-height: 1.4 !important; }
+    .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.97rem !important; line-height: 1.45 !important; }
+    .text-base, .sm\:text-base, .md\:text-base { font-size: 1.06rem !important; line-height: 1.4 !important; }
+    .text-lg, .sm\:text-lg, .md\:text-lg { font-size: 1.18rem !important; line-height: 1.35 !important; }
+    .text-xl, .sm\:text-xl { font-size: 1.32rem !important; line-height: 1.3 !important; }
+    .text-2xl, .sm\:text-2xl { font-size: 1.55rem !important; line-height: 1.2 !important; }
+    .text-3xl, .sm\:text-3xl, .text-\[32px\] { font-size: 1.92rem !important; line-height: 1.15 !important; }
+    #mobile-bottom-nav a { font-size: 0.78rem !important; line-height: 1.2 !important; }
+    #chips-cards-grid .flex.justify-between { flex-wrap: wrap; row-gap: 0.15rem; }
     .scroll-anchor { scroll-margin-top: 78px; }
     @media (min-width: 768px) { .scroll-anchor { scroll-margin-top: 112px; } }
     @keyframes spinSlow {
@@ -68,10 +80,11 @@
     .card-hover:hover { transform: translateY(-2px); }
     .chip-active { box-shadow: 0 0 0 2px #3b82f6; }
     @media (max-width: 767px) {
-      html { font-size: 18px; -webkit-text-size-adjust: 100%; }
-      html[data-font="sm"] { font-size: 16px; }
-      html[data-font="lg"] { font-size: 20px; }
-      body { font-size: 16px; line-height: 1.5; overflow-x: hidden; padding-bottom: env(safe-area-inset-bottom, 0px); }
+      html { font-size: 17px; -webkit-text-size-adjust: 100%; }
+      html[data-font="sm"] { font-size: 15.5px; }
+      html[data-font="lg"] { font-size: 19px; }
+      body { font-size: 1rem; line-height: 1.5; overflow-x: hidden; padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .text-3xl, .sm\:text-3xl, .text-\[32px\] { font-size: 1.82rem !important; line-height: 1.15 !important; }
       input, select, textarea { font-size: 16px !important; }
     }
   </style>
@@ -93,13 +106,13 @@
             <div class="w-6 h-6 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
               <i data-lucide="activity" class="w-3.5 h-3.5 md:w-5 md:h-5"></i>
             </div>
-            <div class="min-w-0 flex md:block items-center gap-1.5">
+            <div class="min-w-0 flex flex-col gap-0.5">
               <div class="flex items-center gap-2">
                 <h1 class="text-base md:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v17.0 · 精簡操作列＋美股收盤顯示即時盤後價">v17.0</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v17.2 · 電腦與手機統一護眼大字版">v17.2</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -110,7 +123,7 @@
 
           <!-- 手機第一排右側：字級切換＋深淺色（電腦版併入右側操作列） -->
           <div class="flex items-center gap-1 md:order-3 shrink-0">
-            <button id="mobile-font-btn" type="button" title="切換手機字體大小" class="md:hidden px-2 py-1 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap cursor-pointer">
+            <button id="mobile-font-btn" type="button" title="切換全站字體大小（標準／加大／精簡）" class="px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap cursor-pointer">
               字：標準
             </button>
             <button id="theme-toggle-btn" type="button" title="切換深色／淺色" class="inline-flex items-center justify-center gap-1 w-7 h-7 md:w-auto md:h-auto md:px-2.5 md:py-1.5 rounded-lg md:rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">
@@ -1378,7 +1391,7 @@
         const price = useExtMain ? Number(stk.extPrice) : regPrice;
         const chg = useExtMain ? (Number(stk.extChange) || 0) : regChg;
         const pct = useExtMain ? (Number(stk.extPct) || 0) : regPct;
-        const extBadge = useExtMain ? `<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 shrink-0">${escapeHtml(stk.extLabel || "盤後")}</span>` : "";
+        const extBadge = useExtMain ? `<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 shrink-0">${escapeHtml(stk.extLabel || (mkNow.usSession === "pre" ? "盤前" : "盤後"))}</span>` : (stk.market === "US" && mkNow.usRegularOpen ? `<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 shrink-0">盤中</span>` : "");
         const up = chg > 0, down = chg < 0;
         const sign = up ? "+" : "", arrow = up ? "▲" : down ? "▼" : "—";
         const priceCls = up ? "text-red-600 dark:text-red-500" : down ? "text-emerald-600 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200";
@@ -2346,6 +2359,11 @@
             stk.extChange = typeof q.extChange === "number" ? Number(q.extChange.toFixed(2)) : 0;
             stk.extPct = typeof q.extPct === "number" ? Number(q.extPct.toFixed(2)) : 0;
             stk.extLabel = q.extLabel || "盤後";
+          } else if (q.extPrice === 0) {
+            stk.extPrice = 0;
+            stk.extChange = 0;
+            stk.extPct = 0;
+            stk.extLabel = "";
           }
           stk.updatedAt = timeStamp;
           count++;
@@ -2413,8 +2431,31 @@
         twOpen: !twHol && (d >= 1 && d <= 5 && m >= 535 && m <= 815),
         krOpen: (d >= 1 && d <= 5 && m >= 475 && m <= 875),
         txfOpen: (!twHol && d >= 1 && d <= 5 && m >= 520 && m <= 830) || (!txfNightHol && ((d >= 1 && d <= 5 && m >= 895) || (d >= 2 && d <= 6 && m <= 305))),
-        usRegularOpen: !usHol && ((d >= 1 && d <= 5 && m >= 1285) || (d >= 2 && d <= 6 && m <= 305)),
-        usExtOpen: !usHol && ((d >= 1 && d <= 5) || (d === 6 && m <= 545)),
+        ...(() => {
+          let usSession = "closed", etDay = 0, etMin = 0;
+          try {
+            const etParts = new Intl.DateTimeFormat("en-US", {
+              timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
+            }).formatToParts(new Date(nowMs));
+            const wdMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+            const wdStr = (etParts.find((p) => p.type === "weekday") || {}).value || "Sun";
+            const hh = parseInt((etParts.find((p) => p.type === "hour") || {}).value || "0", 10) % 24;
+            const mm = parseInt((etParts.find((p) => p.type === "minute") || {}).value || "0", 10);
+            etDay = wdMap[wdStr] ?? 0;
+            etMin = hh * 60 + mm;
+            if (!usHol && etDay >= 1 && etDay <= 5) {
+              if (etMin >= 240 && etMin < 570) usSession = "pre";
+              else if (etMin >= 570 && etMin < 960) usSession = "regular";
+              else if (etMin >= 960 && etMin < 1200) usSession = "post";
+              else usSession = "overnight";
+            }
+          } catch (_) {}
+          return {
+            usSession,
+            usRegularOpen: !usHol && usSession === "regular",
+            usExtOpen: !usHol && ((etDay >= 1 && etDay <= 5) || (d >= 1 && d <= 5) || (d === 6 && m <= 545))
+          };
+        })(),
         macroOpen: (d >= 2 && d <= 5) || (d === 1 && m >= 360) || (d === 6 && m <= 305),
         twHoliday: twHol ? twHolMap[twYmd] : "",
         usHoliday: usHol ? usHolMap[usSessionYmd] : ""

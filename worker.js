@@ -1298,7 +1298,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=TX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } },
         { url: "https://histock.tw/stock/three.aspx?m=mg", opts: { headers: BASE_HEADERS } },
         { url: "https://opop.tw/margin-maintenance-ratio/", opts: { headers: BASE_HEADERS } },
-        { url: "https://blave.org/studio/twstock/zh/market/margin", opts: { headers: BASE_HEADERS } }
+        { url: "https://blave.org/studio/twstock/zh/market/margin", opts: { headers: BASE_HEADERS } },
+        { url: "https://news.google.com/rss/search?q=" + encodeURIComponent("台股 (Threads OR Dcard OR PTT OR 網友 OR 熱議) when:2d") + "&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", opts: { headers: BASE_HEADERS } }
       ];
       const fRes = await Promise.all(fullReqs.map((r) => _fetchSafe(r.url, r.opts, 6500)));
       usedSubreqs += fullReqs.length;
@@ -1410,19 +1411,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           }
         }
 
-        // 玉山證券 & 凱基證券（僅比對融資區塊鄰近日期，凱基優先於玉山，避免舊資料覆蓋）
+        const twTodayYmdB = parseInt(_fmtYmdUtc(new Date(Date.now() + 8 * 3600000)).replace(/-/g, ""), 10);
+        // 先結算最新融資餘額（供無日期標記的券商頁面比對是否已更新至今日）
         for (let ms = 0; ms < 2; ms++) {
           const txt = maintTexts[ms];
-          const mm = txt.match(/融資維持率[^\d]{0,30}(\d{2,3}\.\d{1,2})\s*%/);
-          if (mm) {
-            const mr = parseFloat(mm[1]);
-            if (!isNaN(mr) && mr >= 80 && mr <= 350) {
-              const ctxStart = Math.max(0, (mm.index || 0) - 250);
-              const ctxSlice = txt.slice(ctxStart, (mm.index || 0) + 250);
-              const dtM = ctxSlice.match(/(20\d{2}[\/-]\d{1,2}[\/-]\d{1,2}|\d{3}\/\d{1,2}\/\d{1,2}|\d{1,2}\/\d{1,2})/);
-              maintCands.push({ ymd: dtM ? _toYmdNum(dtM[1]) : 0, prio: ms === 1 ? 2 : 1, ratio: +mr.toFixed(2), src: ms === 0 ? "玉山" : "凱基" });
-            }
-          }
           const mbM = txt.match(/融資餘額[^\d]{0,20}([\d,]+\.\d{1,2})\s*億/);
           const mcM = txt.match(/融資增減[^\d+-]{0,20}([+-]?[\d,]+\.\d{1,2})\s*億/);
           if (mbM) {
@@ -1434,11 +1426,33 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             }
           }
         }
-
         if (marginCands.length > 0) {
           marginCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
           chips.marginBalance = marginCands[0].bal;
           if (typeof marginCands[0].chg === "number") chips.marginChange = marginCands[0].chg;
+        }
+        const todayBalRef = (marginCands.length > 0 && marginCands[0].ymd >= twTodayYmdB) ? marginCands[0].bal : 0;
+
+        // 玉山證券 & 凱基證券維持率（若頁面同區融資餘額已與今日餘額吻合，視為今日最新值）
+        for (let ms = 0; ms < 2; ms++) {
+          const txt = maintTexts[ms];
+          const mm = txt.match(/融資維持率[^\d]{0,30}(\d{2,3}\.\d{1,2})\s*%/);
+          if (mm) {
+            const mr = parseFloat(mm[1]);
+            if (!isNaN(mr) && mr >= 80 && mr <= 350) {
+              const ctxSlice = txt.slice(Math.max(0, (mm.index || 0) - 350), (mm.index || 0) + 350);
+              const dtM = ctxSlice.match(/(20\d{2}[\/-]\d{1,2}[\/-]\d{1,2}|\d{3}\/\d{1,2}\/\d{1,2}|\d{1,2}\/\d{1,2})/);
+              let ymdVal = dtM ? _toYmdNum(dtM[1]) : 0;
+              if (!ymdVal && todayBalRef > 0) {
+                const nearBal = ctxSlice.match(/融資餘額[^\d]{0,20}([\d,]+\.\d{1,2})\s*億/);
+                if (nearBal) {
+                  const nb = _num(nearBal[1]);
+                  if (!isNaN(nb) && Math.abs(nb - todayBalRef) <= 3) ymdVal = twTodayYmdB;
+                }
+              }
+              maintCands.push({ ymd: ymdVal, prio: ms === 1 ? 2 : 1, ratio: +mr.toFixed(2), src: ms === 0 ? "玉山" : "凱基" });
+            }
+          }
         }
         if (maintCands.length > 0) {
           maintCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
@@ -1661,6 +1675,27 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             topicMap[key] = (topicMap[key] || 0) + 1;
           });
         });
+        // 疊加台灣財經社群熱議新聞流（Threads / Dcard / PTT / 網友熱議）擴大樣本數
+        try {
+          const socXml = (fRes[19] && fRes[19].text) || "";
+          const socItems = socXml.split("<item>").slice(1, 16);
+          socItems.forEach((blk) => {
+            const titleM = blk.match(/<title>([\s\S]*?)<\/title>/);
+            if (!titleM) return;
+            const title = titleM[1].replace(/<!\[CDATA\[|\]\]>/g, "").replace(/\s*-\s*[^-]+$/, "").trim();
+            if (!title) return;
+            const bCnt = (title.match(bullKw) || []).length;
+            const sCnt = (title.match(bearKw) || []).length;
+            if (bCnt > sCnt) bullScore += 1.2 * (bCnt - sCnt);
+            else if (sCnt > bCnt) bearScore += 1.2 * (sCnt - bCnt);
+            sampleCount++;
+            (title.match(/(?:台積電|輝達|NVDA|鴻海|聯發科|美債|高股息|正2|0050|0056|00878|00919|00663L|2330|AI|聯準會|CPI|降息|升息|Threads|Dcard)/gi) || []).forEach((k) => {
+              const key = k.toUpperCase();
+              topicMap[key] = (topicMap[key] || 0) + 1;
+            });
+          });
+        } catch (_) {}
+
         sentiment.bullPct = bullScore + bearScore > 0 ? Math.round((bullScore / (bullScore + bearScore)) * 100) : 50;
         sentiment.bearPct = 100 - sentiment.bullPct;
         sentiment.sampleCount = sampleCount;
@@ -1789,7 +1824,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v2.9",
+      service: "每日股市&ETF Cloudflare Worker v3.0",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

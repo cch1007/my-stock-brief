@@ -98,7 +98,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v16.0 · 電腦手機字體放大防重疊版">v16.0</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v16.1 · 漲跌幅字體放大版">v16.1</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1327,7 +1327,7 @@
               </div>
               <div class="px-2.5 py-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 tabular-nums">
                 <span class="text-2xl leading-tight font-extrabold tracking-tight ${priceCls}">${priceFmt}</span>
-                <span class="text-sm font-bold whitespace-nowrap ${priceCls}">${arrow} ${absChg}　${absPct}%</span>
+                <span class="text-base font-bold whitespace-nowrap ${priceCls}">${arrow} ${absChg}　${absPct}%</span>
               </div>
             </div>`
           : `
@@ -1339,7 +1339,7 @@
               <div class="px-2 pt-2 pb-1 text-center">
                 <div class="text-2xl leading-tight font-extrabold tracking-tight tabular-nums ${priceCls}">${priceFmt}</div>
               </div>
-              <div class="px-2 pb-2 flex items-center justify-between gap-1 text-[13px] font-bold tabular-nums whitespace-nowrap ${priceCls}">
+              <div class="px-2 pb-2 flex items-center justify-between gap-1 text-[15px] leading-tight font-bold tabular-nums whitespace-nowrap ${priceCls}">
                 <span>${arrow} ${absChg}</span>
                 <span>${absPct}%</span>
               </div>
@@ -1356,7 +1356,7 @@
             </div>
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <span class="text-3xl leading-tight font-extrabold tracking-tight tabular-nums ${tone}">${priceFmt}</span>
-              <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg text-sm font-bold border tabular-nums whitespace-nowrap ${badgeCls}">${arrow} ${chgFmt} (${sign}${Number(idx.pct).toFixed(2)}%)</span>
+              <span class="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg text-base font-bold border tabular-nums whitespace-nowrap ${badgeCls}">${arrow} ${chgFmt} (${sign}${Number(idx.pct).toFixed(2)}%)</span>
             </div>
             <div class="mt-2 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 tabular-nums">
               <span>高 ${Math.round(idx.high || idx.price).toLocaleString("en-US")}</span>
@@ -1463,7 +1463,7 @@
 
         const extHtml = (stk.market === "US" && Number(stk.extPrice) > 0) ? (() => {
           const ec = Number(stk.extChange) || 0, ep = Number(stk.extPct) || 0, es = ec > 0 ? "+" : "", ea = ec > 0 ? "▲" : ec < 0 ? "▼" : "—";
-          return `<div class="mt-2 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 px-2.5 py-1 flex items-center justify-between text-xs tabular-nums"><span class="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-semibold"><i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-400"></i>${escapeHtml(stk.extLabel || "盤後")}</span><span class="font-bold ${dirColor(ec)}">$${Number(stk.extPrice).toFixed(2)} ${ea} ${es}${ec.toFixed(2)} (${es}${ep.toFixed(2)}%)</span></div>`;
+          return `<div class="mt-2 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 px-2.5 py-1.5 flex items-center justify-between text-sm tabular-nums"><span class="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-semibold"><i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-400"></i>${escapeHtml(stk.extLabel || "盤後")}</span><span class="font-bold ${dirColor(ec)}">$${Number(stk.extPrice).toFixed(2)} ${ea} ${es}${ec.toFixed(2)} (${es}${ep.toFixed(2)}%)</span></div>`;
         })() : "";
 
         const holdHtml = (Number(stk.shares) > 0 && Number(stk.avgCost) > 0) ? (() => {
@@ -1484,7 +1484,7 @@
               </div>
               <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="w-full text-left px-2 pt-2 pb-1.5 cursor-pointer active:opacity-80">
                 <div class="text-2xl leading-tight font-extrabold tracking-tight text-center tabular-nums ${priceCls}">${cur}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                <div class="mt-1 flex items-center justify-between gap-1 text-[13px] font-bold tabular-nums whitespace-nowrap ${priceCls}">
+                <div class="mt-1 flex items-center justify-between gap-1 text-[15px] leading-tight font-bold tabular-nums whitespace-nowrap ${priceCls}">
                   <span>${arrow} ${absChg}</span>
                   <span>${absPct}%</span>
                 </div>
@@ -1516,7 +1516,7 @@
               </div>
               <div class="flex flex-wrap items-baseline justify-between gap-2 mt-2">
                 <span class="text-[32px] leading-tight font-extrabold tracking-tight tabular-nums ${dirColor(chg)}">${cur}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                <span class="px-2 py-0.5 rounded-lg text-sm font-bold tabular-nums whitespace-nowrap ${pillCls}">${arrow} ${sign}${pct.toFixed(2)}%</span>
+                <span class="px-2.5 py-0.5 rounded-lg text-base font-bold tabular-nums whitespace-nowrap ${pillCls}">${arrow} ${sign}${pct.toFixed(2)}%</span>
               </div>
               ${extHtml}
               <div class="mt-2.5 flex flex-wrap items-center gap-1.5">

@@ -68,10 +68,42 @@ const CHU_HOT_TW_POOL = [
   { symbol: "0050", name: "元大台灣50", market: "TW" }
 ];
 
+const ALLOWED_ORIGINS = [
+  "https://cch1007.github.io"
+];
+
+function _resolveCorsOrigin(request) {
+  const origin = request && request.headers ? String(request.headers.get("Origin") || "").trim() : "";
+  if (ALLOWED_ORIGINS.includes(origin)) return origin;
+  if (/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d{1,5})?$/.test(origin)) return origin;
+  return ALLOWED_ORIGINS[0];
+}
+
+function _buildSecurityHeaders(request) {
+  return {
+    "Access-Control-Allow-Origin": _resolveCorsOrigin(request),
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Vary": "Origin",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+  };
+}
+
+function _withSecurityHeaders(response, request) {
+  const h = new Headers(response.headers);
+  const sec = _buildSecurityHeaders(request);
+  for (const [k, v] of Object.entries(sec)) h.set(k, v);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: h });
+}
+
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": ALLOWED_ORIGINS[0],
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type"
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Vary": "Origin",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer"
 };
 
 const BASE_HEADERS = {
@@ -275,17 +307,51 @@ async function _fetchSafe(url, opts = {}, timeoutMs = 8500) {
   }
 }
 
+function _timingSafeEqual(a, b) {
+  const sa = String(a || ""), sb = String(b || "");
+  const len = Math.max(sa.length, sb.length);
+  let diff = sa.length ^ sb.length;
+  for (let i = 0; i < len; i++) {
+    diff |= (sa.charCodeAt(i) || 0) ^ (sb.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+function _sanitizeSym(raw) {
+  return String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9.^=_-]/g, "").slice(0, 16);
+}
+
+const _SYNC_FAIL_STATE = { count: 0, lockUntil: 0 };
+
 async function _verifyOrInitSyncKey(env, syncKey) {
   if (!env || !env.STOCK_KV) return { ok: false, error: "kv_not_bound" };
+  const now = Date.now();
+  if (now < _SYNC_FAIL_STATE.lockUntil) {
+    return { ok: false, error: "too_many_attempts_locked_10m" };
+  }
   const k = String(syncKey || "").trim();
   if (k.length < 4 || k.length > 64) return { ok: false, error: "sync_key_length_4_to_64" };
   const stored = await env.STOCK_KV.get("v11_sync_key_hash");
   const hash = await _sha256Hex("stock-hub-v11:" + k);
   if (!stored) {
     await env.STOCK_KV.put("v11_sync_key_hash", hash);
+    _SYNC_FAIL_STATE.count = 0;
+    _SYNC_FAIL_STATE.lockUntil = 0;
     return { ok: true, initialized: true };
   }
-  return { ok: stored === hash, error: stored === hash ? "" : "invalid_sync_key" };
+  const matched = _timingSafeEqual(stored, hash);
+  if (!matched) {
+    _SYNC_FAIL_STATE.count += 1;
+    if (_SYNC_FAIL_STATE.count >= 5) {
+      _SYNC_FAIL_STATE.lockUntil = now + 10 * 60 * 1000;
+      _SYNC_FAIL_STATE.count = 0;
+      return { ok: false, error: "too_many_attempts_locked_10m" };
+    }
+    return { ok: false, error: "invalid_sync_key" };
+  }
+  _SYNC_FAIL_STATE.count = 0;
+  _SYNC_FAIL_STATE.lockUntil = 0;
+  return { ok: true, error: "" };
 }
 
 async function _sendPushNotification(cfg, message) {
@@ -765,7 +831,7 @@ async function _handleQuotesAndFull(params, mode, ctx) {
     reqs.push({
       url: "https://ws.api.cnyes.com/ws/api/v1/quote/quotes/" + encodeURIComponent(cnyesSyms.join(",")),
       opts: { headers: CNYES_HEADERS },
-      timeoutMs: 2500
+      timeoutMs: 1800
     });
     tags.push({ t: "CNYES_BATCH" });
   }
@@ -773,7 +839,7 @@ async function _handleQuotesAndFull(params, mode, ctx) {
     reqs.push({
       url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + encodeURIComponent(twCh.join("|")) + "&json=1&delay=0",
       opts: { headers: BASE_HEADERS },
-      timeoutMs: 2200
+      timeoutMs: 1600
     });
     tags.push({ t: "TW" });
   }
@@ -781,7 +847,7 @@ async function _handleQuotesAndFull(params, mode, ctx) {
     reqs.push({
       url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI",
       opts: { headers: BASE_HEADERS },
-      timeoutMs: 2500
+      timeoutMs: 1800
     });
     tags.push({ t: "KR" });
   }
@@ -795,7 +861,7 @@ async function _handleQuotesAndFull(params, mode, ctx) {
         headers: TAIFEX_HEADERS,
         body: JSON.stringify({ MarketType: primaryMkt, SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
       },
-      timeoutMs: 2000
+      timeoutMs: 1600
     });
     tags.push({ t: "TXF", prio: 1 });
     reqs.push({
@@ -805,44 +871,48 @@ async function _handleQuotesAndFull(params, mode, ctx) {
         headers: TAIFEX_HEADERS,
         body: JSON.stringify({ MarketType: fallbackMkt, SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
       },
-      timeoutMs: 2000
+      timeoutMs: 1600
     });
     tags.push({ t: "TXF", prio: 2 });
   }
 
+  const liveFlags = _getMarketSessionFlags(false);
   us.forEach((s) => {
     if (s === "^TWII" || s === "^KS11" || s === "TXF" || /\.TWO?$/.test(s)) return;
     const isM = s === "TWD=X" || s === "^TNX" || s === "^VIX";
     const wantExt = !!EXT_SYMS_GLOBAL[s];
     if (isM) {
       if (!mf.isMacroOpen) return;
-      // 總經指標（匯率/美債/VIX）每 60 秒抓一次即可，避免每 10 秒打 Yahoo 拖慢台股與期貨
+      // 總經指標（匯率/美債/VIX）每 60 秒抓一次即可，避免拖慢台股與期貨
       const cachedMacro = !bypassCache ? _memGet("macro:" + s) : null;
       if (cachedMacro) { q[s] = cachedMacro; return; }
-    } else if (wantExt) {
-      if (!mf.isUsExtOpen) return;
     } else {
-      if (!mf.isUsRegularOpen) return;
+      const usIsLiveNow = wantExt ? liveFlags.isUsExtOpen : liveFlags.isUsRegularOpen;
+      if (!mf.isUsExtOpen && wantExt) return;
+      if (!mf.isUsRegularOpen && !wantExt) return;
+      // 快慢分流：台股盤中美股休市時，美股報價讀 60 秒快取；美股開盤時讀 4 秒短快取，不拖慢 5 秒極速更新
+      const cachedUs = !bypassCache ? _memGet("usq:" + s) : null;
+      if (cachedUs && (!usIsLiveNow || !forceAll)) { q[s] = cachedUs; return; }
     }
     const qs = isM || !wantExt ? "interval=1d&range=5d" : "interval=5m&range=5d&includePrePost=true";
     reqs.push({
       url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?" + qs,
       opts: { headers: BASE_HEADERS },
-      timeoutMs: 2800
+      timeoutMs: 2200
     });
     tags.push({ t: "US", s, isM, wantExt });
     if (!isM && wantExt) {
       reqs.push({
         url: "https://api.nasdaq.com/api/quote/" + encodeURIComponent(s) + "/info?assetclass=stocks",
         opts: { headers: NSQ_HEADERS },
-        timeoutMs: 2800
+        timeoutMs: 2200
       });
       tags.push({ t: "US_NSQ", s });
       const ex = GF_EXCH[s] || "NASDAQ";
       reqs.push({
         url: "https://www.google.com/finance/quote/" + encodeURIComponent(s) + ":" + ex,
         opts: { headers: BASE_HEADERS },
-        timeoutMs: 2800
+        timeoutMs: 2200
       });
       tags.push({ t: "US_GF", s });
     }
@@ -1068,6 +1138,10 @@ async function _handleQuotesAndFull(params, mode, ctx) {
       q[sym].extChange = ec;
       q[sym].extPct = epct;
       q[sym].extLabel = extSrc.label;
+    }
+    if (q[sym] && q[sym].price > 0 && us.includes(sym) && sym !== "^TWII" && sym !== "^KS11" && sym !== "TXF" && sym !== "TWD=X" && sym !== "^TNX" && sym !== "^VIX") {
+      const isLiveUs = EXT_SYMS_GLOBAL[sym] ? liveFlags.isUsExtOpen : liveFlags.isUsRegularOpen;
+      _memSet("usq:" + sym, q[sym], isLiveUs ? 4 : 60);
     }
   });
 
@@ -1359,7 +1433,7 @@ async function _handleQuotesAndFull(params, mode, ctx) {
 
   const outMain = JSON.stringify({ quotes: q, chips, tech, news, sentiment });
   if (Object.keys(q).length > 0 || Object.keys(chips).length > 0) {
-    _edgeCachePut(ckMain, outMain, mode === "full" ? 180 : 4, ctx);
+    _edgeCachePut(ckMain, outMain, mode === "full" ? 180 : 2, ctx);
   }
   return _jsonResponse(outMain);
 }
@@ -1376,7 +1450,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v1.2",
+      service: "每日股市&ETF Cloudflare Worker v1.4",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -1451,7 +1525,7 @@ async function _handleGet(request, env, ctx) {
     if (rawExtra) {
       String(rawExtra).split(",").forEach((tok) => {
         const parts = tok.split(":");
-        const sym = String(parts[0] || "").trim().toUpperCase();
+        const sym = _sanitizeSym(parts[0]);
         const mkt = String(parts[1] || "").trim().toUpperCase();
         let nm = sym;
         if (parts[2]) { try { nm = decodeURIComponent(parts[2]); } catch (_) { nm = parts[2]; } }
@@ -1592,6 +1666,13 @@ async function _handlePost(request, env, ctx) {
     const auth = await _verifyOrInitSyncKey(env, body.syncKey);
     if (!auth.ok) return _jsonResponse({ ok: false, error: auth.error });
 
+    if (mode === "sync_get") {
+      const rawSync = await env.STOCK_KV.get("v11_cloud_state");
+      if (!rawSync) return _jsonResponse({ ok: true, data: null, updatedAt: "" });
+      const updatedAt = (await env.STOCK_KV.get("v11_cloud_state_at")) || "";
+      return _jsonResponse({ ok: true, data: JSON.parse(rawSync), updatedAt });
+    }
+
     if (mode === "sync_set") {
       const dataObj = body.data;
       if (!dataObj || typeof dataObj !== "object") return _jsonResponse({ ok: false, error: "invalid_data" });
@@ -1641,7 +1722,7 @@ async function _handlePost(request, env, ctx) {
 
     return _jsonResponse({ ok: false, error: "unknown_mode" });
   } catch (err) {
-    return _jsonResponse({ ok: false, error: String(err) });
+    return _jsonResponse({ ok: false, error: err instanceof SyntaxError ? "invalid_json" : "internal_error" });
   }
 }
 
@@ -1754,13 +1835,17 @@ async function _checkChuBuySignals(env, ctx) {
 
 export default {
   async fetch(request, env, ctx) {
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    try {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: _buildSecurityHeaders(request) });
+      }
+      const resp = request.method === "POST"
+        ? await _handlePost(request, env, ctx)
+        : await _handleGet(request, env, ctx);
+      return _withSecurityHeaders(resp, request);
+    } catch (_) {
+      return _withSecurityHeaders(_jsonResponse({ ok: false, error: "internal_error" }), request);
     }
-    if (request.method === "POST") {
-      return _handlePost(request, env, ctx);
-    }
-    return _handleGet(request, env, ctx);
   },
 
   async scheduled(event, env, ctx) {

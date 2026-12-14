@@ -1296,7 +1296,9 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         { url: "https://www.wantgoo.com/futures/open-interest", opts: { headers: BASE_HEADERS } },
         { url: "https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate", opts: { headers: BASE_HEADERS } },
         { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=TX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } },
-        { url: "https://histock.tw/stock/three.aspx?m=mg", opts: { headers: BASE_HEADERS } }
+        { url: "https://histock.tw/stock/three.aspx?m=mg", opts: { headers: BASE_HEADERS } },
+        { url: "https://opop.tw/margin-maintenance-ratio/", opts: { headers: BASE_HEADERS } },
+        { url: "https://blave.org/studio/twstock/zh/market/margin", opts: { headers: BASE_HEADERS } }
       ];
       const fRes = await Promise.all(fullReqs.map((r) => _fetchSafe(r.url, r.opts, 6500)));
       usedSubreqs += fullReqs.length;
@@ -1376,6 +1378,28 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ];
         const maintCands = [];
 
+        // OP投資 & Blave 大盤融資維持率（SSR 明確帶出日期，避免舊頁快取）
+        try {
+          const opText = (fRes[17] && fRes[17].text ? fRes[17].text : "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+          const opM = opText.match(/(20\d{2}\/\d{1,2}\/\d{1,2})\s+大盤融資維持率\s+(\d{2,3}\.\d{1,2})\s*%/);
+          if (opM) {
+            const omr = parseFloat(opM[2]);
+            if (!isNaN(omr) && omr >= 80 && omr <= 350) {
+              maintCands.push({ ymd: _toYmdNum(opM[1]), prio: 4, ratio: +omr.toFixed(2), src: "OP投資" });
+            }
+          }
+        } catch (_) {}
+        try {
+          const blText = (fRes[18] && fRes[18].text ? fRes[18].text : "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+          const blM = blText.match(/(20\d{2}-\d{1,2}-\d{1,2})[\s\S]{0,60}?(\d{2,3}\.\d{1,2})\s*%/);
+          if (blM) {
+            const bmr = parseFloat(blM[2]);
+            if (!isNaN(bmr) && bmr >= 80 && bmr <= 350) {
+              maintCands.push({ ymd: _toYmdNum(blM[1]), prio: 4, ratio: +bmr.toFixed(2), src: "Blave" });
+            }
+          }
+        } catch (_) {}
+
         // 玩股網大盤融資維持率（抓最新日期與對應維持率 %）
         const wgText = maintTexts[2];
         const wgM = wgText.match(/(20\d{2}\/\d{1,2}\/\d{1,2}|\d{1,2}\/\d{1,2})\s+[\d,]+(?:\.\d+)?\s+[+-]?[\d,]+(?:\.\d+)?(?:\s+[\d,]+(?:\.\d+)?){0,4}?\s+(\d{2,3}\.\d{1,2})\s*%/);
@@ -1426,6 +1450,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           wgStatus: fRes[11] ? fRes[11].status : 0,
           esunStatus: fRes[8] ? fRes[8].status : 0,
           kgiStatus: fRes[9] ? fRes[9].status : 0,
+          opopStatus: fRes[17] ? fRes[17].status : 0,
+          blaveStatus: fRes[18] ? fRes[18].status : 0,
           marginCands: marginCands.map((c) => `${c.src}:${c.ymd}:${c.bal}`),
           maintCands: maintCands.map((c) => `${c.src}:${c.ymd}:${c.ratio}`)
         };
@@ -1763,7 +1789,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v2.8",
+      service: "每日股市&ETF Cloudflare Worker v2.9",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

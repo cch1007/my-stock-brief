@@ -140,6 +140,7 @@ const CNYES_HEADERS = {
 // 期交所自動熔斷器：若期交所對 Cloudflare 機房逾時／無回應，5 分鐘內自動改走鉅亨網秒回，絕不拖慢其他報價
 let _taifexSkipUntil = 0;
 let _taifexFailCount = 0;
+let _fugleSkipUntil = 0;
 
 // 輕量記憶體快取（搭配 Cloudflare Edge Cache，避免同節點重複抓上游）
 const MEM_CACHE = new Map();
@@ -792,7 +793,7 @@ function _parseGoogleNewsRss(rssXml) {
 
 // ==================== 核心報價與完整資料處理 ====================
 
-async function _handleQuotesAndFull(params, mode, ctx) {
+async function _handleQuotesAndFull(params, mode, ctx, env) {
   const tw = String(params.get("tw") || "")
     .split(",")
     .map((s) => s.trim().toUpperCase())
@@ -828,9 +829,32 @@ async function _handleQuotesAndFull(params, mode, ctx) {
       cnyesSyms.push("TWS:" + s + ":STOCK");
     });
   }
-  if (mf.isTxfOpen && us.includes("TXF") && (mf.isTxfDay || !mf.isTxfNight)) {
+  if (mf.isTxfOpen && us.includes("TXF")) {
     cnyesSyms.push("TWF:TXF:FUTURES");
   }
+  // 富果 Fugle MarketData v1.0 官方台股即時行情（需於 Cloudflare 變數與機密設定 FUGLE_API_KEY）
+  // 免費基本方案額度 60 次/分鐘：每檔採 7 秒快取＋單次最多 6 檔，確保不觸發 429 限流
+  const fugleKey = env && env.FUGLE_API_KEY ? String(env.FUGLE_API_KEY).trim() : "";
+  const fugleQ = {};
+  if (fugleKey && mf.isTwOpen && Date.now() >= _fugleSkipUntil) {
+    const fugleTargets = [];
+    if (us.includes("^TWII")) fugleTargets.push({ key: "^TWII", fSym: "IX0001" });
+    tw.slice(0, 5).forEach((s) => fugleTargets.push({ key: s, fSym: s }));
+    fugleTargets.forEach((ft) => {
+      const cachedF = !bypassCache ? _memGet("fugle:" + ft.key) : null;
+      if (cachedF) {
+        fugleQ[ft.key] = cachedF;
+      } else {
+        reqs.push({
+          url: "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/" + encodeURIComponent(ft.fSym),
+          opts: { headers: { "X-API-KEY": fugleKey, "Accept": "application/json" } },
+          timeoutMs: 1800
+        });
+        tags.push({ t: "FUGLE", key: ft.key });
+      }
+    });
+  }
+
   // 鉅亨網單一高速批次請求（150ms 秒回，同時涵蓋加權指數＋台指期＋台股上市/ETF，徹底根治證交所/期交所限流卡頓）
   if (cnyesSyms.length) {
     reqs.push({
@@ -866,7 +890,7 @@ async function _handleQuotesAndFull(params, mode, ctx) {
         headers: TAIFEX_HEADERS,
         body: JSON.stringify({ MarketType: primaryMkt, SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
       },
-      timeoutMs: 3800
+      timeoutMs: 1800
     });
     tags.push({ t: "TXF", prio: 1, sessionTag: mf.isTxfNight ? "夜盤" : "日盤" });
     // 非夜盤時段（或手動強制更新）才查另一盤別作為備援，避免夜盤開盤時誤抓到收盤凍結的日盤價
@@ -878,7 +902,7 @@ async function _handleQuotesAndFull(params, mode, ctx) {
           headers: TAIFEX_HEADERS,
           body: JSON.stringify({ MarketType: fallbackMkt, SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
         },
-        timeoutMs: 2600
+        timeoutMs: 1800
       });
       tags.push({ t: "TXF", prio: 2, sessionTag: mf.isTxfNight ? "日盤" : "夜盤" });
     }
@@ -948,7 +972,32 @@ async function _handleQuotesAndFull(params, mode, ctx) {
       const tg = tags[i];
       if (!txt) continue;
 
-      if (tg.t === "TW") {
+      if (tg.t === "FUGLE") {
+        if (resList[i].status === 429) {
+          _fugleSkipUntil = Date.now() + 60000;
+          continue;
+        }
+        const fj = JSON.parse(txt);
+        const fp = _num(fj.lastPrice ?? fj.closePrice);
+        if (!isNaN(fp) && fp > 0) {
+          const prevF = _num(fj.previousClose ?? fj.referencePrice);
+          let fc = _num(fj.change);
+          let fpct = _num(fj.changePercent);
+          if (isNaN(fc) && !isNaN(prevF) && prevF > 0) fc = fp - prevF;
+          if (isNaN(fpct) && !isNaN(fc) && !isNaN(prevF) && prevF > 0) fpct = (fc / prevF) * 100;
+          const fVol = fj.total && typeof fj.total.tradeVolume === "number" ? Math.round(fj.total.tradeVolume) : undefined;
+          const fItem = {
+            price: +fp.toFixed(2),
+            change: isNaN(fc) ? 0 : +fc.toFixed(2),
+            pct: isNaN(fpct) ? 0 : +fpct.toFixed(2),
+            high: +(_num(fj.highPrice) || fp).toFixed(2),
+            low: +(_num(fj.lowPrice) || fp).toFixed(2),
+            vol: fVol
+          };
+          fugleQ[tg.key] = fItem;
+          _memSet("fugle:" + tg.key, fItem, 7);
+        }
+      } else if (tg.t === "TW") {
         (JSON.parse(txt).msgArray || []).forEach((it) => {
           const c0 = (it.c || "").toUpperCase();
           const key = c0 === "T00" ? "^TWII" : c0;
@@ -1005,7 +1054,8 @@ async function _handleQuotesAndFull(params, mode, ctx) {
               change: isNaN(cc) ? 0 : Math.round(cc),
               pct: isNaN(cpct) ? 0 : +cpct.toFixed(2),
               high: Math.round(hi),
-              low: Math.round(lo)
+              low: Math.round(lo),
+              sessionTag: mf.isTxfNight ? "夜盤" : "日盤"
             };
           } else if (rawId === "TWS:TSE01:INDEX" || rawId.includes(":TSE01:")) {
             cnyesQ["^TWII"] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2) };
@@ -1152,13 +1202,18 @@ async function _handleQuotesAndFull(params, mode, ctx) {
   } else {
     if (tags.some((t) => t.t === "TXF")) {
       _taifexFailCount += 1;
-      if (_taifexFailCount >= 3) {
-        _taifexSkipUntil = Date.now() + 45000;
+      if (_taifexFailCount >= 2) {
+        _taifexSkipUntil = Date.now() + 300000;
         _taifexFailCount = 0;
       }
     }
     if (txfParsed[3]) q["TXF"] = txfParsed[3];
   }
+
+  // 富果官方即時行情優先覆寫台股與加權指數，未設定或限流時自動由證交所 MIS／鉅亨網無縫接手
+  Object.keys(fugleQ).forEach((sym) => {
+    if (fugleQ[sym] && fugleQ[sym].price > 0) q[sym] = fugleQ[sym];
+  });
 
   // 證交所 MIS 若遇限流／逾時漏抓加權指數或台股，立即以鉅亨網秒回報價補齊
   Object.keys(cnyesQ).forEach((sym) => {
@@ -1491,10 +1546,11 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v1.6",
+      service: "每日股市&ETF Cloudflare Worker v1.8",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
+      fugleEnabled: !!(env && env.FUGLE_API_KEY),
       quotes: {}
     });
   }
@@ -1693,7 +1749,7 @@ async function _handleGet(request, env, ctx) {
     return _jsonResponse(outDet);
   }
 
-  return _handleQuotesAndFull(params, mode, ctx);
+  return _handleQuotesAndFull(params, mode, ctx, env);
 }
 
 // ==================== POST 路由：跨裝置雲端儲存 ＆ 推播設定 ====================

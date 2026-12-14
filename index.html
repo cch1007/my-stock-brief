@@ -90,6 +90,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v14.5 · Cloudflare Worker 內建版">v14.5</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -205,9 +206,6 @@
           <button id="auto-refresh-btn" type="button" aria-pressed="false" class="inline-flex items-center gap-0.5 md:gap-1 text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2 md:px-2.5 py-1 md:py-2 rounded-lg md:rounded-xl transition cursor-pointer">
             <i data-lucide="timer" class="w-3 h-3 md:w-3.5 md:h-3.5"></i>
             <span id="auto-refresh-label">10s 關</span>
-          </button>
-          <button id="toggle-api-config-btn" type="button" title="專屬報價網址設定" aria-label="報價設定" class="inline-flex items-center justify-center w-7 h-7 md:w-9 md:h-9 text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg md:rounded-xl transition cursor-pointer">
-            <i data-lucide="settings" class="w-3.5 h-3.5 md:w-4 md:h-4"></i>
           </button>
           <button id="toggle-stock-form-btn" type="button" class="inline-flex items-center gap-0.5 md:gap-1 text-[11px] md:text-xs font-bold md:font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 px-2 md:px-2.5 py-1 md:py-2 rounded-lg md:rounded-xl transition cursor-pointer">
             <i data-lucide="plus" class="w-3 h-3 md:w-3.5 md:h-3.5"></i>
@@ -2635,11 +2633,15 @@
     document.getElementById("auto-refresh-btn").addEventListener("click", () => setAutoRefresh(!isAutoRefreshOn));
     document.getElementById("sync-news-btn").addEventListener("click", () => refreshFullMarketData({ silent: false }));
 
-    document.getElementById("toggle-api-config-btn").addEventListener("click", () => {
-      const f = document.getElementById("api-config-form");
-      f.classList.toggle("hidden");
-      document.getElementById("gas-url-input").value = gasBridgeUrl;
-    });
+    const _toggleApiBtn = document.getElementById("toggle-api-config-btn");
+    if (_toggleApiBtn) {
+      _toggleApiBtn.addEventListener("click", () => {
+        const f = document.getElementById("api-config-form");
+        if (f) f.classList.toggle("hidden");
+        const inp = document.getElementById("gas-url-input");
+        if (inp) inp.value = gasBridgeUrl;
+      });
+    }
     document.getElementById("api-config-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const rawInputUrl = document.getElementById("gas-url-input").value.trim();

@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self';" />
   <title>台股看盤ETF</title>
@@ -68,9 +68,10 @@
     .card-hover:hover { transform: translateY(-2px); }
     .chip-active { box-shadow: 0 0 0 2px #3b82f6; }
     @media (max-width: 767px) {
-      html { font-size: 16px; -webkit-text-size-adjust: 100%; }
-      html[data-font="lg"] { font-size: 17px; }
-      body { font-size: 15px; line-height: 1.5; overflow-x: hidden; padding-bottom: env(safe-area-inset-bottom, 0px); }
+      html { font-size: 18px; -webkit-text-size-adjust: 100%; }
+      html[data-font="sm"] { font-size: 16px; }
+      html[data-font="lg"] { font-size: 20px; }
+      body { font-size: 16px; line-height: 1.5; overflow-x: hidden; padding-bottom: env(safe-area-inset-bottom, 0px); }
       input, select, textarea { font-size: 16px !important; }
     }
   </style>
@@ -85,7 +86,7 @@
 
     <!-- 響應式頂部戰情狀態列（手機精簡雙排｜電腦完整寬版） -->
     <header class="sticky top-0 z-40 backdrop-blur-md bg-white/95 dark:bg-slate-950/95 md:bg-white/92 md:dark:bg-slate-900/92 border-b border-slate-200 dark:border-slate-800 shadow-xs">
-      <div class="max-w-7xl mx-auto px-2.5 md:px-6 py-1.5 md:py-2.5">
+      <div class="w-full max-w-7xl mx-auto px-2 md:px-6 py-2 md:py-2.5">
         <div class="flex flex-wrap md:flex-nowrap items-center justify-between gap-1.5 md:gap-2">
           <!-- 左側品牌與即時時鐘 -->
           <div class="flex items-center gap-1.5 md:gap-2.5 min-w-0">
@@ -94,11 +95,11 @@
             </div>
             <div class="min-w-0 flex md:block items-center gap-1.5">
               <div class="flex items-center gap-2">
-                <h1 class="text-xs md:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
+                <h1 class="text-base md:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v16.5 · 社群熱議聲量整合版">v16.5</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v16.8 · 總經即時連動＋開啟自動同步">v16.8</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -109,7 +110,7 @@
 
           <!-- 手機第一排右側：字級切換＋深淺色（電腦版併入右側操作列） -->
           <div class="flex items-center gap-1 md:order-3 shrink-0">
-            <button id="mobile-font-btn" type="button" title="切換手機字體大小" class="md:hidden px-1.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap cursor-pointer">
+            <button id="mobile-font-btn" type="button" title="切換手機字體大小" class="md:hidden px-2 py-1 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap cursor-pointer">
               字：標準
             </button>
             <button id="theme-toggle-btn" type="button" title="切換深色／淺色" class="inline-flex items-center justify-center gap-1 w-7 h-7 md:w-auto md:h-auto md:px-2.5 md:py-1.5 rounded-lg md:rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">
@@ -127,11 +128,6 @@
             <button id="btn-live-quote" type="button" class="inline-flex items-center gap-1 md:gap-1.5 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold md:font-semibold bg-blue-500/12 md:bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/25 hover:bg-blue-500/20 transition whitespace-nowrap shrink-0 cursor-pointer" title="設定 Google Apps Script 並立即更新">
               <span id="live-dot" class="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-slate-400"></span>
               <span id="live-btn-label">即時報價</span>
-            </button>
-            <button id="hub-refresh-all-btn" type="button" class="inline-flex items-center gap-1 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition whitespace-nowrap shrink-0 cursor-pointer" title="一鍵立即更新大盤、自選股、全部 ETF、籌碼與新聞">
-              <i id="hub-refresh-icon" data-lucide="refresh-cw" class="w-3 h-3 md:w-3.5 md:h-3.5"></i>
-              <span class="md:hidden">更新</span>
-              <span class="hidden md:inline">全部更新</span>
             </button>
             <button id="btn-open-watchlist" type="button" class="inline-flex items-center gap-1 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold md:font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition whitespace-nowrap shrink-0 cursor-pointer" title="檢視 ETF 自選清單">
               <i data-lucide="star" class="w-3 h-3 md:w-3.5 md:h-3.5 fill-current"></i>
@@ -178,13 +174,13 @@
     </header>
 
     <!-- 單頁重新編排主內容區 -->
-    <main class="max-w-7xl mx-auto px-2 md:px-6 pt-2 md:pt-5 space-y-2.5 md:space-y-6">
+    <main class="w-full max-w-7xl mx-auto px-0 md:px-6 pt-1.5 md:pt-5 space-y-2 md:space-y-6">
 
       <!-- ===== 1. 全球大盤與期貨即時看板 ===== -->
       <div id="sec-indices" class="scroll-anchor">
     <!-- ========== 置頂看板：台灣加權・韓國KOSPI・台指期近月 ========== -->
     <section aria-label="台韓大盤與台指期即時指數">
-      <div id="market-indices-grid" class="grid grid-cols-2 md:grid-cols-3 gap-1.5 md:gap-3"></div>
+      <div id="market-indices-grid" class="grid grid-cols-1 md:grid-cols-3 gap-2 md:gap-3 px-1.5 md:px-0"></div>
     </section>
 
       </div>
@@ -192,13 +188,13 @@
       <!-- ===== 2. 個人自選股即時報價＋持股損益＋技術訊號 ===== -->
       <div id="sec-watchlist" class="scroll-anchor">
     <!-- ========== 區塊 1：自選股即時報價＋持股損益＋技術訊號 ========== -->
-    <section class="bg-white dark:bg-slate-900 rounded-xl md:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs md:shadow-sm p-2 md:p-5" aria-label="自選股即時報價">
+    <section class="bg-white dark:bg-slate-900 rounded-none md:rounded-2xl border-y md:border border-slate-200 dark:border-slate-800 shadow-xs md:shadow-sm px-2 py-3 md:p-5" aria-label="自選股即時報價">
       <div class="flex flex-wrap items-center justify-between gap-1.5 md:gap-2 mb-2 md:mb-3">
         <div class="flex items-center gap-1.5 md:gap-2 min-w-0">
           <span class="hidden md:inline-flex w-8 h-8 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 items-center justify-center">
             <i data-lucide="trending-up" class="w-4 h-4"></i>
           </span>
-          <h2 class="text-sm md:text-base font-extrabold md:font-bold text-slate-900 dark:text-white whitespace-nowrap">自選報價</h2>
+          <h2 class="text-base md:text-base font-extrabold md:font-bold text-slate-900 dark:text-white whitespace-nowrap">自選報價</h2>
           <span id="quote-status-badge" class="px-1.5 md:px-2 py-0.5 rounded-full text-[10px] md:text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">12/04 收盤</span>
           <span id="alert-count-badge" class="hidden inline-flex items-center gap-0.5 md:gap-1 px-1.5 md:px-2 py-0.5 rounded-full text-[10px] md:text-[11px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 whitespace-nowrap">
             <i data-lucide="bell-ring" class="w-3 h-3 md:w-3.5 md:h-3.5"></i>
@@ -207,10 +203,6 @@
         </div>
 
         <div class="flex items-center gap-1 md:gap-1.5 shrink-0">
-          <button id="refresh-quotes-btn" type="button" class="inline-flex items-center gap-1 md:gap-1.5 text-[11px] md:text-xs font-bold md:font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-2 md:px-3 py-1 md:py-2 rounded-lg md:rounded-xl transition cursor-pointer">
-            <i id="refresh-icon" data-lucide="refresh-cw" class="w-3 h-3 md:w-3.5 md:h-3.5"></i>
-            <span>更新</span>
-          </button>
           <button id="auto-refresh-btn" type="button" aria-pressed="false" class="inline-flex items-center gap-0.5 md:gap-1 text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2 md:px-2.5 py-1 md:py-2 rounded-lg md:rounded-xl transition cursor-pointer">
             <i data-lucide="timer" class="w-3 h-3 md:w-3.5 md:h-3.5"></i>
             <span id="auto-refresh-label">5s 開</span>
@@ -261,13 +253,13 @@
       <div id="portfolio-pnl-bar" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3"></div>
 
       <!-- 自選股雙欄卡片 -->
-      <div id="stocks-grid" class="grid grid-cols-2 xl:grid-cols-3 gap-1.5 md:gap-3"></div>
+      <div id="stocks-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 md:gap-3"></div>
     </section>
 
       </div>
 
       <!-- ===== v13 朱家泓多頭買進個股推薦雷達 ===== -->
-      <section id="sec-chu-radar" class="scroll-anchor rounded-2xl bg-white dark:bg-slate-900 border border-rose-200/70 dark:border-rose-900/40 shadow-sm p-4 sm:p-5 space-y-3">
+      <section id="sec-chu-radar" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-rose-200/70 dark:border-rose-900/40 shadow-sm px-3 py-3.5 md:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="flex items-center gap-2">
@@ -287,7 +279,7 @@
       </section>
 
       <!-- ===== 3. 台股 ETF 全景圖鑑（直接整合在同一頁面） ===== -->
-      <div id="sec-etf" class="scroll-anchor bg-gradient-to-b from-blue-50/50 to-transparent dark:from-blue-950/20 dark:to-transparent rounded-3xl border border-blue-200/60 dark:border-blue-900/40 p-4 sm:p-5 space-y-5">
+      <div id="sec-etf" class="scroll-anchor bg-gradient-to-b from-blue-50/50 to-transparent dark:from-blue-950/20 dark:to-transparent rounded-none md:rounded-3xl border-y md:border border-blue-200/60 dark:border-blue-900/40 px-2.5 py-3.5 md:p-5 space-y-4 md:space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-xs shadow-sm shrink-0">
@@ -408,7 +400,7 @@
       <!-- ===== 4. 台股六大籌碼與總經風險看板＋多日趨勢圖 ===== -->
       <div id="sec-chips" class="scroll-anchor">
     <!-- ========== 區塊 3：籌碼與總經風險看板＋6 因子總評＋趨勢圖 ========== -->
-    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5" aria-label="籌碼與風險看板">
+    <section class="bg-white dark:bg-slate-900 rounded-none md:rounded-2xl border-y md:border border-slate-200 dark:border-slate-800 shadow-sm px-2.5 py-3.5 md:p-5" aria-label="籌碼與風險看板">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex flex-wrap items-center gap-2">
           <span class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 inline-flex items-center justify-center">
@@ -466,7 +458,7 @@
       <!-- ===== 5. 每日財經快訊與筆記 ===== -->
       <div id="sec-news" class="scroll-anchor">
     <!-- ========== 區塊 2：每日自動更新財經新聞與自訂筆記 ========== -->
-    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5" aria-label="每日財經新聞與筆記">
+    <section class="bg-white dark:bg-slate-900 rounded-none md:rounded-2xl border-y md:border border-slate-200 dark:border-slate-800 shadow-sm px-2.5 py-3.5 md:p-5" aria-label="每日財經新聞與筆記">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex flex-wrap items-center gap-2">
           <span class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 inline-flex items-center justify-center">
@@ -540,7 +532,7 @@
         </div>
       <!-- ===== 6. 重要經濟數據（橫式全寬排版） ===== -->
       <div id="sec-calendar" class="scroll-anchor">
-        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5" aria-label="重要經濟數據日曆">
+        <section class="bg-white dark:bg-slate-900 rounded-none md:rounded-2xl border-y md:border border-slate-200 dark:border-slate-800 shadow-sm px-2.5 py-3.5 md:p-5" aria-label="重要經濟數據日曆">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
             <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
               <i data-lucide="calendar-clock" class="w-4 h-4 text-red-500"></i>
@@ -579,7 +571,7 @@
 
     <!-- 手機專用底部快速導覽列（電腦版自動隱藏） -->
     <nav id="mobile-bottom-nav" aria-label="手機底部快速導覽" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-lg">
-      <div class="max-w-md mx-auto grid grid-cols-5 text-center">
+      <div class="w-full grid grid-cols-5 text-center">
         <a href="#sec-indices" class="py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400">
           <i data-lucide="trending-up" class="w-4 h-4"></i>
           <span>大盤自選</span>
@@ -618,7 +610,7 @@
       </div>
     </header>
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+    <main class="w-full max-w-7xl mx-auto px-2 sm:px-6 pt-3 sm:pt-5">
       <div id="cat-etf-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
       <div id="cat-empty-state" class="hidden text-center py-20 text-slate-400">
         <p class="text-base font-semibold mb-1">此條件組合目前無符合的 ETF</p>
@@ -646,7 +638,7 @@
       </div>
     </header>
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+    <main class="w-full max-w-7xl mx-auto px-2 sm:px-6 pt-3 sm:pt-5">
       <div id="watchlist-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
       <div id="watchlist-empty" class="hidden text-center py-20 text-slate-400">
         <i data-lucide="star" class="w-10 h-10 mx-auto mb-3 opacity-30"></i>
@@ -671,7 +663,7 @@
       </div>
     </header>
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+    <main class="w-full max-w-7xl mx-auto px-2 sm:px-6 pt-3 sm:pt-5 space-y-4 sm:space-y-5">
       <!-- Hero Quote Card -->
       <section id="detail-hero" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm"></section>
 
@@ -1228,6 +1220,7 @@
     let autoRefreshTimer = null;
     let isLiveRefreshing = false;
     let isFullSyncRunning = false;
+    let lastFullSyncAt = 0;
     let trendChartInstance = null;
     let kdPriceChartInstance = null;
     let kdOscChartInstance = null;
@@ -1316,34 +1309,19 @@
         const absChg = idx.isTaifex ? Math.round(Math.abs(idx.change)).toLocaleString("en-US") : Math.abs(Number(idx.change)).toFixed(2);
         const absPct = Math.abs(Number(idx.pct)).toFixed(2);
         const shortName = idx.id === "twii" ? "加權指" : idx.id === "txf" ? "台指近月" : idx.name;
-        const spanCls = idx.id === "ks11" ? "col-span-2 md:col-span-1" : "";
+        const spanCls = "";
 
-        const mobileTile = idx.id === "ks11"
-          ? `
-            <div class="md:hidden block rounded-lg border ${borderCls} bg-white dark:bg-slate-950 overflow-hidden">
-              <div class="px-2.5 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-2">
-                <span class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate min-w-0">${idx.flag} ${escapeHtml(shortName)}</span>
-                <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(idx.symbol)}・${escapeHtml(idx.updatedAt)}</span>
-              </div>
-              <div class="px-2.5 py-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 tabular-nums">
-                <span class="text-2xl leading-tight font-extrabold tracking-tight ${priceCls}">${priceFmt}</span>
-                <span class="text-base font-bold whitespace-nowrap ${priceCls}">${arrow} ${absChg}　${absPct}%</span>
-              </div>
-            </div>`
-          : `
-            <div class="md:hidden block rounded-lg border ${borderCls} bg-white dark:bg-slate-950 overflow-hidden">
-              <div class="px-2 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-1">
-                <span class="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate min-w-0">${escapeHtml(shortName)}</span>
-                <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(idx.symbol)}</span>
-              </div>
-              <div class="px-2 pt-2 pb-1 text-center">
-                <div class="text-2xl leading-tight font-extrabold tracking-tight tabular-nums ${priceCls}">${priceFmt}</div>
-              </div>
-              <div class="px-2 pb-2 flex items-center justify-between gap-1 text-[15px] leading-tight font-bold tabular-nums whitespace-nowrap ${priceCls}">
-                <span>${arrow} ${absChg}</span>
-                <span>${absPct}%</span>
-              </div>
-            </div>`;
+        const mobileTile = `
+          <div class="md:hidden block rounded-xl border ${borderCls} bg-white dark:bg-slate-950 overflow-hidden shadow-xs">
+            <div class="px-3 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-2">
+              <span class="text-base font-extrabold text-slate-900 dark:text-slate-100 truncate min-w-0">${idx.flag} ${escapeHtml(idx.name)}</span>
+              <span class="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(idx.symbol)}・${escapeHtml(idx.updatedAt)}</span>
+            </div>
+            <div class="px-3 py-2.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 tabular-nums">
+              <span class="text-[32px] leading-none font-extrabold tracking-tight ${priceCls}">${priceFmt}</span>
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg border text-lg leading-tight font-extrabold whitespace-nowrap ${badgeCls}">${arrow} ${chgFmt} (${sign}${Number(idx.pct).toFixed(2)}%)</span>
+            </div>
+          </div>`;
 
         const desktopCard = `
           <div class="hidden md:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm px-3.5 py-3">
@@ -1453,13 +1431,13 @@
         const absChg = Math.abs(chg).toFixed(2);
         const absPct = Math.abs(pct).toFixed(2);
         const mobSubMeta = (stk.market === "US" && Number(stk.extPrice) > 0)
-          ? `<span class="truncate text-[11px] font-semibold ${dirColor(Number(stk.extChange) || 0)}">${escapeHtml(stk.extLabel || "盤後")} $${Number(stk.extPrice).toFixed(2)}</span>`
+          ? `<span class="truncate text-xs font-bold ${dirColor(Number(stk.extChange) || 0)}">${escapeHtml(stk.extLabel || "盤後")} $${Number(stk.extPrice).toFixed(2)}</span>`
           : (Number(stk.shares) > 0 && Number(stk.avgCost) > 0)
             ? (() => {
                 const roi = ((price - stk.avgCost) / stk.avgCost) * 100;
-                return `<span class="truncate text-[11px] font-bold ${dirColor(roi)}">損益 ${roi > 0 ? "+" : ""}${roi.toFixed(1)}%</span>`;
+                return `<span class="truncate text-xs font-bold ${dirColor(roi)}">損益 ${roi > 0 ? "+" : ""}${roi.toFixed(1)}%</span>`;
               })()
-            : `<span class="truncate text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</span>`;
+            : `<span class="truncate text-xs font-bold text-indigo-600 dark:text-indigo-400">KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</span>`;
 
         const extHtml = (stk.market === "US" && Number(stk.extPrice) > 0) ? (() => {
           const ec = Number(stk.extChange) || 0, ep = Number(stk.extPct) || 0, es = ec > 0 ? "+" : "", ea = ec > 0 ? "▲" : ec < 0 ? "▼" : "—";
@@ -1473,28 +1451,28 @@
 
         return `
           <div class="h-full">
-            <!-- 手機版：券商雙欄報價磚 -->
-            <div class="md:hidden h-full rounded-lg border ${mobBorderCls} bg-white dark:bg-slate-950 overflow-hidden flex flex-col justify-between">
-              <div class="px-2 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-1">
-                <div class="flex items-center gap-1 min-w-0">
-                  <span class="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(stk.name)}</span>
+            <!-- 手機版：滿版大字報價卡 -->
+            <div class="md:hidden h-full rounded-xl border ${mobBorderCls} bg-white dark:bg-slate-950 overflow-hidden flex flex-col justify-between shadow-xs">
+              <div class="px-3 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-base font-extrabold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(stk.name)}</span>
+                  <span class="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(stk.symbol)}</span>
                   ${mobAlertDot}
                 </div>
-                <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(stk.symbol)}</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-edit-stk="${escapeHtml(stk.id)}" aria-label="編輯" class="p-1 text-slate-500 hover:text-indigo-500 rounded cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                  <button type="button" data-del-stk="${escapeHtml(stk.id)}" aria-label="移除" class="p-1 text-slate-500 hover:text-red-500 rounded cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
               </div>
-              <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="w-full text-left px-2 pt-2 pb-1.5 cursor-pointer active:opacity-80">
-                <div class="text-2xl leading-tight font-extrabold tracking-tight text-center tabular-nums ${priceCls}">${cur}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                <div class="mt-1 flex items-center justify-between gap-1 text-[15px] leading-tight font-bold tabular-nums whitespace-nowrap ${priceCls}">
-                  <span>${arrow} ${absChg}</span>
-                  <span>${absPct}%</span>
+              <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="w-full text-left px-3 py-2.5 cursor-pointer active:opacity-80">
+                <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 tabular-nums">
+                  <span class="text-[32px] leading-none font-extrabold tracking-tight ${priceCls}">${cur}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-lg leading-tight font-extrabold whitespace-nowrap ${pillCls}">${arrow} ${sign}${chg.toFixed(2)} (${sign}${pct.toFixed(2)}%)</span>
                 </div>
               </button>
-              <div class="px-1.5 py-0.5 border-t border-slate-100 dark:border-slate-800/90 flex items-center justify-between gap-1">
+              <div class="px-3 py-1.5 border-t border-slate-100 dark:border-slate-800/90 flex items-center justify-between gap-2">
                 <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="min-w-0 flex items-center cursor-pointer">${mobSubMeta}</button>
-                <div class="flex items-center gap-0.5 shrink-0">
-                  <button type="button" data-edit-stk="${escapeHtml(stk.id)}" aria-label="編輯" class="p-1 text-slate-400 hover:text-indigo-500 rounded cursor-pointer"><i data-lucide="pencil" class="w-3 h-3"></i></button>
-                  <button type="button" data-del-stk="${escapeHtml(stk.id)}" aria-label="移除" class="p-1 text-slate-400 hover:text-red-500 rounded cursor-pointer"><i data-lucide="x" class="w-3 h-3"></i></button>
-                </div>
+                <span class="text-xs font-mono text-slate-400 shrink-0">${escapeHtml(stk.updatedAt)}</span>
               </div>
             </div>
 
@@ -1655,7 +1633,7 @@
           <div class="mt-2.5 flex justify-between gap-2 text-sm tabular-nums"><span class="text-slate-500">融資增減</span><span class="font-bold ${dirColor(c.marginChange)}">${sgn(c.marginChange)}${Number(c.marginChange).toFixed(2)} 億</span></div>
         </div>
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 md:p-4">
-          <div class="flex items-center justify-between gap-2 text-sm font-semibold text-slate-500"><span>VIX・台幣匯率・美債10Y</span><span class="text-xs text-indigo-500 font-bold shrink-0">即時連動</span></div>
+          <div class="flex items-center justify-between gap-2 text-sm font-semibold text-slate-500"><span>VIX・台幣匯率・美債10Y</span><span class="text-xs text-indigo-500 font-bold tabular-nums shrink-0">${c.macroUpdatedAt ? "即時 " + escapeHtml(c.macroUpdatedAt) : "即時連動"}</span></div>
           <div class="mt-2 space-y-1.5 text-sm tabular-nums">
             <div class="flex justify-between gap-2"><span class="text-slate-500">恐慌指數 VIX</span><span class="font-extrabold text-base">${Number(c.vixValue).toFixed(2)} <span class="${dirColor(-c.vixChange)}">(${sgn(c.vixChange)}${Number(c.vixChange).toFixed(2)})</span></span></div>
             <div class="flex justify-between gap-2"><span class="text-slate-500">新臺幣 USD/TWD</span><span class="font-extrabold text-base">${Number(c.usdTwd).toFixed(3)} <span class="${dirColor(-c.usdTwdChange)}">(${sgn(c.usdTwdChange)}${Number(c.usdTwdChange).toFixed(3)})</span></span></div>
@@ -1670,9 +1648,9 @@
           const pcCls = typeof st.pcRatio === "number" ? (st.pcRatio >= 100 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400") : "text-slate-500";
           const buzzBar = hasBuzz
             ? `<div class="mt-1.5">
-                <div class="flex justify-between text-[11px] font-bold tabular-nums mb-1">
+                <div class="flex flex-wrap justify-between gap-1 text-xs font-bold tabular-nums mb-1.5">
                   <span class="text-red-600 dark:text-red-400">網路偏多 ${st.bullPct}%</span>
-                  <span class="text-slate-400 font-normal">PTT 股版 ${st.sampleCount} 篇</span>
+                  <span class="text-slate-500 dark:text-slate-400 font-medium">${escapeHtml(st.sourceLabel || "PTT＋社群熱議")} ${st.sampleCount} 篇</span>
                   <span class="text-emerald-600 dark:text-emerald-400">偏空 ${st.bearPct}%</span>
                 </div>
                 <div class="w-full h-2 rounded-full bg-emerald-500/80 overflow-hidden flex">
@@ -1690,17 +1668,17 @@
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3 mt-2 items-center">
             <div class="md:col-span-6">${buzzBar}</div>
             <div class="md:col-span-6 grid grid-cols-3 gap-2 text-center tabular-nums">
-              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-1.5">
-                <div class="text-[10px] text-slate-500">小台散戶多空比</div>
-                <div class="text-sm font-extrabold ${retailCls}">${typeof st.retailRatio === "number" ? (st.retailRatio > 0 ? "+" : "") + st.retailRatio.toFixed(2) + "%" : "--"}</div>
+              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-2">
+                <div class="text-xs text-slate-500">小台散戶多空比</div>
+                <div class="text-base font-extrabold ${retailCls}">${typeof st.retailRatio === "number" ? (st.retailRatio > 0 ? "+" : "") + st.retailRatio.toFixed(2) + "%" : "--"}</div>
               </div>
-              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-1.5">
-                <div class="text-[10px] text-slate-500">選擇權 P/C Ratio</div>
-                <div class="text-sm font-extrabold ${pcCls}">${typeof st.pcRatio === "number" ? st.pcRatio.toFixed(2) + "%" : "--"}</div>
+              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-2">
+                <div class="text-xs text-slate-500">選擇權 P/C Ratio</div>
+                <div class="text-base font-extrabold ${pcCls}">${typeof st.pcRatio === "number" ? st.pcRatio.toFixed(2) + "%" : "--"}</div>
               </div>
-              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-1.5">
-                <div class="text-[10px] text-slate-500">CNN 恐懼貪婪</div>
-                <div class="text-sm font-extrabold ${cnnCls}">${typeof st.cnnScore === "number" ? Math.round(st.cnnScore) + " " + escapeHtml(st.cnnLabel || "") : "--"}</div>
+              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-2">
+                <div class="text-xs text-slate-500">CNN 恐懼貪婪</div>
+                <div class="text-base font-extrabold ${cnnCls}">${typeof st.cnnScore === "number" ? Math.round(st.cnnScore) + " " + escapeHtml(st.cnnLabel || "") : "--"}</div>
               </div>
             </div>
           </div>
@@ -2390,23 +2368,30 @@
         }
       });
       const curChips = getCurrentDay().chips;
-      let macroChanged = false;
+      let macroChanged = false, macroValChanged = false;
       if (quotes["TWD=X"] && quotes["TWD=X"].price > 15) {
-        curChips.usdTwd = Number(quotes["TWD=X"].price.toFixed(3));
+        const nv = Number(quotes["TWD=X"].price.toFixed(3));
+        if (curChips.usdTwd !== nv) macroValChanged = true;
+        curChips.usdTwd = nv;
         if (typeof quotes["TWD=X"].change === "number") curChips.usdTwdChange = Number(quotes["TWD=X"].change.toFixed(3));
         macroChanged = true; count++;
       }
       if (quotes["^TNX"] && quotes["^TNX"].price > 0) {
-        curChips.us10y = Number(quotes["^TNX"].price.toFixed(2));
+        const nv = Number(quotes["^TNX"].price.toFixed(2));
+        if (curChips.us10y !== nv) macroValChanged = true;
+        curChips.us10y = nv;
         if (typeof quotes["^TNX"].change === "number") curChips.us10yChange = Number(quotes["^TNX"].change.toFixed(2));
         macroChanged = true; count++;
       }
       if (quotes["^VIX"] && quotes["^VIX"].price > 0) {
-        curChips.vixValue = Number(quotes["^VIX"].price.toFixed(2));
+        const nv = Number(quotes["^VIX"].price.toFixed(2));
+        if (curChips.vixValue !== nv) macroValChanged = true;
+        curChips.vixValue = nv;
         if (typeof quotes["^VIX"].change === "number") curChips.vixChange = Number(quotes["^VIX"].change.toFixed(2));
         macroChanged = true; count++;
       }
-      return { count, macroChanged };
+      if (macroChanged) curChips.macroUpdatedAt = timeStamp;
+      return { count, macroChanged, macroValChanged };
     }
 
     const EXT_AFTER_HOURS_SYMS = new Set(["TSM", "NVDA"]);
@@ -2467,7 +2452,7 @@
 
       isLiveRefreshing = true;
       const icon = document.getElementById("refresh-icon");
-      icon.classList.add("spinning");
+      if (icon) icon.classList.add("spinning");
       try {
         const { timeStamp } = getTaiwanTimeParts();
         const twSyms = twList.join(",");
@@ -2476,7 +2461,7 @@
         const forceParam = silent ? "" : "&force=1";
         const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}${forceParam}&_=${Date.now()}`, 9500);
         if (payload && payload.quotes) {
-          const { count, macroChanged } = applyQuotesPayload(payload.quotes, timeStamp);
+          const { count, macroChanged, macroValChanged } = applyQuotesPayload(payload.quotes, timeStamp);
           if (count > 0) {
             safeSave(STORAGE_KEYS.stocks, stocks);
             safeSave(STORAGE_KEYS.indices, marketIndices);
@@ -2484,7 +2469,12 @@
             document.getElementById("quote-status-badge").textContent = `即時 ${timeStamp}`;
             renderMarketIndices();
             renderStocks();
-            if (macroChanged) { renderChips(); renderTrendChart(); }
+            if (macroChanged) {
+              renderChips();
+              if (macroValChanged && (activeChartMetric === "vixValue" || activeChartMetric === "usdTwd" || activeChartMetric === "us10y")) {
+                renderTrendChart();
+              }
+            }
             refreshIcons();
             if (!silent) showToast(`已更新 ${count} 項即時報價`);
           } else if (!silent) {
@@ -2495,7 +2485,7 @@
         }
       } finally {
         isLiveRefreshing = false;
-        icon.classList.remove("spinning");
+        if (icon) icon.classList.remove("spinning");
       }
     }
 
@@ -2507,6 +2497,7 @@
         return;
       }
       isFullSyncRunning = true;
+      lastFullSyncAt = Date.now();
       const icon = document.getElementById("sync-news-icon");
       icon.classList.add("spinning");
       try {
@@ -2671,7 +2662,7 @@
 
     // ========== 事件綁定 ==========
     document.getElementById("theme-toggle-btn").addEventListener("click", () => applyTheme(!isDarkMode));
-    document.getElementById("refresh-quotes-btn").addEventListener("click", () => refreshLiveQuotes({ silent: false }));
+    const _refreshQuotesBtn = document.getElementById("refresh-quotes-btn"); if (_refreshQuotesBtn) _refreshQuotesBtn.addEventListener("click", () => refreshLiveQuotes({ silent: false }));
     document.getElementById("auto-refresh-btn").addEventListener("click", () => cycleAutoRefreshMode());
     document.getElementById("sync-news-btn").addEventListener("click", () => refreshFullMarketData({ silent: false }));
 
@@ -3044,11 +3035,15 @@
       refreshLiveQuotes({ silent: true });
       refreshFullMarketData({ silent: true, nocache: true });
       setInterval(checkDailyAutoSync, 60000);
-      // 分頁重新顯示時立即補抓最新大盤與自選股報價（每日快訊與籌碼僅於 06:00 / 15:00 / 18:00 / 22:00 自動同步）
+      // 重新開啟或回到前景時：立即補抓即時報價（含 VIX/台幣/美債10Y），若離開超過 5 分鐘則自動更新一次籌碼與情緒，其餘維持 06/15/18/22 定時同步
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden && gasBridgeUrl.trim() && isAutoRefreshOn) {
-          refreshLiveQuotes({ silent: true });
-          checkDailyAutoSync();
+        if (!document.hidden && gasBridgeUrl.trim()) {
+          if (isAutoRefreshOn) refreshLiveQuotes({ silent: true });
+          if (Date.now() - lastFullSyncAt >= 300000) {
+            refreshFullMarketData({ silent: true, nocache: true });
+          } else {
+            checkDailyAutoSync();
+          }
         }
       });
     }

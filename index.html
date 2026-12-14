@@ -90,7 +90,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v15.1 · 大盤卡片純顯示版">v15.1</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v15.2 · 數據純淨無外連版">v15.2</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1502,7 +1502,6 @@
                   <div class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(stk.name)}</div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                  <a href="${safeUrl(detailUrl) || '#'}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-indigo-500 hover:bg-indigo-50 dark:hover:bg-slate-700 rounded-lg"><i data-lucide="external-link" class="w-4 h-4"></i></a>
                   <button type="button" data-edit-stk="${escapeHtml(stk.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 rounded-lg cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                   <button type="button" data-del-stk="${escapeHtml(stk.id)}" class="p-1.5 text-slate-400 hover:text-red-500 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
                 </div>
@@ -1624,7 +1623,7 @@
       const sgn = (v) => (v > 0 ? "+" : "");
       document.getElementById("chips-cards-grid").innerHTML = `
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5">
-          <div class="flex items-center justify-between text-xs font-semibold text-slate-500"><span>三大法人買賣超</span><a href="https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=4F4F0DE5CB6E4711979EF7E003F52413" target="_blank" rel="noopener noreferrer" class="text-indigo-500"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a></div>
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500"><span>三大法人買賣超</span></div>
           <div class="text-2xl font-extrabold tabular-nums mt-1 ${dirColor(instTotal)}">${sgn(instTotal)}${instTotal.toFixed(2)} 億</div>
           <div class="mt-1.5 space-y-0.5 text-xs tabular-nums">
             <div class="flex justify-between"><span class="text-slate-500">外資</span><span class="font-bold ${dirColor(c.instForeign)}">${sgn(c.instForeign)}${Number(c.instForeign).toFixed(2)} 億</span></div>
@@ -1634,14 +1633,13 @@
         </div>
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5">
           <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span class="inline-flex items-center gap-1.5">外資期貨未平倉 <span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 text-[10px] font-bold">凱基證券</span></span>
-            <a href="https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=4F4F0DE5CB6E4711979EF7E003F52413" target="_blank" rel="noopener noreferrer" title="前往凱基證券檢視法人動向" class="text-indigo-500"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+            <span>外資期貨未平倉</span>
           </div>
           <div class="text-2xl font-extrabold tabular-nums mt-1 ${dirColor(c.foreignOiNet)}">${Number(c.foreignOiNet).toLocaleString("en-US")} 口</div>
-          <div class="mt-2 flex justify-between text-xs tabular-nums"><span class="text-slate-500">日變動（來源：凱基證券）</span><span class="font-bold ${dirColor(c.foreignOiChange)}">${sgn(c.foreignOiChange)}${Number(c.foreignOiChange).toLocaleString("en-US")} 口</span></div>
+          <div class="mt-2 flex justify-between text-xs tabular-nums"><span class="text-slate-500">日變動</span><span class="font-bold ${dirColor(c.foreignOiChange)}">${sgn(c.foreignOiChange)}${Number(c.foreignOiChange).toLocaleString("en-US")} 口</span></div>
         </div>
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5">
-          <div class="flex items-center justify-between text-xs font-semibold text-slate-500"><span>上市融資餘額 ＆ 維持率</span><a href="https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=5D48401A7CE148CD8ABAC965F9B5AFBF" target="_blank" rel="noopener noreferrer" class="text-indigo-500"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a></div>
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500"><span>上市融資餘額 ＆ 維持率</span></div>
           <div class="flex items-baseline justify-between mt-1">
             <span class="text-2xl font-extrabold tabular-nums">${Number(c.marginBalance).toLocaleString("en-US")} 億</span>
             <span class="text-sm font-bold tabular-nums text-indigo-600 dark:text-indigo-400">維持率 ${Number(c.maintRatio).toFixed(2)}%</span>

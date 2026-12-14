@@ -1360,27 +1360,50 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (C) 凱基證券外資台指期未平倉＋期交所備援＋散戶多空比
+      // (C) 期交所外資台指期未平倉（官方優先＋凱基證券合理範圍備援）＋散戶多空比
       try {
-        const html0 = fRes[2].text || "";
-        const mRow = html0.match(/臺股期貨[\s\S]{0,1200}?外資[\s\S]{0,600}?<\/tr>/i) || html0.match(/台指期[\s\S]{0,1200}?外資[\s\S]{0,600}?<\/tr>/i);
-        if (mRow) {
-          const nums = (mRow[0].replace(/<[^>]+>/g, " ").match(/-?\d[\d,]*/g) || []).map((x) => parseInt(x.replace(/,/g, ""), 10));
-          if (nums.length >= 6) {
-            chips.foreignOiNet = nums[nums.length - 2];
-            chips.foreignOiChange = nums.length >= 8 ? nums[nums.length - 4] : 0;
-            chips.foreignOiSource = "凱基證券";
+        const tfHtml = fRes[3].text || "";
+        const mTf = tfHtml.match(/臺股期貨[\s\S]{0,2500}?外資[\s\S]{0,1200}?<\/tr>/i);
+        if (mTf) {
+          const tfNums = (mTf[0].replace(/<[^>]+>/g, " ").match(/-?\d[\d,]*/g) || []).map((x) => parseInt(x.replace(/,/g, ""), 10));
+          if (tfNums.length >= 12 && Math.abs(tfNums[10]) <= 350000) {
+            chips.foreignOiNet = tfNums[10];
+            chips.foreignOiChange = Math.abs(tfNums[4]) <= 200000 ? tfNums[4] : 0;
+            chips.foreignOiSource = "臺灣期交所";
           }
         }
-        const tfHtml = fRes[3].text || "";
+        // 備援 1：期交所 OpenAPI JSON
         if (typeof chips.foreignOiNet !== "number" || isNaN(chips.foreignOiNet)) {
-          const mTf = tfHtml.match(/臺股期貨[\s\S]{0,2500}?外資[\s\S]{0,1200}?<\/tr>/i);
-          if (mTf) {
-            const tfNums = (mTf[0].replace(/<[^>]+>/g, " ").match(/-?\d[\d,]*/g) || []).map((x) => parseInt(x.replace(/,/g, ""), 10));
-            if (tfNums.length >= 12) {
-              chips.foreignOiNet = tfNums[10];
-              chips.foreignOiChange = tfNums[4];
-              chips.foreignOiSource = "凱基證券/期交所";
+          try {
+            const oaRes = await _fetchSafe("https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate", { headers: BASE_HEADERS }, 4500);
+            usedSubreqs += 1;
+            const oaArr = JSON.parse(oaRes.text || "[]");
+            if (Array.isArray(oaArr)) {
+              const row = oaArr.find((r) => /臺股期貨|TXF/.test(String(r["商品名稱"] || r.ContractCode || "")) && /外資/.test(String(r["身分別"] || r.Identity || "")));
+              if (row) {
+                const netV = _num(row["未平倉餘額多空淨額口數"] ?? row["多空未平倉淨額口數"] ?? row.NetOpenInterest);
+                const chgV = _num(row["多空交易淨額口數"] ?? row.NetTradingVolume ?? 0);
+                if (!isNaN(netV) && Math.abs(netV) <= 350000) {
+                  chips.foreignOiNet = Math.round(netV);
+                  chips.foreignOiChange = !isNaN(chgV) && Math.abs(chgV) <= 200000 ? Math.round(chgV) : 0;
+                  chips.foreignOiSource = "期交所 OpenAPI";
+                }
+              }
+            }
+          } catch (_) {}
+        }
+        // 備援 2：凱基證券（過濾掉契約金額大數字，僅取合理口數）
+        if (typeof chips.foreignOiNet !== "number" || isNaN(chips.foreignOiNet)) {
+          const html0 = fRes[2].text || "";
+          const mRow = html0.match(/臺股期貨[\s\S]{0,1200}?外資[\s\S]{0,600}?<\/tr>/i) || html0.match(/台指期[\s\S]{0,1200}?外資[\s\S]{0,600}?<\/tr>/i);
+          if (mRow) {
+            const nums = (mRow[0].replace(/<[^>]+>/g, " ").match(/-?\d[\d,]*/g) || []).map((x) => parseInt(x.replace(/,/g, ""), 10));
+            const candNet = nums.length >= 12 ? nums[10] : (nums.length >= 6 ? nums[nums.length - 2] : NaN);
+            const candChg = nums.length >= 12 ? nums[4] : (nums.length >= 8 ? nums[nums.length - 4] : 0);
+            if (!isNaN(candNet) && Math.abs(candNet) <= 350000) {
+              chips.foreignOiNet = candNet;
+              chips.foreignOiChange = Math.abs(candChg) <= 200000 ? candChg : 0;
+              chips.foreignOiSource = "凱基證券";
             }
           }
         }
@@ -1580,7 +1603,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v2.0",
+      service: "每日股市&ETF Cloudflare Worker v2.1",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

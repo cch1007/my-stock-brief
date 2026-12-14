@@ -141,6 +141,7 @@ const CNYES_HEADERS = {
 let _taifexSkipUntil = 0;
 let _taifexFailCount = 0;
 let _fugleSkipUntil = 0;
+let _finnhubSkipUntil = 0;
 
 // 輕量記憶體快取（搭配 Cloudflare Edge Cache，避免同節點重複抓上游）
 const MEM_CACHE = new Map();
@@ -819,9 +820,9 @@ function _parseCnyesNews(jsonText) {
   const bullN = /大漲|創高|漲停|利多|買超|回補|反彈|成長|優於預期|突破|看好/;
   const bearN = /大跌|重挫|跌停|利空|賣超|下修|通膨|升息|熔斷|崩|衰退|調查/;
   for (const it of list.slice(0, 15)) {
-    const cleanTitle = String(it.title || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    const cleanTitle = _decodeXml(String(it.title || "").replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ")).replace(/\s+/g, " ").trim();
     if (!cleanTitle) continue;
-    const rawSum = String(it.summary || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    const rawSum = _decodeXml(String(it.summary || "").replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ")).replace(/\s+/g, " ").trim();
     const summary = rawSum.length > 90 ? rawSum.slice(0, 89) + "…" : rawSum;
     const imp = bullN.test(cleanTitle) ? "利多" : bearN.test(cleanTitle) ? "利空" : "中性";
     const catName = String(it.categoryName || "");
@@ -993,7 +994,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     });
     tags.push({ t: "US", s, isM, wantExt });
     if (!isM && wantExt) {
-      if (finnhubKey) {
+      if (finnhubKey && Date.now() >= _finnhubSkipUntil) {
         reqs.push({
           url: "https://finnhub.io/api/v1/quote?symbol=" + encodeURIComponent(s) + "&token=" + encodeURIComponent(finnhubKey),
           opts: { headers: { Accept: "application/json" } },
@@ -1045,7 +1046,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           continue;
         }
         const fj = JSON.parse(txt);
-        const fp = _num(fj.lastPrice ?? fj.closePrice);
+        const fp = _num(fj.lastPrice ?? fj.closePrice ?? (fj.lastTrade && fj.lastTrade.price));
         if (!isNaN(fp) && fp > 0) {
           const prevF = _num(fj.previousClose ?? fj.referencePrice);
           let fc = _num(fj.change);
@@ -1248,6 +1249,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           if (tg.isM) _memSet("macro:" + tg.s, item, 4);
         }
       } else if (tg.t === "US_FH") {
+        if (resList[i].status === 429) { _finnhubSkipUntil = Date.now() + 60000; continue; }
         const fh = JSON.parse(txt) || {};
         if (typeof fh.c === "number" && fh.c > 0) {
           fhQ[tg.s] = {
@@ -1390,7 +1392,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   if (mode === "full") {
     try {
       const fmStart = _fmtYmdUtc(new Date(Date.now() + 8 * 3600000 - 12 * 86400000));
-      // v3.5：移除 4 個純前端 JS 渲染之無效頁（玉山/凱基/玩股網融資/玩股網期貨），子請求由 20 降至 16
+      // v3.6：17 路並行抓取（含鉅亨網即時快訊與已驗證籌碼／維持率來源，已移除 4 個無效 SPA 頁）
       const fullReqEntries = [
         ["bfi", { url: "https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", opts: { headers: BASE_HEADERS } }],
         ["margn", { url: "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json", opts: { headers: BASE_HEADERS } }],
@@ -1882,7 +1884,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v3.5",
+      service: "每日股市&ETF Cloudflare Worker v3.6",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -1892,21 +1894,30 @@ async function _handleGet(request, env, ctx) {
     });
   }
 
-  // Mode: health -> 9 大上游資料源連線檢測
+  // Mode: health -> 核心上游資料源連線檢測（含富果／Finnhub／Blave／鉅亨網即時快訊）
   if (mode === "health") {
     const t0 = Date.now();
+    const hFugleKey = env && env.FUGLE_API_KEY ? String(env.FUGLE_API_KEY).trim() : "";
+    const hFinnhubKey = env && env.FINNHUB_API_KEY ? String(env.FINNHUB_API_KEY).trim() : "";
     const probes = [
-      { name: "證交所即時報價 (TWSE)", url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0", opts: { headers: BASE_HEADERS } },
-      { name: "韓國 KOSPI (Naver)", url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI", opts: { headers: BASE_HEADERS } },
-      { name: "期交所台指期 (TAIFEX)", url: "https://mis.taifex.com.tw/futures/api/getQuoteList", opts: { method: "POST", headers: TAIFEX_HEADERS, body: JSON.stringify({ MarketType: "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" }) }, timeoutMs: 3500 },
-      { name: "鉅亨網台指期備援 (Cnyes)", url: "https://ws.api.cnyes.com/ws/api/v1/quote/quotes/TWF:TXF:FUTURES", opts: { headers: CNYES_HEADERS }, timeoutMs: 3500 },
-      { name: "Nasdaq 官方美股 API (TSM)", url: "https://api.nasdaq.com/api/quote/TSM/info?assetclass=stocks", opts: { headers: NSQ_HEADERS } },
-      { name: "Yahoo Finance 美股 (TSM)", url: "https://query1.finance.yahoo.com/v8/finance/chart/TSM?interval=5m&range=1d&includePrePost=true", opts: { headers: BASE_HEADERS } },
-      { name: "證交所三大法人 (BFI82U)", url: "https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", opts: { headers: BASE_HEADERS } },
-      { name: "玉山融資維持率", url: "https://www.esunsec.com.tw/tw-stock/margin-trading", opts: { headers: BASE_HEADERS } },
-      { name: "CNN 恐懼貪婪指數", url: "https://production.dataviz.cnn.io/index/fearandgreed/graphdata", opts: { headers: { "User-Agent": BASE_HEADERS["User-Agent"], Accept: "application/json, text/plain, */*", Referer: "https://edition.cnn.com/", Origin: "https://edition.cnn.com" } } },
-      { name: "玩股網小台散戶多空比", url: "https://www.wantgoo.com/futures/retail-indicator/wmt&", opts: { headers: BASE_HEADERS } }
+      { id: "twse", name: "證交所即時報價 (TWSE)", url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0", opts: { headers: BASE_HEADERS } },
+      { id: "kr", name: "韓國 KOSPI (Naver)", url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI", opts: { headers: BASE_HEADERS } },
+      { id: "txf", name: "期交所台指期 (TAIFEX)", url: "https://mis.taifex.com.tw/futures/api/getQuoteList", opts: { method: "POST", headers: TAIFEX_HEADERS, body: JSON.stringify({ MarketType: "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" }) }, timeoutMs: 3500 },
+      { id: "cnyes_txf", name: "鉅亨網台指期備援 (Cnyes)", url: "https://ws.api.cnyes.com/ws/api/v1/quote/quotes/TWF:TXF:FUTURES", opts: { headers: CNYES_HEADERS }, timeoutMs: 3500 },
+      { id: "nsq", name: "Nasdaq 官方美股 API (TSM)", url: "https://api.nasdaq.com/api/quote/TSM/info?assetclass=stocks", opts: { headers: NSQ_HEADERS } },
+      { id: "yahoo", name: "Yahoo Finance 美股 (TSM)", url: "https://query1.finance.yahoo.com/v8/finance/chart/TSM?interval=1m&range=1d&includePrePost=true", opts: { headers: BASE_HEADERS } },
+      { id: "bfi", name: "證交所三大法人 (BFI82U)", url: "https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", opts: { headers: BASE_HEADERS } },
+      { id: "blave", name: "Blave 融資維持率", url: "https://blave.org/studio/twstock/zh/market/margin", opts: { headers: BASE_HEADERS } },
+      { id: "cnyes_news", name: "鉅亨網即時快訊 (Cnyes)", url: "https://api.cnyes.com/media/api/v1/newslist/category/headline?page=1&limit=3", opts: { headers: CNYES_HEADERS }, timeoutMs: 3500 },
+      { id: "cnn", name: "CNN 恐懼貪婪指數", url: "https://production.dataviz.cnn.io/index/fearandgreed/graphdata", opts: { headers: { "User-Agent": BASE_HEADERS["User-Agent"], Accept: "application/json, text/plain, */*", Referer: "https://edition.cnn.com/", Origin: "https://edition.cnn.com" } } },
+      { id: "wantgoo", name: "玩股網小台散戶多空比", url: "https://www.wantgoo.com/futures/retail-indicator/wmt&", opts: { headers: BASE_HEADERS } }
     ];
+    if (hFugleKey) {
+      probes.splice(1, 0, { id: "fugle", name: "富果官方台股行情 (Fugle)", url: "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/0050", opts: { headers: { "X-API-KEY": hFugleKey, Accept: "application/json" } }, timeoutMs: 3500 });
+    }
+    if (hFinnhubKey) {
+      probes.push({ id: "finnhub", name: "Finnhub 美股加速 (NVDA)", url: "https://finnhub.io/api/v1/quote?symbol=NVDA&token=" + encodeURIComponent(hFinnhubKey), opts: { headers: { Accept: "application/json" } }, timeoutMs: 3500 });
+    }
     const hRes = await Promise.all(
       probes.map(async (pr) => {
         const s0 = Date.now();
@@ -1923,23 +1934,26 @@ async function _handleGet(request, env, ctx) {
       const msTag = " (" + (hRes[idx].ms || 0) + "ms)";
       try {
         if (code >= 200 && code < 300 && body.length > 20) {
-          if (idx === 0) { const j0 = JSON.parse(body); ok = !!(j0 && j0.msgArray && j0.msgArray.length); detail = ok ? "回傳 " + j0.msgArray.length + " 筆" : "無資料"; }
-          else if (idx === 1) { const j1 = JSON.parse(body); ok = !!(j1 && j1.datas && j1.datas[0]); detail = ok ? "KOSPI " + j1.datas[0].closePrice : "無資料"; }
-          else if (idx === 2) { const j2 = JSON.parse(body); ok = !!(j2 && j2.RtData && j2.RtData.QuoteList); detail = ok ? "期貨報價正常" : "結構異常"; }
-          else if (idx === 3) { const jC = JSON.parse(body); const dC = (jC && jC.data && jC.data[0]) || {}; ok = !!(_num(dC["6"]) > 0); detail = ok ? "台指期 " + Math.round(_num(dC["6"])) : "無資料"; }
-          else if (idx === 4) { const j3 = JSON.parse(body); const d3 = j3 && j3.data; ok = !!(d3 && d3.primaryData); detail = ok ? ("TSM " + d3.primaryData.lastSalePrice + (d3.secondaryData && d3.secondaryData.lastSalePrice ? " / 盤後 " + d3.secondaryData.lastSalePrice : "")) : "無資料"; }
-          else if (idx === 5) { const j4 = JSON.parse(body); ok = !!(j4 && j4.chart && j4.chart.result && j4.chart.result[0]); detail = ok ? "收盤 $" + j4.chart.result[0].meta.regularMarketPrice : "限流或無資料"; }
-          else if (idx === 6) { const j5 = JSON.parse(body); ok = !!(j5 && Array.isArray(j5.data)); detail = ok ? "法人列數 " + j5.data.length : "無資料"; }
-          else if (idx === 7) { const m6 = body.replace(/<[^>]+>/g, " ").match(/融資維持率[^\d]{0,30}(\d{2,3}\.\d{1,2})\s*%/); ok = !!m6; detail = ok ? "維持率 " + m6[1] + "%" : "未解析到百分比"; }
-          else if (idx === 8) { const j7 = JSON.parse(body); ok = !!(j7 && j7.fear_and_greed && typeof j7.fear_and_greed.score === "number"); detail = ok ? "CNN " + Math.round(j7.fear_and_greed.score) : "被擋或無資料"; }
-          else if (idx === 9) { const m8 = body.match(/20\d{2}\/\d{1,2}\/\d{1,2}[\s\S]{0,400}?(-?\d{1,2}\.\d{1,2})\s*%/); ok = !!m8; detail = ok ? "多空比 " + m8[1] + "%" : "阻擋（自動退回期交所備援）"; }
+          if (pr.id === "twse") { const j0 = JSON.parse(body); ok = !!(j0 && j0.msgArray && j0.msgArray.length); detail = ok ? "回傳 " + j0.msgArray.length + " 筆" : "無資料"; }
+          else if (pr.id === "fugle") { const jf = JSON.parse(body); const fp = _num(jf.lastPrice ?? jf.closePrice ?? (jf.lastTrade && jf.lastTrade.price)); ok = fp > 0; detail = ok ? "0050 " + fp : "無資料"; }
+          else if (pr.id === "kr") { const j1 = JSON.parse(body); ok = !!(j1 && j1.datas && j1.datas[0]); detail = ok ? "KOSPI " + j1.datas[0].closePrice : "無資料"; }
+          else if (pr.id === "txf") { const j2 = JSON.parse(body); ok = !!(j2 && j2.RtData && j2.RtData.QuoteList); detail = ok ? "期貨報價正常" : "結構異常"; }
+          else if (pr.id === "cnyes_txf") { const jC = JSON.parse(body); const dC = (jC && jC.data && jC.data[0]) || {}; ok = !!(_num(dC["6"]) > 0); detail = ok ? "台指期 " + Math.round(_num(dC["6"])) : "無資料"; }
+          else if (pr.id === "nsq") { const j3 = JSON.parse(body); const d3 = j3 && j3.data; ok = !!(d3 && d3.primaryData); detail = ok ? ("TSM " + d3.primaryData.lastSalePrice + (d3.secondaryData && d3.secondaryData.lastSalePrice ? " / 盤後 " + d3.secondaryData.lastSalePrice : "")) : "無資料"; }
+          else if (pr.id === "yahoo") { const j4 = JSON.parse(body); ok = !!(j4 && j4.chart && j4.chart.result && j4.chart.result[0]); detail = ok ? "收盤 $" + j4.chart.result[0].meta.regularMarketPrice : "限流或無資料"; }
+          else if (pr.id === "bfi") { const j5 = JSON.parse(body); ok = !!(j5 && Array.isArray(j5.data)); detail = ok ? "法人列數 " + j5.data.length : "無資料"; }
+          else if (pr.id === "blave") { const m6 = body.replace(/<[^>]+>/g, " ").match(/融資維持率[^\d]{0,40}(\d{2,3}\.\d{1,2})\s*%/); ok = !!m6; detail = ok ? "維持率 " + m6[1] + "%" : "未解析到百分比"; }
+          else if (pr.id === "cnyes_news") { const jN = JSON.parse(body); const arr = (jN && jN.items && Array.isArray(jN.items.data)) ? jN.items.data : []; ok = arr.length > 0; detail = ok ? "快訊 " + arr.length + " 則" : "無資料"; }
+          else if (pr.id === "cnn") { const j7 = JSON.parse(body); ok = !!(j7 && j7.fear_and_greed && typeof j7.fear_and_greed.score === "number"); detail = ok ? "CNN " + Math.round(j7.fear_and_greed.score) : "被擋或無資料"; }
+          else if (pr.id === "wantgoo") { const m8 = body.match(/20\d{2}\/\d{1,2}\/\d{1,2}[\s\S]{0,400}?(-?\d{1,2}\.\d{1,2})\s*%/); ok = !!m8; detail = ok ? "多空比 " + m8[1] + "%" : "阻擋（自動退回期交所備援）"; }
+          else if (pr.id === "finnhub") { const jFh = JSON.parse(body); ok = typeof jFh.c === "number" && jFh.c > 0; detail = ok ? "NVDA $" + jFh.c : "無資料"; }
         } else {
           detail = code ? "HTTP " + code : "連線逾時";
         }
       } catch (_) { detail = "解析失敗"; }
       return { name: pr.name, ok, status: code, detail: detail + msTag };
     });
-    return _jsonResponse({ health: results, totalMs, checkedAt: new Date().toISOString(), marketFlags: _getMarketSessionFlags(false), kvBound: !!(env && env.STOCK_KV) });
+    return _jsonResponse({ health: results, totalMs, checkedAt: new Date().toISOString(), marketFlags: _getMarketSessionFlags(false), kvBound: !!(env && env.STOCK_KV), fugleEnabled: !!hFugleKey, finnhubEnabled: !!hFinnhubKey });
   }
 
   // Mode: sync_get -> 跨裝置雲端讀取（需綁定 STOCK_KV）

@@ -1,7 +1,7 @@
 {
-  "name": "每日股市&ETF最新資訊",
-  "short_name": "每日股市&ETF最新資訊",
-  "description": "台股大盤、台指期、美股盤後、台股 ETF 全景圖鑑與籌碼情緒即時儀表板",
+  "name": "台股看盤ETF",
+  "short_name": "台股看盤ETF",
+  "description": "台股大盤、台指期夜盤、美股盤後、台股 ETF 與籌碼情緒即時儀表板",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

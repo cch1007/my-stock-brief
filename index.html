@@ -5,11 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self';" />
-  <title>每日股市&amp;ETF最新資訊</title>
+  <title>台股看盤ETF</title>
+  <meta name="description" content="台股大盤、台指期夜盤、美股盤後、台股 ETF 與籌碼情緒即時儀表板" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="台股看盤ETF" />
+  <meta property="og:title" content="台股看盤ETF" />
+  <meta property="og:description" content="台股大盤、台指期夜盤、美股盤後、台股 ETF 與籌碼情緒即時儀表板" />
+  <meta property="og:url" content="https://cch1007.github.io/my-stock-brief/" />
+  <meta property="og:image" content="https://cch1007.github.io/my-stock-brief/icon-512.png" />
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="每日股市&amp;ETF最新資訊" />
+  <meta name="apple-mobile-web-app-title" content="台股看盤ETF" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -90,7 +97,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v15.2 · 數據純淨無外連版">v15.2</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v15.4 · 連結標題與籌碼更新版">v15.4</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2508,7 +2515,8 @@
         const twSyms = stocks.filter((s) => s.market === "TW").map((s) => s.symbol).join(",");
         const usSyms = [...stocks.filter((s) => s.market === "US").map((s) => s.symbol), ...marketIndices.map((i) => i.symbol), "TWD=X", "^TNX", "^VIX"].join(",");
         const sep = gasBridgeUrl.includes("?") ? "&" : "?";
-        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}mode=full&tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}&_=${Date.now()}`, 30000);
+        const nocacheQ = silent ? "" : "&nocache=1";
+        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}mode=full&tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}${nocacheQ}&_=${Date.now()}`, 30000);
         if (payload && typeof payload === "object") {
           if (payload.quotes) applyQuotesPayload(payload.quotes, timeStamp);
           const ch = payload.chips || {};

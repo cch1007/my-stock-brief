@@ -1291,7 +1291,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         { url: "https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=5D48401A7CE148CD8ABAC965F9B5AFBF", opts: { headers: BASE_HEADERS } },
         { url: "https://www.wantgoo.com/futures/retail-indicator/wmt&", opts: { headers: BASE_HEADERS } },
         { url: "https://www.wantgoo.com/stock/margin-trading/market-price/taiex", opts: { headers: BASE_HEADERS } },
-        { url: "https://stock.wearn.com/taifexphoto.asp", opts: { headers: BASE_HEADERS, _decodeBig5: true } }
+        { url: "https://stock.wearn.com/taifexphoto.asp", opts: { headers: BASE_HEADERS, _decodeBig5: true } },
+        { url: "https://www.wantgoo.com/futures/open-interest", opts: { headers: BASE_HEADERS } }
       ];
       const fRes = await Promise.all(fullReqs.map((r) => _fetchSafe(r.url, r.opts, 8000)));
       usedSubreqs += fullReqs.length;
@@ -1385,6 +1386,23 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             });
           }
         }
+
+        // 玩股網外資台指期未平倉（與小台散戶多空比同源，Cloudflare 穩定可抓）
+        try {
+          const wgOiText = (fRes[13] && fRes[13].text ? fRes[13].text : "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+          const wgDtM = wgOiText.match(/(20\d{2}\/\d{1,2}\/\d{1,2})/);
+          const wgFm = wgOiText.match(/(?:^|[^小])外資[\s\S]{0,120}?(-?\d[\d,]*)\s*\(\s*([+-]?\d[\d,]*)\s*\)/);
+          if (wgFm) {
+            const wNet = parseInt(wgFm[1].replace(/,/g, ""), 10);
+            const wChg = parseInt(wgFm[2].replace(/,/g, ""), 10);
+            if (!isNaN(wNet) && Math.abs(wNet) <= 350000) {
+              oiCands.push({
+                ymd: wgDtM ? _toYmdNum(wgDtM[1]) : 0, prio: 5,
+                net: wNet, chg: !isNaN(wChg) && Math.abs(wChg) <= 200000 ? wChg : 0, src: "玩股網"
+              });
+            }
+          }
+        } catch (_) {}
 
         // 聚財網外資台指期未平倉（含民國日期，自動計算當日與前日差額）
         try {
@@ -1651,7 +1669,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v2.3",
+      service: "每日股市&ETF Cloudflare Worker v2.4",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

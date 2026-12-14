@@ -1,0 +1,14 @@
+{
+  "name": "my-stock-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-14",
+  "kv_namespaces": [
+    {
+      "binding": "STOCK_KV",
+      "id": "f179ae720b494a4096838b2f96bfcf6b"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/10 * * * 1-5"]
+  }
+}

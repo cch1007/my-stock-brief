@@ -858,11 +858,11 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   // 鉅亨網單一高速批次請求（150ms 秒回，同時涵蓋加權指數＋台指期＋台股上市/ETF，徹底根治證交所/期交所限流卡頓）
   if (cnyesSyms.length) {
     reqs.push({
-      url: "https://ws.api.cnyes.com/ws/api/v1/quote/quotes/" + encodeURIComponent(cnyesSyms.join(",")),
+      url: "https://ws.api.cnyes.com/ws/api/v1/quote/quotes/" + cnyesSyms.join(","),
       opts: { headers: CNYES_HEADERS },
-      timeoutMs: 1800
+      timeoutMs: 2200
     });
-    tags.push({ t: "CNYES_BATCH" });
+    tags.push({ t: "CNYES_BATCH", syms: cnyesSyms.slice() });
   }
   if (twCh.length) {
     reqs.push({
@@ -906,6 +906,14 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       });
       tags.push({ t: "TXF", prio: 2, sessionTag: mf.isTxfNight ? "日盤" : "夜盤" });
     }
+  }
+  if (mf.isTxfOpen && us.includes("TXF")) {
+    reqs.push({
+      url: "https://tw.stock.yahoo.com/quote/WTX%26",
+      opts: { headers: BASE_HEADERS },
+      timeoutMs: 2000
+    });
+    tags.push({ t: "TXF_YAHOO", sessionTag: mf.isTxfNight ? "夜盤" : "日盤" });
   }
 
   const liveFlags = _getMarketSessionFlags(false);
@@ -1036,9 +1044,9 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } else if (tg.t === "CNYES_BATCH") {
         const cList = JSON.parse(txt).data || [];
-        cList.forEach((cData) => {
+        cList.forEach((cData, idx) => {
           if (!cData || typeof cData !== "object") return;
-          const rawId = String(cData["200010"] || cData["0"] || "").trim().toUpperCase();
+          const rawId = String(cData["0"] || (tg.syms && tg.syms[idx]) || cData["200010"] || "").trim().toUpperCase();
           const cp = _num(cData["6"]);
           if (isNaN(cp) || cp <= 0) return;
           const prevC = _num(cData["21"]);
@@ -1087,6 +1095,31 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               pct: isNaN(tpct) ? 0 : +tpct.toFixed(2),
               high: Math.round(_num(near.CHighPrice) || tp),
               low: Math.round(_num(near.CLowPrice) || tp),
+              sessionTag: tg.sessionTag || ""
+            };
+          }
+        }
+      } else if (tg.t === "TXF_YAHOO") {
+        // 解析 Yahoo 奇摩股市 WTX& 頁面內嵌即時報價 JSON
+        const mYp = txt.match(/"symbol":"WTX&"[\s\S]{0,1200}?"price":\{"raw":([\d.]+)/) ||
+                    txt.match(/"regularMarketPrice":\{"raw":([\d.]+)/);
+        const mYc = txt.match(/"symbol":"WTX&"[\s\S]{0,1200}?"change":\{"raw":(-?[\d.]+)/) ||
+                    txt.match(/"regularMarketChange":\{"raw":(-?[\d.]+)/);
+        const mYpct = txt.match(/"symbol":"WTX&"[\s\S]{0,1200}?"changePercent":\{"raw":(-?[\d.]+)/) ||
+                      txt.match(/"regularMarketChangePercent":\{"raw":(-?[\d.]+)/);
+        const mYhi = txt.match(/"regularMarketDayHigh":\{"raw":([\d.]+)/);
+        const mYlo = txt.match(/"regularMarketDayLow":\{"raw":([\d.]+)/);
+        if (mYp) {
+          const yp = _num(mYp[1]);
+          if (!isNaN(yp) && yp > 1000) {
+            const yc = mYc ? _num(mYc[1]) : 0;
+            const ypct = mYpct ? _num(mYpct[1]) : 0;
+            txfParsed[4] = {
+              price: Math.round(yp),
+              change: isNaN(yc) ? 0 : Math.round(yc),
+              pct: isNaN(ypct) ? 0 : +ypct.toFixed(2),
+              high: mYhi && _num(mYhi[1]) > 1000 ? Math.round(_num(mYhi[1])) : Math.round(yp),
+              low: mYlo && _num(mYlo[1]) > 1000 ? Math.round(_num(mYlo[1])) : Math.round(yp),
               sessionTag: tg.sessionTag || ""
             };
           }
@@ -1208,6 +1241,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       }
     }
     if (txfParsed[3]) q["TXF"] = txfParsed[3];
+    else if (txfParsed[4]) q["TXF"] = txfParsed[4];
   }
 
   // 富果官方即時行情優先覆寫台股與加權指數，未設定或限流時自動由證交所 MIS／鉅亨網無縫接手
@@ -1546,7 +1580,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v1.8",
+      service: "每日股市&ETF Cloudflare Worker v2.0",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

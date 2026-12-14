@@ -2259,9 +2259,9 @@
             <button id="btn-chu-toggle-more" type="button" aria-expanded="false" class="w-full py-2 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-slate-800 text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 transition cursor-pointer">
               <span id="chu-toggle-label">▼ 展開其餘 ${restList.length} 檔推薦標的（#3 ～ #${combined.length}）</span>
             </button>
-            <div id="chu-more-wrap" class="hidden grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-2.5">`;
+            <div id="chu-more-wrap" class="hidden mt-2.5" style="display:none"><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">`;
           restList.forEach((entry, i) => { out += renderCard(entry.item, i + 2, entry.isWatch); });
-          out += "</div></div>";
+          out += "</div></div></div>";
         }
       }
 
@@ -2275,8 +2275,9 @@
       if (toggleBtn && moreWrap && toggleLbl) {
         const restCount = Math.max(0, combined.length - 2);
         toggleBtn.addEventListener("click", () => {
-          const willOpen = moreWrap.classList.contains("hidden");
+          const willOpen = moreWrap.classList.contains("hidden") || moreWrap.style.display === "none";
           moreWrap.classList.toggle("hidden", !willOpen);
+          moreWrap.style.display = willOpen ? "block" : "none";
           toggleBtn.setAttribute("aria-expanded", String(willOpen));
           toggleLbl.textContent = willOpen
             ? `▲ 收合其餘 ${restCount} 檔推薦標的`

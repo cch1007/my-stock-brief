@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self';" />
   <title>每日股市&amp;ETF最新資訊</title>
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2151,6 +2151,124 @@
       document.getElementById("kd-modal").classList.remove("hidden");
       requestAnimationFrame(() => loadAndRenderKline(stk));
       refreshIcons();
+    }
+
+    // ========== v13 朱家泓多頭買進雷達邏輯（位於主股匯區塊，與 K 線圖共用狀態） ==========
+    let lastChuSignalsMap = {};
+    function openKdModalForChuSignal(sym) {
+      const sig = lastChuSignalsMap[sym];
+      if (!sig) return;
+      const existing = stocks.find((s) => s.symbol === sig.symbol && s.market === sig.market);
+      const stkObj = existing || {
+        id: "chu-" + sig.symbol,
+        symbol: sig.symbol,
+        name: sig.name,
+        market: sig.market,
+        price: sig.price,
+        stopPrice: sig.stopLoss,
+        targetPrice: 0,
+        avgCost: 0,
+        ma5: sig.ma5,
+        ma20: sig.ma20,
+        ma60: sig.ma60,
+        k9: sig.k9,
+        d9: sig.d9
+      };
+      bindKlineControlsOnce();
+      klineState.stockId = stkObj.id;
+      klineState.activeStock = stkObj;
+      document.getElementById("kd-modal-title").textContent = `${stkObj.symbol} ${stkObj.name} 專業 K 線圖（朱家泓 ${sig.score}分）`;
+      document.getElementById("kd-modal-sub").textContent = `型態：${sig.pattern}・停損參考 ${sig.stopLoss}（紅K低 ${sig.barLow}／20MA ${sig.ma20}）・K9/D9 ${sig.k9}/${sig.d9}`;
+      document.getElementById("kd-modal").classList.remove("hidden");
+      requestAnimationFrame(() => loadAndRenderKline(stkObj));
+      refreshIcons();
+    }
+
+    function renderChuRadar(data) {
+      const box = document.getElementById("chu-radar-results");
+      const meta = document.getElementById("chu-scan-meta");
+      if (!box) return;
+      if (meta && data.updatedAt) {
+        meta.textContent = `已掃描 ${data.scannedCount || 0} 檔・${data.updatedAt}`;
+      }
+      lastChuSignalsMap = {};
+      const buys = Array.isArray(data.buySignals) ? data.buySignals : [];
+      const watches = Array.isArray(data.watchSignals) ? data.watchSignals : [];
+      [...buys, ...watches].forEach((s) => { lastChuSignalsMap[s.symbol] = s; });
+
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+      let out = "";
+      if (buys.length) {
+        out += '<div class="text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-2">⭐ 強力買進推薦（≥ 75 分・符合朱家泓四大金剛多頭買點）</div>';
+        out += '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 mb-3">';
+        buys.forEach((s) => {
+          const cur = s.market === "US" ? "$" : "";
+          const pctCls = s.chgPct >= 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400";
+          const sign = s.chgPct >= 0 ? "+" : "";
+          const tagsHtml = (s.tags || []).map((t) => `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">${esc(t)}</span>`).join("");
+          out += `<div class="rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 p-3 flex flex-col justify-between gap-2 shadow-xs">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(s.symbol)} ${esc(s.name)}</span>
+                  <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white">${s.score}分</span>
+                </div>
+                <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">${esc(s.pattern)}</div>
+              </div>
+              <div class="text-right">
+                <div class="font-extrabold text-sm text-slate-900 dark:text-white">${cur}${s.price}</div>
+                <div class="text-[11px] font-bold ${pctCls}">${sign}${s.chgPct}%</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+            <div class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5 flex flex-wrap justify-between gap-1">
+              <span>🛡️ 紀律停損：<b>${cur}${s.stopLoss}</b>（紅K低 ${cur}${s.barLow}）</span>
+              <span>🎯 5MA ${cur}${s.ma5} / 20MA ${cur}${s.ma20}</span>
+            </div>
+            <button type="button" data-chu-kline="${esc(s.symbol)}" class="w-full py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">📈 開啟專業 K 線圖檢視</button>
+          </div>`;
+        });
+        out += "</div>";
+      } else {
+        out += '<div class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">今日暫無達 75 分以上強力買進標的（朱家泓心法：條件未全到位時嚴守紀律、寧缺勿濫）。</div>';
+      }
+
+      if (watches.length) {
+        out += '<div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-1.5">👀 潛力觀察名單（60–74 分・站穩月線待放量突破）</div>';
+        out += '<div class="flex flex-wrap gap-1.5">';
+        watches.forEach((s) => {
+          const cur = s.market === "US" ? "$" : "";
+          out += `<button type="button" data-chu-kline="${esc(s.symbol)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 transition cursor-pointer">${esc(s.symbol)} ${esc(s.name)} ${cur}${s.price}｜${esc(s.pattern)}（${s.score}分）</button>`;
+        });
+        out += "</div>";
+      }
+      box.innerHTML = out;
+      box.querySelectorAll("[data-chu-kline]").forEach((btn) => {
+        btn.addEventListener("click", () => openKdModalForChuSignal(btn.getAttribute("data-chu-kline")));
+      });
+    }
+
+    const btnChuScan = document.getElementById("btn-chu-scan");
+    if (btnChuScan) {
+      btnChuScan.addEventListener("click", async () => {
+        const activeGasUrl = (gasBridgeUrl || (window.__appHub && window.__appHub.getGasUrl ? window.__appHub.getGasUrl() : "") || "").trim();
+        if (!activeGasUrl) { showToast("請先於右上角「同步設定」填入 GAS 端點網址"); return; }
+        btnChuScan.disabled = true;
+        btnChuScan.textContent = "⏳ 掃描 30 檔技術線型中...";
+        try {
+          const extraParam = stocks.slice(0, 15).map((s) => `${encodeURIComponent(s.symbol)}:${encodeURIComponent(s.market || "TW")}:${encodeURIComponent(s.name || s.symbol)}`).join(",");
+          const sep = activeGasUrl.includes("?") ? "&" : "?";
+          const resp = await fetchJsonWithTimeout(`${activeGasUrl}${sep}mode=chu_scan&extra=${extraParam}`, 28000);
+          if (!resp || !resp.ok) throw new Error("GAS 尚未部署 v13 新版本或連線逾時");
+          renderChuRadar(resp);
+          showToast(`朱家泓雷達掃描完成：${(resp.buySignals || []).length} 檔強力買進`);
+        } catch (err) {
+          showToast(`掃描失敗：${err.message}`);
+        } finally {
+          btnChuScan.disabled = false;
+          btnChuScan.textContent = "🔍 立即掃描買進訊號";
+        }
+      });
     }
 
     // ========== 核心引擎：10 秒即時報價 ＋ 每日動態全量同步（含新聞／籌碼／技術線圖） ==========
@@ -5080,124 +5198,6 @@
         }
       });
     }
-    // ========== v13 朱家泓多頭買進雷達邏輯 ==========
-    let lastChuSignalsMap = {};
-    function openKdModalForChuSignal(sym) {
-      const sig = lastChuSignalsMap[sym];
-      if (!sig) return;
-      const existing = stocks.find((s) => s.symbol === sig.symbol && s.market === sig.market);
-      const stkObj = existing || {
-        id: 'chu-' + sig.symbol,
-        symbol: sig.symbol,
-        name: sig.name,
-        market: sig.market,
-        price: sig.price,
-        stopPrice: sig.stopLoss,
-        targetPrice: 0,
-        avgCost: 0,
-        ma5: sig.ma5,
-        ma20: sig.ma20,
-        ma60: sig.ma60,
-        k9: sig.k9,
-        d9: sig.d9
-      };
-      bindKlineControlsOnce();
-      klineState.stockId = stkObj.id;
-      klineState.activeStock = stkObj;
-      document.getElementById("kd-modal-title").textContent = `${stkObj.symbol} ${stkObj.name} 專業 K 線圖（朱家泓 ${sig.score}分）`;
-      document.getElementById("kd-modal-sub").textContent = `型態：${sig.pattern}・停損參考 ${sig.stopLoss}（紅K低 ${sig.barLow}／20MA ${sig.ma20}）・K9/D9 ${sig.k9}/${sig.d9}`;
-      document.getElementById("kd-modal").classList.remove("hidden");
-      requestAnimationFrame(() => loadAndRenderKline(stkObj));
-      refreshIcons();
-    }
-
-    function renderChuRadar(data) {
-      const box = document.getElementById('chu-radar-results');
-      const meta = document.getElementById('chu-scan-meta');
-      if (!box) return;
-      if (meta && data.updatedAt) {
-        meta.textContent = `已掃描 ${data.scannedCount || 0} 檔・${data.updatedAt}`;
-      }
-      lastChuSignalsMap = {};
-      const buys = Array.isArray(data.buySignals) ? data.buySignals : [];
-      const watches = Array.isArray(data.watchSignals) ? data.watchSignals : [];
-      [...buys, ...watches].forEach((s) => { lastChuSignalsMap[s.symbol] = s; });
-
-      const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-      let out = '';
-      if (buys.length) {
-        out += '<div class="text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-2">⭐ 強力買進推薦（≥ 75 分・符合朱家泓四大金剛多頭買點）</div>';
-        out += '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 mb-3">';
-        buys.forEach((s) => {
-          const cur = s.market === 'US' ? '$' : '';
-          const pctCls = s.chgPct >= 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400';
-          const sign = s.chgPct >= 0 ? '+' : '';
-          const tagsHtml = (s.tags || []).map((t) => `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">${esc(t)}</span>`).join('');
-          out += `<div class="rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 p-3 flex flex-col justify-between gap-2 shadow-xs">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-1.5">
-                  <span class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(s.symbol)} ${esc(s.name)}</span>
-                  <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white">${s.score}分</span>
-                </div>
-                <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">${esc(s.pattern)}</div>
-              </div>
-              <div class="text-right">
-                <div class="font-extrabold text-sm text-slate-900 dark:text-white">${cur}${s.price}</div>
-                <div class="text-[11px] font-bold ${pctCls}">${sign}${s.chgPct}%</div>
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-1">${tagsHtml}</div>
-            <div class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5 flex flex-wrap justify-between gap-1">
-              <span>🛡️ 紀律停損：<b>${cur}${s.stopLoss}</b>（紅K低 ${cur}${s.barLow}）</span>
-              <span>🎯 5MA ${cur}${s.ma5} / 20MA ${cur}${s.ma20}</span>
-            </div>
-            <button type="button" data-chu-kline="${esc(s.symbol)}" class="w-full py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">📈 開啟專業 K 線圖檢視</button>
-          </div>`;
-        });
-        out += '</div>';
-      } else {
-        out += '<div class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">今日暫無達 75 分以上強力買進標的（朱家泓心法：條件未全到位時嚴守紀律、寧缺勿濫）。</div>';
-      }
-
-      if (watches.length) {
-        out += '<div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-1.5">👀 潛力觀察名單（60–74 分・站穩月線待放量突破）</div>';
-        out += '<div class="flex flex-wrap gap-1.5">';
-        watches.forEach((s) => {
-          const cur = s.market === 'US' ? '$' : '';
-          out += `<button type="button" data-chu-kline="${esc(s.symbol)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 transition cursor-pointer">${esc(s.symbol)} ${esc(s.name)} ${cur}${s.price}｜${esc(s.pattern)}（${s.score}分）</button>`;
-        });
-        out += '</div>';
-      }
-      box.innerHTML = out;
-      box.querySelectorAll('[data-chu-kline]').forEach((btn) => {
-        btn.addEventListener('click', () => openKdModalForChuSignal(btn.getAttribute('data-chu-kline')));
-      });
-    }
-
-    const btnChuScan = document.getElementById('btn-chu-scan');
-    if (btnChuScan) {
-      btnChuScan.addEventListener('click', async () => {
-        const gasUrl = (typeof state !== 'undefined' && state.gasUrl) ? state.gasUrl : (localStorage.getItem('gasEndpointUrl') || '');
-        if (!gasUrl) { showToast('請先於設定中輸入 GAS 端點網址', 'warn'); return; }
-        btnChuScan.disabled = true;
-        btnChuScan.textContent = '⏳ 掃描 30 檔技術線型中...';
-        try {
-          const extraParam = stocks.slice(0, 15).map((s) => `${encodeURIComponent(s.symbol)}:${encodeURIComponent(s.market || 'TW')}:${encodeURIComponent(s.name || s.symbol)}`).join(',');
-          const sep = gasUrl.includes('?') ? '&' : '?';
-          const resp = await fetchJsonWithTimeout(`${gasUrl}${sep}mode=chu_scan&extra=${extraParam}`, 25000);
-          if (!resp || !resp.ok) throw new Error('GAS 尚未升級 v13 或回應逾時');
-          renderChuRadar(resp);
-          showToast(`朱家泓雷達掃描完成：${(resp.buySignals || []).length} 檔強力買進`, 'success');
-        } catch (err) {
-          showToast(`掃描失敗：${err.message}`, 'warn');
-        } finally {
-          btnChuScan.disabled = false;
-          btnChuScan.textContent = '🔍 立即掃描買進訊號';
-        }
-      });
-    }
-
     const btnTestChuAlert = document.getElementById('btn-test-chu-alert');
     if (btnTestChuAlert && alertMsg) {
       btnTestChuAlert.addEventListener('click', async () => {
@@ -5207,7 +5207,8 @@
         btnTestChuAlert.disabled = true;
         alertMsg.textContent = '正在掃描並發送朱家泓買進推薦測試推播...';
         try {
-          const extraArr = stocks.slice(0, 15).map((s) => ({ symbol: s.symbol, name: s.name, market: s.market }));
+          const briefStocks = (window.__appHub && typeof window.__appHub.exportBriefStocks === 'function') ? window.__appHub.exportBriefStocks() : [];
+          const extraArr = briefStocks.slice(0, 15).map((s) => ({ symbol: s.symbol, name: s.name, market: s.market }));
           const resp = await postToGas({ mode: 'test_chu_alert', syncKey: sk, extra: extraArr });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '推播失敗（請先儲存 Webhook／Token）');
           alertMsg.textContent = `朱家泓買進推薦測試推播成功！（已掃描 ${resp.scannedCount || 0} 檔，強力買進 ${resp.buyCount || 0} 檔）`;

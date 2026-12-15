@@ -1461,6 +1461,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ["taifexOa", { url: "https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate", opts: { headers: BASE_HEADERS } }],
         ["taifexFutDaily", { url: "https://openapi.taifex.com.tw/v1/DailyMarketReportFut", opts: { headers: BASE_HEADERS } }],
         ["finmind", { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=TX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }],
+        ["fmMtx", { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=MTX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }],
+        ["fmTmf", { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=TMF&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }],
         ["histock", { url: "https://histock.tw/stock/three.aspx?m=mg", opts: { headers: BASE_HEADERS } }],
         ["opop", { url: "https://opop.tw/margin-maintenance-ratio/", opts: { headers: BASE_HEADERS } }],
         ["blave", { url: "https://blave.org/studio/twstock/zh/market/margin", opts: { headers: BASE_HEADERS } }],
@@ -1671,7 +1673,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         try {
           const oaArr = JSON.parse((fMap.taifexOa && fMap.taifexOa.text) || "[]");
           if (Array.isArray(oaArr)) {
-            const row = oaArr.find((r) => /臺股期貨|TXF/.test(String(r["商品名稱"] || r.ContractCode || "")) && /外資/.test(String(r["身分別"] || r.Identity || "")));
+            const row = oaArr.find((r) => /臺股期貨|TXF/.test(String(r["商品名稱"] || r.ContractCode || "")) && /外資/.test(String(r.Item || r["身分別"] || r.Identity || "")));
             if (row) {
               const netV = _num(row["未平倉餘額多空淨額口數"] ?? row["多空未平倉淨額口數"] ?? row.NetOpenInterest);
               const chgV = _num(row["多空交易淨額口數"] ?? row.NetTradingVolume ?? 0);
@@ -1715,7 +1717,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           chips.foreignOiChange = oiCands[0].chg;
           chips.foreignOiSource = oiCands[0].src;
         }
-        // v4.9：優先使用期交所官方 OpenAPI JSON 精算小台(MTX)與微台(TMF)散戶多空比 = (-三大法人未平倉淨額 / 全市場未平倉口數) × 100%
+        // v4.10：精算小台(MTX)與微台(TMF)散戶多空比（期交所 OpenAPI 修正 r.Item 欄位 + 動態欄位比對 + FinMind MTX/TMF 雙源備援）
         try {
           const oaArr2 = JSON.parse((fMap.taifexOa && fMap.taifexOa.text) || "[]");
           const futDailyArr = JSON.parse((fMap.taifexFutDaily && fMap.taifexFutDaily.text) || "[]");
@@ -1725,35 +1727,93 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               const code = String(r.Contract || r["契約"] || "").trim().toUpperCase();
               if (code !== "MTX" && code !== "TMF") return;
               const cm = String(r["ContractMonth(Week)"] || r.ContractMonth || r["到期月份(週別)"] || "").trim();
-              if (cm.includes("/")) return; // 排除價差單
+              if (cm.includes("/")) return;
               const sess = String(r.TradingSession || r["交易時段"] || "");
-              if (sess && /after|盤後/i.test(sess)) return; // 只取一般交易時段收盤未平倉
+              if (sess && /after|盤後/i.test(sess)) return;
               const oi = _num(r.OpenInterest ?? r["未沖銷契約數"]);
               if (!isNaN(oi) && oi > 0) totalOiByCode[code] = (totalOiByCode[code] || 0) + oi;
             });
           }
+          const _pickVal = (obj, exactKeys, regex) => {
+            for (const k of exactKeys) {
+              if (obj[k] !== undefined && obj[k] !== "") {
+                const v = _num(obj[k]);
+                if (!isNaN(v)) return v;
+              }
+            }
+            for (const k of Object.keys(obj)) {
+              if (/amount|value|金額|千元/i.test(k)) continue;
+              if (regex.test(k)) {
+                const v = _num(obj[k]);
+                if (!isNaN(v)) return v;
+              }
+            }
+            return NaN;
+          };
           const _calcOaRetail = (code, nameRe) => {
             if (!Array.isArray(oaArr2) || !oaArr2.length) return null;
-            const rows = oaArr2.filter((r) => nameRe.test(String(r["商品名稱"] || r.ContractCode || "")) && /外資|投信|自營/.test(String(r["身分別"] || r.Identity || "")));
+            const rows = oaArr2.filter((r) => nameRe.test(String(r.ContractCode || r["商品名稱"] || "")) && /外資|投信|自營/.test(String(r.Item || r["身分別"] || r.Identity || "")));
             if (!rows.length) return null;
-            let instNet = 0, instGross = 0;
+            let instNet = 0, instGross = 0, gotAny = false;
             rows.forEach((r) => {
-              const netV = _num(r["未平倉餘額多空淨額口數"] ?? r["多空未平倉淨額口數"] ?? r.NetOpenInterest);
-              const longV = _num(r["未平倉餘額多方口數"] ?? r["多方未平倉口數"] ?? r.LongOpenInterest ?? 0);
-              const shortV = _num(r["未平倉餘額空方口數"] ?? r["空方未平倉口數"] ?? r.ShortOpenInterest ?? 0);
-              if (!isNaN(netV)) instNet += netV;
+              const longV = _pickVal(r, ["OpenInterestLongLot", "LongOpenInterest", "未平倉餘額多方口數", "多方未平倉口數"], /(?:open.*interest.*long|long.*open.*interest|未平倉.*多方.*口)/i);
+              const shortV = _pickVal(r, ["OpenInterestShortLot", "ShortOpenInterest", "未平倉餘額空方口數", "空方未平倉口數"], /(?:open.*interest.*short|short.*open.*interest|未平倉.*空方.*口)/i);
+              let netV = _pickVal(r, ["OpenInterestNetLot", "NetOpenInterest", "OpenInterestDiffLot", "未平倉餘額多空淨額口數", "多空未平倉淨額口數"], /(?:open.*interest.*(?:net|diff)|(?:net|diff).*open.*interest|未平倉.*淨額.*口)/i);
+              if (isNaN(netV) && !isNaN(longV) && !isNaN(shortV)) netV = longV - shortV;
+              if (!isNaN(netV)) { instNet += netV; gotAny = true; }
               if (!isNaN(longV)) instGross += Math.abs(longV);
               if (!isNaN(shortV)) instGross += Math.abs(shortV);
             });
+            if (!gotAny) return null;
             const mktOi = totalOiByCode[code] || (instGross > 0 ? instGross * 0.65 : 0);
             if (mktOi <= 0) return null;
             const ratio = +((-instNet / mktOi) * 100).toFixed(2);
             return (ratio >= -100 && ratio <= 100) ? ratio : null;
           };
+          const _calcFmRetail = (code, fmRes) => {
+            try {
+              const fmJ = JSON.parse((fmRes && fmRes.text) || "{}");
+              const arr = Array.isArray(fmJ.data) ? fmJ.data : [];
+              if (!arr.length) return null;
+              let latestDate = "";
+              arr.forEach((r) => { const d = String(r.date || "").slice(0, 10); if (d > latestDate) latestDate = d; });
+              if (!latestDate) return null;
+              let instNet = 0, instGross = 0, gotAny = false;
+              arr.filter((r) => String(r.date || "").slice(0, 10) === latestDate).forEach((r) => {
+                const lOi = _num(r.long_open_interest_balance_volume);
+                const sOi = _num(r.short_open_interest_balance_volume);
+                if (!isNaN(lOi) && !isNaN(sOi)) {
+                  instNet += (lOi - sOi);
+                  instGross += Math.abs(lOi) + Math.abs(sOi);
+                  gotAny = true;
+                }
+              });
+              if (!gotAny) return null;
+              const mktOi = totalOiByCode[code] || (instGross > 0 ? instGross * 0.65 : 0);
+              if (mktOi <= 0) return null;
+              const ratio = +((-instNet / mktOi) * 100).toFixed(2);
+              return (ratio >= -100 && ratio <= 100) ? ratio : null;
+            } catch (_) { return null; }
+          };
+
           const oaMtx = _calcOaRetail("MTX", /小型臺指|MTX/i);
-          if (typeof oaMtx === "number") sentiment.retailRatio = oaMtx;
+          const fmMtxV = typeof oaMtx === "number" ? oaMtx : _calcFmRetail("MTX", fMap.fmMtx);
+          if (typeof fmMtxV === "number") sentiment.retailRatio = fmMtxV;
+
           const oaTmf = _calcOaRetail("TMF", /微型臺指|TMF/i);
-          if (typeof oaTmf === "number") sentiment.microRetailRatio = oaTmf;
+          const fmTmfV = typeof oaTmf === "number" ? oaTmf : _calcFmRetail("TMF", fMap.fmTmf);
+          if (typeof fmTmfV === "number") sentiment.microRetailRatio = fmTmfV;
+
+          if (wantDebug) {
+            sentiment.retailDebug = {
+              oaStatus: fMap.taifexOa ? fMap.taifexOa.status : 0,
+              oaKeys: Array.isArray(oaArr2) && oaArr2[0] ? Object.keys(oaArr2[0]) : [],
+              totalOiByCode,
+              oaMtx, oaTmf,
+              fmMtxOk: !!(fMap.fmMtx && fMap.fmMtx.ok),
+              fmTmfOk: !!(fMap.fmTmf && fMap.fmTmf.ok)
+            };
+          }
         } catch (_) {}
 
         // 備援 2：玩股網 HTML + 期交所 HTML
@@ -2055,7 +2115,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.9",
+      service: "每日股市&ETF Cloudflare Worker v4.10",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

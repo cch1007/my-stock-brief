@@ -1480,7 +1480,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       // v3.6：17 路並行抓取（含鉅亨網即時快訊與已驗證籌碼／維持率來源，已移除 4 個無效 SPA 頁）
       const fullReqEntries = [
         ["bfi", { url: "https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", opts: { headers: BASE_HEADERS } }],
-        ["margn", { url: "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json", opts: { headers: BASE_HEADERS } }],
+        ["margn", { url: "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?selectType=ALL&response=json", opts: { headers: BASE_HEADERS } }],
         ["moneydj", { url: "https://kgieworld.moneydj.com/z/ze/zej/zej.djhtm", opts: { headers: BASE_HEADERS, _decodeBig5: true } }],
         ["taifexFut", { url: "https://www.taifex.com.tw/cht/3/futContractsDate", opts: { headers: BASE_HEADERS } }],
         ["taifexPc", { url: "https://www.taifex.com.tw/cht/3/pcRatio", opts: { headers: BASE_HEADERS } }],
@@ -2249,7 +2249,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.16",
+      service: "每日股市&ETF Cloudflare Worker v4.17",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

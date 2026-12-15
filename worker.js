@@ -1459,6 +1459,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ["wgRetail", { url: "https://www.wantgoo.com/futures/retail-indicator/wmt&", opts: { headers: BASE_HEADERS } }],
         ["wearn", { url: "https://stock.wearn.com/taifexphoto.asp", opts: { headers: BASE_HEADERS, _decodeBig5: true } }],
         ["taifexOa", { url: "https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate", opts: { headers: BASE_HEADERS } }],
+        ["taifexFutDaily", { url: "https://openapi.taifex.com.tw/v1/DailyMarketReportFut", opts: { headers: BASE_HEADERS } }],
         ["finmind", { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=TX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }],
         ["histock", { url: "https://histock.tw/stock/three.aspx?m=mg", opts: { headers: BASE_HEADERS } }],
         ["opop", { url: "https://opop.tw/margin-maintenance-ratio/", opts: { headers: BASE_HEADERS } }],
@@ -1714,14 +1715,58 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           chips.foreignOiChange = oiCands[0].chg;
           chips.foreignOiSource = oiCands[0].src;
         }
+        // v4.9：優先使用期交所官方 OpenAPI JSON 精算小台(MTX)與微台(TMF)散戶多空比 = (-三大法人未平倉淨額 / 全市場未平倉口數) × 100%
         try {
-          const wgHtml = fMap.wgRetail.text || "";
-          const wgM = wgHtml.match(/20\d{2}\/\d{1,2}\/\d{1,2}[\s\S]{0,400}?(-?\d{1,2}\.\d{1,2})\s*%/);
-          if (wgM) {
-            const wr = parseFloat(wgM[1]);
-            if (!isNaN(wr) && wr >= -100 && wr <= 100) sentiment.retailRatio = +wr.toFixed(2);
+          const oaArr2 = JSON.parse((fMap.taifexOa && fMap.taifexOa.text) || "[]");
+          const futDailyArr = JSON.parse((fMap.taifexFutDaily && fMap.taifexFutDaily.text) || "[]");
+          const totalOiByCode = {};
+          if (Array.isArray(futDailyArr)) {
+            futDailyArr.forEach((r) => {
+              const code = String(r.Contract || r["契約"] || "").trim().toUpperCase();
+              if (code !== "MTX" && code !== "TMF") return;
+              const cm = String(r["ContractMonth(Week)"] || r.ContractMonth || r["到期月份(週別)"] || "").trim();
+              if (cm.includes("/")) return; // 排除價差單
+              const sess = String(r.TradingSession || r["交易時段"] || "");
+              if (sess && /after|盤後/i.test(sess)) return; // 只取一般交易時段收盤未平倉
+              const oi = _num(r.OpenInterest ?? r["未沖銷契約數"]);
+              if (!isNaN(oi) && oi > 0) totalOiByCode[code] = (totalOiByCode[code] || 0) + oi;
+            });
           }
+          const _calcOaRetail = (code, nameRe) => {
+            if (!Array.isArray(oaArr2) || !oaArr2.length) return null;
+            const rows = oaArr2.filter((r) => nameRe.test(String(r["商品名稱"] || r.ContractCode || "")) && /外資|投信|自營/.test(String(r["身分別"] || r.Identity || "")));
+            if (!rows.length) return null;
+            let instNet = 0, instGross = 0;
+            rows.forEach((r) => {
+              const netV = _num(r["未平倉餘額多空淨額口數"] ?? r["多空未平倉淨額口數"] ?? r.NetOpenInterest);
+              const longV = _num(r["未平倉餘額多方口數"] ?? r["多方未平倉口數"] ?? r.LongOpenInterest ?? 0);
+              const shortV = _num(r["未平倉餘額空方口數"] ?? r["空方未平倉口數"] ?? r.ShortOpenInterest ?? 0);
+              if (!isNaN(netV)) instNet += netV;
+              if (!isNaN(longV)) instGross += Math.abs(longV);
+              if (!isNaN(shortV)) instGross += Math.abs(shortV);
+            });
+            const mktOi = totalOiByCode[code] || (instGross > 0 ? instGross * 0.65 : 0);
+            if (mktOi <= 0) return null;
+            const ratio = +((-instNet / mktOi) * 100).toFixed(2);
+            return (ratio >= -100 && ratio <= 100) ? ratio : null;
+          };
+          const oaMtx = _calcOaRetail("MTX", /小型臺指|MTX/i);
+          if (typeof oaMtx === "number") sentiment.retailRatio = oaMtx;
+          const oaTmf = _calcOaRetail("TMF", /微型臺指|TMF/i);
+          if (typeof oaTmf === "number") sentiment.microRetailRatio = oaTmf;
         } catch (_) {}
+
+        // 備援 2：玩股網 HTML + 期交所 HTML
+        if (typeof sentiment.retailRatio !== "number") {
+          try {
+            const wgHtml = (fMap.wgRetail && fMap.wgRetail.text) || "";
+            const wgM = wgHtml.match(/20\d{2}\/\d{1,2}\/\d{1,2}[\s\S]{0,400}?(-?\d{1,2}\.\d{1,2})\s*%/);
+            if (wgM) {
+              const wr = parseFloat(wgM[1]);
+              if (!isNaN(wr) && wr >= -100 && wr <= 100) sentiment.retailRatio = +wr.toFixed(2);
+            }
+          } catch (_) {}
+        }
         if (typeof sentiment.retailRatio !== "number") {
           const mtxM = tfHtml.match(/小型臺指期貨[\s\S]{0,4500}/i);
           if (mtxM) {
@@ -1734,15 +1779,16 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             if (oiGross > 0) sentiment.retailRatio = +((-netSum / (oiGross * 0.65)) * 100).toFixed(2);
           }
         }
-        // v4.8：微台指（TMF）散戶多空比（玩股網主源 + 期交所微型臺指備援）
-        try {
-          const wgMicroHtml = (fMap.wgMicroRetail && fMap.wgMicroRetail.text) || "";
-          const wgMM = wgMicroHtml.match(/20\d{2}\/\d{1,2}\/\d{1,2}[\s\S]{0,400}?(-?\d{1,2}\.\d{1,2})\s*%/);
-          if (wgMM) {
-            const mr = parseFloat(wgMM[1]);
-            if (!isNaN(mr) && mr >= -100 && mr <= 100) sentiment.microRetailRatio = +mr.toFixed(2);
-          }
-        } catch (_) {}
+        if (typeof sentiment.microRetailRatio !== "number") {
+          try {
+            const wgMicroHtml = (fMap.wgMicroRetail && fMap.wgMicroRetail.text) || "";
+            const wgMM = wgMicroHtml.match(/20\d{2}\/\d{1,2}\/\d{1,2}[\s\S]{0,400}?(-?\d{1,2}\.\d{1,2})\s*%/);
+            if (wgMM) {
+              const mr = parseFloat(wgMM[1]);
+              if (!isNaN(mr) && mr >= -100 && mr <= 100) sentiment.microRetailRatio = +mr.toFixed(2);
+            }
+          } catch (_) {}
+        }
         if (typeof sentiment.microRetailRatio !== "number") {
           const tmfM = tfHtml.match(/微型臺指期貨[\s\S]{0,4500}/i);
           if (tmfM) {
@@ -2009,7 +2055,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.8",
+      service: "每日股市&ETF Cloudflare Worker v4.9",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

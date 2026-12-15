@@ -44,7 +44,7 @@
     html[data-font="sm"] { font-size: 15.5px; }
     html[data-font="lg"] { font-size: 19px; }
 
-    /* v18.4 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
+    /* v18.5 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
     .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.82rem !important; line-height: 1.35 !important; }
     .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.88rem !important; line-height: 1.4 !important; }
     .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.97rem !important; line-height: 1.45 !important; }
@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.4 · 精簡優化與即時快訊版">v18.4</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.5 · 精簡優化與即時快訊版">v18.5</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2552,6 +2552,10 @@
       marketIndices.forEach((idx) => {
         const q = quotes[idx.symbol];
         if (q && typeof q.price === "number" && q.price > 0) {
+          // 台指期日盤／夜盤切換時重置盤別時間鎖，避免 15:00 切換夜盤被日盤時間戳擋下
+          if (idx.symbol === "TXF" && q.sessionTag && idx._txfSess && idx._txfSess !== q.sessionTag) {
+            idx._mktTs = 0;
+          }
           // 雙重單調時間鎖：優先比對交易所真實成交時間 (mktTs)，再比對抓取時間 (fetchedAt)，拒絕任何延遲舊價
           if (typeof q.mktTs === "number" && q.mktTs > 0 && typeof idx._mktTs === "number" && q.mktTs < idx._mktTs) {
             return;
@@ -2559,6 +2563,7 @@
           if (typeof q.fetchedAt === "number" && q.fetchedAt > 0 && typeof idx._fetchedAt === "number" && q.fetchedAt < idx._fetchedAt) {
             return;
           }
+          if (idx.symbol === "TXF" && q.sessionTag) idx._txfSess = q.sessionTag;
           if (typeof q.mktTs === "number" && q.mktTs > 0) idx._mktTs = q.mktTs;
           const np = Number(q.price.toFixed(2));
           idx.price = np;
@@ -3249,7 +3254,7 @@
           }
         },
         updateQuote: () => {
-          // v18.4：自選股報價統一由主引擎 5 秒單一通道更新，停用 ETF 圖鑑背景分頁覆寫，徹底根治雙計時器互搶覆蓋
+          // v18.5：自選股報價統一由主引擎 5 秒單一通道更新，停用 ETF 圖鑑背景分頁覆寫，徹底根治雙計時器互搶覆蓋
         }
       });
     }

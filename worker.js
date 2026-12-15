@@ -874,7 +874,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   const fugleStockKeys = [], needFugleTxf = [];
   const usEquitySyms = [];
 
-  // v4.4 方案 B 三專線極速分流（零跨源打架、零單節點快取、交易所成交時間 mktTs 保護）：
+  // v4.5 方案 B 三專線極速分流（含富果期貨夜盤 session=afterhours）（零跨源打架、零單節點快取、交易所成交時間 mktTs 保護）：
   // 專線 1 (lane=market): 台灣加權(^TWII) + 台指期(TXF1!) 純走富果 (5s)，韓股走 Naver，總經走 Yahoo
   // 專線 2 (lane=watchlist): 台股自選純走鉅亨網批次 (5s 極速，0 耗富果額度)，美股自選純走 Yahoo
   // 專線 3 (lane=etf): ETF 圖鑑純走鉅亨網批次 (0 消耗富果額度)
@@ -894,8 +894,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
     if (mf.isTxfOpen && us.includes("TXF")) {
       if (canUseFugle && !_fugleFutUnsupported) {
+        // 富果期貨夜盤（15:00-05:00）必須明確帶入 session=afterhours，否則會回傳已收盤的日盤舊資料
+        const txfSessParam = mf.isTxfNight ? "session=afterhours&" : "";
         reqs.push({
-          url: "https://api.fugle.tw/marketdata/v1.0/futopt/intraday/quote/" + encodeURIComponent("TXF1!") + "?_=" + Date.now(),
+          url: "https://api.fugle.tw/marketdata/v1.0/futopt/intraday/quote/" + encodeURIComponent("TXF1!") + "?" + txfSessParam + "_=" + Date.now(),
           opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
           timeoutMs: 2400
         });
@@ -1050,10 +1052,11 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } else if (tg.t === "FUGLE_TXF") {
         if (resItem.status === 429) { _fugleSkipUntil = Date.now() + 60000; continue; }
-        if (resItem.status === 401 || resItem.status === 403 || resItem.status === 404) {
+        if (resItem.status === 401 || resItem.status === 403) {
           _fugleFutUnsupported = true;
           continue;
         }
+        if (resItem.status === 404) continue;
         if (!resItem.ok || !txt) continue;
         const fj = JSON.parse(txt);
         const fp = _num(fj.lastPrice ?? fj.closePrice ?? (fj.lastTrade && fj.lastTrade.price));
@@ -1884,7 +1887,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.4",
+      service: "每日股市&ETF Cloudflare Worker v4.5",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

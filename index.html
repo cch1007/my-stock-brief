@@ -44,7 +44,7 @@
     html[data-font="sm"] { font-size: 15.5px; }
     html[data-font="lg"] { font-size: 19px; }
 
-    /* v17.5 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
+    /* v17.6 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
     .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.82rem !important; line-height: 1.35 !important; }
     .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.88rem !important; line-height: 1.4 !important; }
     .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.97rem !important; line-height: 1.45 !important; }
@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v17.5 · 精簡優化與即時快訊版">v17.5</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v17.6 · 精簡優化與即時快訊版">v17.6</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -842,6 +842,7 @@
           <button type="button" data-koverlay="ma20" class="kline-ov-btn px-2 py-1 rounded-lg border border-sky-400/50 bg-sky-500/15 text-sky-600 dark:text-sky-300 cursor-pointer">MA20</button>
           <button type="button" data-koverlay="ma60" class="kline-ov-btn px-2 py-1 rounded-lg border border-orange-400/50 bg-orange-500/15 text-orange-600 dark:text-orange-300 cursor-pointer">MA60</button>
           <button type="button" data-koverlay="bb" class="kline-ov-btn px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 opacity-40 cursor-pointer">布林通道</button>
+          <button type="button" data-koverlay="chu" class="kline-ov-btn px-2 py-1 rounded-lg border border-rose-400/60 bg-rose-500/15 text-rose-600 dark:text-rose-300 cursor-pointer">🎯 朱家泓買賣</button>
         </div>
 
         <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl">
@@ -854,6 +855,11 @@
       <!-- 十字游標即時 OHLCV 讀數列 -->
       <div id="kline-ohlc-bar" class="mb-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 text-[11px] sm:text-xs font-mono tabular-nums flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 dark:text-slate-300">
         <span>移動滑鼠或長按 K 棒查看開高低收與成交量</span>
+      </div>
+
+      <!-- 朱家泓技術分析買進／賣出／停損建議點位列 -->
+      <div id="kline-chu-bar" class="mb-2 px-2.5 py-2 rounded-xl bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200/70 dark:border-rose-900/50 text-[11px] sm:text-xs flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span class="font-bold text-rose-600 dark:text-rose-300">🎯 朱家泓買賣點位計算中…</span>
       </div>
 
       <!-- 主圖：專業 K 線＋均線＋布林＋成交量 -->
@@ -1821,7 +1827,7 @@
       stockId: null,
       period: "1d",
       subInd: "kd",
-      overlays: { ma5: true, ma10: true, ma20: true, ma60: true, bb: false },
+      overlays: { ma5: true, ma10: true, ma20: true, ma60: true, bb: false, chu: true },
       barsCache: {},
       chart: null,
       ro: null,
@@ -1942,6 +1948,142 @@
       `;
     }
 
+    function calcChuChartSignals(bars, ind) {
+      const n = bars.length;
+      if (!bars || n < 22) return null;
+      const ma5Map = Object.fromEntries(ind.ma5.map((x) => [x.time, x.value]));
+      const ma10Map = Object.fromEntries(ind.ma10.map((x) => [x.time, x.value]));
+      const ma20Map = Object.fromEntries(ind.ma20.map((x) => [x.time, x.value]));
+      const ma60Map = Object.fromEntries(ind.ma60.map((x) => [x.time, x.value]));
+
+      const markers = [];
+      let lastBuyIdx = -99, lastSellIdx = -99;
+      for (let i = 20; i < n; i++) {
+        const b = bars[i], p = bars[i - 1];
+        const m5 = ma5Map[b.t], m10 = ma10Map[b.t], m20 = ma20Map[b.t];
+        const pm5 = ma5Map[p.t], pm20 = ma20Map[p.t];
+        const m20Prev5 = i >= 25 ? ma20Map[bars[i - 5].t] : pm20;
+        if (!m5 || !m10 || !m20 || !pm20) continue;
+
+        const isRed = b.c > b.o;
+        const isBlack = b.c < b.o;
+        const bodyPct = b.o > 0 ? ((b.c - b.o) / b.o) * 100 : 0;
+        const chgPct = p.c > 0 ? ((b.c - p.c) / p.c) * 100 : 0;
+        const kNow = ind.kArr[i] ?? 50, dNow = ind.dArr[i] ?? 50;
+        const kPrev = ind.kArr[i - 1] ?? 50, dPrev = ind.dArr[i - 1] ?? 50;
+        const ma20Up = m20Prev5 ? m20 >= m20Prev5 : true;
+        const aboveMa20 = b.c > m20;
+
+        // 近期回檔檢查（前 1~5 根收黑或靠近均線）
+        let hadPullback = false;
+        for (let k = Math.max(0, i - 5); k < i; k++) {
+          const bk = bars[k], mk20 = ma20Map[bk.t] || m20;
+          if (bk.c < bk.o || Math.abs(bk.l - mk20) / mk20 <= 0.04) { hadPullback = true; break; }
+        }
+        // 近 12 日箱型高點
+        let boxHi = -Infinity, boxLo = Infinity;
+        for (let k = Math.max(0, i - 13); k < i; k++) {
+          if (bars[k].c > boxHi) boxHi = bars[k].c;
+          if (bars[k].l < boxLo) boxLo = bars[k].l;
+        }
+        const isBoxTight = boxLo > 0 && boxHi / boxLo <= 1.20;
+
+        const isBreakoutBuy = aboveMa20 && ma20Up && isRed && (bodyPct >= 0.8 || chgPct >= 1.5) && b.c > boxHi && isBoxTight;
+        const isPullbackBuy = aboveMa20 && ma20Up && isRed && (bodyPct >= 0.6 || chgPct >= 1.0) && b.c > p.h && hadPullback && b.c >= m5;
+        const isKdCrossBuy = isRed && kPrev <= dPrev && kNow > dNow && kNow < 72 && b.c > m5 && b.c > m10 && chgPct >= 0.8;
+
+        const isBreakMa20Sell = p.c >= pm20 && b.c < m20 && isBlack;
+        const isHighBreakMa5Sell = pm5 && p.c >= pm5 && m5 > m20 && b.c < m5 && b.c < p.l && isBlack && ((kPrev >= dPrev && kNow < dNow) || kNow >= 65);
+        const isBearRejectSell = m5 < m10 && m10 < m20 && isBlack && b.c < p.l && (p.h >= m10 * 0.99 || b.h >= m10 * 0.99);
+
+        if ((isBreakoutBuy || isPullbackBuy || isKdCrossBuy) && (i - lastBuyIdx >= 4)) {
+          const lbl = isBreakoutBuy ? "突破買" : (isPullbackBuy ? "回後買" : "轉強買");
+          markers.push({ time: b.t, position: "belowBar", color: "#ef4444", shape: "arrowUp", text: lbl });
+          lastBuyIdx = i;
+        } else if ((isBreakMa20Sell || isHighBreakMa5Sell || isBearRejectSell) && (i - lastSellIdx >= 4)) {
+          const lbl = isBreakMa20Sell ? "破20MA賣" : (isHighBreakMa5Sell ? "破5MA賣" : "遇壓賣");
+          markers.push({ time: b.t, position: "aboveBar", color: "#10b981", shape: "arrowDown", text: lbl });
+          lastSellIdx = i;
+        }
+      }
+
+      // 計算最新建議點位（買進參考、賣出／減碼參考、紀律停損）
+      const last = bars[n - 1];
+      const m5 = ma5Map[last.t] || last.c;
+      const m10 = ma10Map[last.t] || last.c;
+      const m20 = ma20Map[last.t] || last.c;
+      const m60 = ma60Map[last.t] || null;
+      const m20Prev = n >= 6 ? (ma20Map[bars[n - 6].t] || m20) : m20;
+      const ma20Up = m20 >= m20Prev;
+      const bullAlign = m5 > m10 && m10 > m20 && ma20Up;
+      const bearAlign = m5 < m10 && m10 < m20 && !ma20Up;
+
+      let hi10 = -Infinity, lo10 = Infinity, hi20 = -Infinity;
+      for (let k = Math.max(0, n - 10); k < n; k++) {
+        if (bars[k].h > hi10) hi10 = bars[k].h;
+        if (bars[k].l < lo10) lo10 = bars[k].l;
+      }
+      for (let k = Math.max(0, n - 20); k < n; k++) {
+        if (bars[k].h > hi20) hi20 = bars[k].h;
+      }
+
+      // 找最近一根紅K低點作為多頭停損參考
+      let lastRedLow = last.l;
+      for (let k = n - 1; k >= Math.max(0, n - 5); k--) {
+        if (bars[k].c > bars[k].o) { lastRedLow = bars[k].l; break; }
+      }
+
+      let trendText = "區間整理", trendCls = "bg-amber-500/15 text-amber-700 dark:text-amber-300";
+      let buyPrice, buyReason, sellPrice, sellReason, stopPrice, stopReason;
+
+      if (bullAlign || (last.c > m20 && ma20Up)) {
+        trendText = (bullAlign && m60 && m20 > m60) ? "四線多排" : (bullAlign ? "三線多排" : "多頭偏強");
+        trendCls = "bg-red-500/15 text-red-600 dark:text-red-400";
+        if (last.c > m5 * 1.02) {
+          buyPrice = +m5.toFixed(2);
+          buyReason = "回測 5MA 不破買點";
+        } else {
+          buyPrice = +Math.min(m5, Math.max(m10, m20)).toFixed(2);
+          buyReason = "5/10MA 支撐買點";
+        }
+        if (last.c >= hi20 * 0.985) {
+          sellPrice = +m5.toFixed(2);
+          sellReason = "跌破 5MA 短線獲利減碼";
+        } else {
+          sellPrice = +hi20.toFixed(2);
+          sellReason = "前高壓力獲利／觀察賣點";
+        }
+        stopPrice = +Math.min(lastRedLow, m20).toFixed(2);
+        stopReason = "紅K低點／月線 20MA 紀律停損";
+      } else if (bearAlign || (last.c < m20 && !ma20Up)) {
+        trendText = bearAlign ? "空頭排列" : "偏空整理";
+        trendCls = "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400";
+        buyPrice = +Math.max(m20, hi10).toFixed(2);
+        buyReason = "站上月線／突破轉強才買";
+        sellPrice = +Math.min(m10, m20).toFixed(2);
+        sellReason = "反彈遇 10/20MA 壓力減碼";
+        stopPrice = +lo10.toFixed(2);
+        stopReason = "近10日波段低點防守";
+      } else {
+        trendText = "均線糾結整理";
+        buyPrice = +Math.max(m20, hi10).toFixed(2);
+        buyReason = "帶量突破箱型轉強買點";
+        sellPrice = +hi20.toFixed(2);
+        sellReason = "箱頂前高壓力減碼點";
+        stopPrice = +Math.min(lo10, m20).toFixed(2);
+        stopReason = "箱底／月線防守停損";
+      }
+
+      return {
+        markers,
+        trendText,
+        trendCls,
+        buyPrice, buyReason,
+        sellPrice, sellReason,
+        stopPrice, stopReason
+      };
+    }
+
     function renderProKlineChart(stk, rawBars, sourceText) {
       const container = document.getElementById("kline-main-container");
       const badge = document.getElementById("kline-source-badge");
@@ -1993,6 +2135,30 @@
         }
         if (Number(stk.shares) > 0 && Number(stk.avgCost) > 0) {
           candleSeries.createPriceLine({ price: Number(stk.avgCost), color: "#3b82f6", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "均價" });
+        }
+
+        const chuSig = calcChuChartSignals(bars, ind);
+        const chuBar = document.getElementById("kline-chu-bar");
+        const curSym = stk.market === "US" ? "$" : "";
+        if (klineState.overlays.chu && chuSig) {
+          if (chuSig.markers.length) candleSeries.setMarkers(chuSig.markers);
+          candleSeries.createPriceLine({ price: chuSig.buyPrice, color: "#e11d48", lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: "朱買點" });
+          candleSeries.createPriceLine({ price: chuSig.sellPrice, color: "#059669", lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: "朱賣點" });
+          candleSeries.createPriceLine({ price: chuSig.stopPrice, color: "#d97706", lineWidth: 1.5, lineStyle: 3, axisLabelVisible: true, title: "朱停損" });
+          if (chuBar) {
+            chuBar.classList.remove("hidden");
+            chuBar.innerHTML = `
+              <span class="px-2 py-0.5 rounded-md font-extrabold ${chuSig.trendCls}">🎯 朱家泓：${chuSig.trendText}</span>
+              <span class="font-bold text-rose-600 dark:text-rose-400 tabular-nums">建議買點 ${curSym}${chuSig.buyPrice.toFixed(2)} <span class="font-normal text-slate-500 dark:text-slate-400">(${chuSig.buyReason})</span></span>
+              <span class="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">建議賣點 ${curSym}${chuSig.sellPrice.toFixed(2)} <span class="font-normal text-slate-500 dark:text-slate-400">(${chuSig.sellReason})</span></span>
+              <span class="font-bold text-amber-600 dark:text-amber-400 tabular-nums">紀律停損 ${curSym}${chuSig.stopPrice.toFixed(2)} <span class="font-normal text-slate-500 dark:text-slate-400">(${chuSig.stopReason})</span></span>
+            `;
+          }
+        } else if (chuBar) {
+          chuBar.classList.toggle("hidden", !klineState.overlays.chu);
+          if (klineState.overlays.chu) {
+            chuBar.innerHTML = `<span class="text-slate-500 dark:text-slate-400">🎯 K 線資料少於 22 根，暫無法計算朱家泓買賣建議點位</span>`;
+          }
         }
 
         const volSeries = chart.addHistogramSeries({

@@ -1463,6 +1463,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ["finmind", { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=TX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }],
         ["fmMtx", { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=MTX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }],
         ["fmTmf", { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=TMF&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }],
+        ["fmMtxDaily", { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesDaily&data_id=MTX&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }],
+        ["fmTmfDaily", { url: "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesDaily&data_id=TMF&start_date=" + fmStart, opts: { headers: BASE_HEADERS } }],
         ["histock", { url: "https://histock.tw/stock/three.aspx?m=mg", opts: { headers: BASE_HEADERS } }],
         ["opop", { url: "https://opop.tw/margin-maintenance-ratio/", opts: { headers: BASE_HEADERS } }],
         ["blave", { url: "https://blave.org/studio/twstock/zh/market/margin", opts: { headers: BASE_HEADERS } }],
@@ -1717,41 +1719,78 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           chips.foreignOiChange = oiCands[0].chg;
           chips.foreignOiSource = oiCands[0].src;
         }
-        // v4.10：精算小台(MTX)與微台(TMF)散戶多空比（期交所 OpenAPI 修正 r.Item 欄位 + 動態欄位比對 + FinMind MTX/TMF 雙源備援）
+        // v4.11：精算小台(MTX)與微台(TMF)散戶多空比（各資料源獨立 try/catch + FinMind 法人/日成交雙源為主 + 期交所 OpenAPI）
+        let oaArr2 = [], futDailyArr = [];
+        try { const parsed = JSON.parse((fMap.taifexOa && fMap.taifexOa.text) || "[]"); if (Array.isArray(parsed)) oaArr2 = parsed; } catch (_) {}
+        try { const parsed = JSON.parse((fMap.taifexFutDaily && fMap.taifexFutDaily.text) || "[]"); if (Array.isArray(parsed)) futDailyArr = parsed; } catch (_) {}
+
+        const totalOiByCode = {};
         try {
-          const oaArr2 = JSON.parse((fMap.taifexOa && fMap.taifexOa.text) || "[]");
-          const futDailyArr = JSON.parse((fMap.taifexFutDaily && fMap.taifexFutDaily.text) || "[]");
-          const totalOiByCode = {};
-          if (Array.isArray(futDailyArr)) {
-            futDailyArr.forEach((r) => {
-              const code = String(r.Contract || r["契約"] || "").trim().toUpperCase();
-              if (code !== "MTX" && code !== "TMF") return;
-              const cm = String(r["ContractMonth(Week)"] || r.ContractMonth || r["到期月份(週別)"] || "").trim();
-              if (cm.includes("/")) return;
-              const sess = String(r.TradingSession || r["交易時段"] || "");
-              if (sess && /after|盤後/i.test(sess)) return;
-              const oi = _num(r.OpenInterest ?? r["未沖銷契約數"]);
-              if (!isNaN(oi) && oi > 0) totalOiByCode[code] = (totalOiByCode[code] || 0) + oi;
+          futDailyArr.forEach((r) => {
+            const code = String(r.Contract || r["契約"] || "").trim().toUpperCase();
+            if (code !== "MTX" && code !== "TMF") return;
+            const cm = String(r["ContractMonth(Week)"] || r.ContractMonth || r["到期月份(週別)"] || "").trim();
+            if (cm.includes("/")) return;
+            const sess = String(r.TradingSession || r["交易時段"] || "");
+            if (sess && /after|盤後/i.test(sess)) return;
+            const oi = _num(r.OpenInterest ?? r["未沖銷契約數"]);
+            if (!isNaN(oi) && oi > 0) totalOiByCode[code] = (totalOiByCode[code] || 0) + oi;
+          });
+        } catch (_) {}
+
+        const _sumFmDailyOi = (fmDailyRes) => {
+          try {
+            const dj = JSON.parse((fmDailyRes && fmDailyRes.text) || "{}");
+            const arr = Array.isArray(dj.data) ? dj.data : [];
+            if (!arr.length) return 0;
+            let latestD = "";
+            arr.forEach((r) => {
+              const sess = String(r.trading_session || "");
+              if (sess && sess !== "position") return;
+              const d = String(r.date || "").slice(0, 10);
+              if (d > latestD) latestD = d;
             });
+            if (!latestD) return 0;
+            let sumOi = 0;
+            arr.forEach((r) => {
+              if (String(r.date || "").slice(0, 10) !== latestD) return;
+              const sess = String(r.trading_session || "");
+              if (sess && sess !== "position") return;
+              if (String(r.contract_date || "").includes("/")) return;
+              const oi = _num(r.open_interest);
+              if (!isNaN(oi) && oi > 0) sumOi += oi;
+            });
+            return sumOi;
+          } catch (_) { return 0; }
+        };
+        if (!totalOiByCode.MTX) {
+          const fmMtxOi = _sumFmDailyOi(fMap.fmMtxDaily);
+          if (fmMtxOi > 0) totalOiByCode.MTX = fmMtxOi;
+        }
+        if (!totalOiByCode.TMF) {
+          const fmTmfOi = _sumFmDailyOi(fMap.fmTmfDaily);
+          if (fmTmfOi > 0) totalOiByCode.TMF = fmTmfOi;
+        }
+
+        const _pickVal = (obj, exactKeys, regex) => {
+          for (const k of exactKeys) {
+            if (obj[k] !== undefined && obj[k] !== "") {
+              const v = _num(obj[k]);
+              if (!isNaN(v)) return v;
+            }
           }
-          const _pickVal = (obj, exactKeys, regex) => {
-            for (const k of exactKeys) {
-              if (obj[k] !== undefined && obj[k] !== "") {
-                const v = _num(obj[k]);
-                if (!isNaN(v)) return v;
-              }
+          for (const k of Object.keys(obj)) {
+            if (/amount|value|金額|千元/i.test(k)) continue;
+            if (regex.test(k)) {
+              const v = _num(obj[k]);
+              if (!isNaN(v)) return v;
             }
-            for (const k of Object.keys(obj)) {
-              if (/amount|value|金額|千元/i.test(k)) continue;
-              if (regex.test(k)) {
-                const v = _num(obj[k]);
-                if (!isNaN(v)) return v;
-              }
-            }
-            return NaN;
-          };
-          const _calcOaRetail = (code, nameRe) => {
-            if (!Array.isArray(oaArr2) || !oaArr2.length) return null;
+          }
+          return NaN;
+        };
+        const _calcOaRetail = (code, nameRe) => {
+          try {
+            if (!oaArr2.length) return null;
             const rows = oaArr2.filter((r) => nameRe.test(String(r.ContractCode || r["商品名稱"] || "")) && /外資|投信|自營/.test(String(r.Item || r["身分別"] || r.Identity || "")));
             if (!rows.length) return null;
             let instNet = 0, instGross = 0, gotAny = false;
@@ -1769,52 +1808,55 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             if (mktOi <= 0) return null;
             const ratio = +((-instNet / mktOi) * 100).toFixed(2);
             return (ratio >= -100 && ratio <= 100) ? ratio : null;
+          } catch (_) { return null; }
+        };
+        const _calcFmRetail = (code, fmRes) => {
+          try {
+            const fmJ = JSON.parse((fmRes && fmRes.text) || "{}");
+            const arr = Array.isArray(fmJ.data) ? fmJ.data : [];
+            if (!arr.length) return null;
+            let latestDate = "";
+            arr.forEach((r) => { const d = String(r.date || "").slice(0, 10); if (d > latestDate) latestDate = d; });
+            if (!latestDate) return null;
+            let instNet = 0, instGross = 0, gotAny = false;
+            arr.filter((r) => String(r.date || "").slice(0, 10) === latestDate).forEach((r) => {
+              const lOi = _num(r.long_open_interest_balance_volume);
+              const sOi = _num(r.short_open_interest_balance_volume);
+              if (!isNaN(lOi) && !isNaN(sOi)) {
+                instNet += (lOi - sOi);
+                instGross += Math.abs(lOi) + Math.abs(sOi);
+                gotAny = true;
+              }
+            });
+            if (!gotAny) return null;
+            const mktOi = totalOiByCode[code] || (instGross > 0 ? instGross * 0.65 : 0);
+            if (mktOi <= 0) return null;
+            const ratio = +((-instNet / mktOi) * 100).toFixed(2);
+            return (ratio >= -100 && ratio <= 100) ? ratio : null;
+          } catch (_) { return null; }
+        };
+
+        const oaMtx = _calcOaRetail("MTX", /小型臺指|MTX/i);
+        const fmMtxV = _calcFmRetail("MTX", fMap.fmMtx);
+        if (typeof oaMtx === "number") sentiment.retailRatio = oaMtx;
+        else if (typeof fmMtxV === "number") sentiment.retailRatio = fmMtxV;
+
+        const oaTmf = _calcOaRetail("TMF", /微型臺指|TMF/i);
+        const fmTmfV = _calcFmRetail("TMF", fMap.fmTmf);
+        if (typeof oaTmf === "number") sentiment.microRetailRatio = oaTmf;
+        else if (typeof fmTmfV === "number") sentiment.microRetailRatio = fmTmfV;
+
+        if (wantDebug) {
+          sentiment.retailDebug = {
+            oaLen: oaArr2.length,
+            oaKeys: oaArr2[0] ? Object.keys(oaArr2[0]) : [],
+            futDailyLen: futDailyArr.length,
+            totalOiByCode,
+            oaMtx, fmMtxV, oaTmf, fmTmfV,
+            fmMtxStatus: fMap.fmMtx ? fMap.fmMtx.status : 0,
+            fmTmfStatus: fMap.fmTmf ? fMap.fmTmf.status : 0
           };
-          const _calcFmRetail = (code, fmRes) => {
-            try {
-              const fmJ = JSON.parse((fmRes && fmRes.text) || "{}");
-              const arr = Array.isArray(fmJ.data) ? fmJ.data : [];
-              if (!arr.length) return null;
-              let latestDate = "";
-              arr.forEach((r) => { const d = String(r.date || "").slice(0, 10); if (d > latestDate) latestDate = d; });
-              if (!latestDate) return null;
-              let instNet = 0, instGross = 0, gotAny = false;
-              arr.filter((r) => String(r.date || "").slice(0, 10) === latestDate).forEach((r) => {
-                const lOi = _num(r.long_open_interest_balance_volume);
-                const sOi = _num(r.short_open_interest_balance_volume);
-                if (!isNaN(lOi) && !isNaN(sOi)) {
-                  instNet += (lOi - sOi);
-                  instGross += Math.abs(lOi) + Math.abs(sOi);
-                  gotAny = true;
-                }
-              });
-              if (!gotAny) return null;
-              const mktOi = totalOiByCode[code] || (instGross > 0 ? instGross * 0.65 : 0);
-              if (mktOi <= 0) return null;
-              const ratio = +((-instNet / mktOi) * 100).toFixed(2);
-              return (ratio >= -100 && ratio <= 100) ? ratio : null;
-            } catch (_) { return null; }
-          };
-
-          const oaMtx = _calcOaRetail("MTX", /小型臺指|MTX/i);
-          const fmMtxV = typeof oaMtx === "number" ? oaMtx : _calcFmRetail("MTX", fMap.fmMtx);
-          if (typeof fmMtxV === "number") sentiment.retailRatio = fmMtxV;
-
-          const oaTmf = _calcOaRetail("TMF", /微型臺指|TMF/i);
-          const fmTmfV = typeof oaTmf === "number" ? oaTmf : _calcFmRetail("TMF", fMap.fmTmf);
-          if (typeof fmTmfV === "number") sentiment.microRetailRatio = fmTmfV;
-
-          if (wantDebug) {
-            sentiment.retailDebug = {
-              oaStatus: fMap.taifexOa ? fMap.taifexOa.status : 0,
-              oaKeys: Array.isArray(oaArr2) && oaArr2[0] ? Object.keys(oaArr2[0]) : [],
-              totalOiByCode,
-              oaMtx, oaTmf,
-              fmMtxOk: !!(fMap.fmMtx && fMap.fmMtx.ok),
-              fmTmfOk: !!(fMap.fmTmf && fMap.fmTmf.ok)
-            };
-          }
-        } catch (_) {}
+        }
 
         // 備援 2：玩股網 HTML + 期交所 HTML
         if (typeof sentiment.retailRatio !== "number") {
@@ -2115,7 +2157,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.10",
+      service: "每日股市&ETF Cloudflare Worker v4.11",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

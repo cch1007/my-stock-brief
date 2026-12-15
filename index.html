@@ -44,7 +44,7 @@
     html[data-font="sm"] { font-size: 15.5px; }
     html[data-font="lg"] { font-size: 19px; }
 
-    /* v17.6 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
+    /* v17.7 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
     .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.82rem !important; line-height: 1.35 !important; }
     .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.88rem !important; line-height: 1.4 !important; }
     .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.97rem !important; line-height: 1.45 !important; }
@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v17.6 · 精簡優化與即時快訊版">v17.6</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v17.7 · 精簡優化與即時快訊版">v17.7</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2506,6 +2506,14 @@
       stocks.forEach((stk) => {
         const q = quotes[stk.symbol] || quotes[`${stk.symbol}.TW`];
         if (q && typeof q.price === "number" && q.price > 0) {
+          // 台股來源防翻跳：若 15 秒內剛收到富果官方即時報價，短暫不讓另一節點退回的備援源覆蓋跳回舊價
+          if (stk.market === "TW" && q.twSrc) {
+            if (stk._twSrc === "fugle" && q.twSrc !== "fugle" && (Date.now() - (stk._twSavedAt || 0)) < 15000) {
+              return;
+            }
+            stk._twSrc = q.twSrc;
+            stk._twSavedAt = Date.now();
+          }
           stk.price = Number(q.price.toFixed(2));
           stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
           stk.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
@@ -2542,6 +2550,16 @@
       marketIndices.forEach((idx) => {
         const q = quotes[idx.symbol];
         if (q && typeof q.price === "number" && q.price > 0) {
+          // 台指期來源防翻跳：若 20 秒內曾收到期交所官方報價且同盤別，短暫不讓另一節點退回的備援源來回覆蓋
+          if (idx.symbol === "TXF" && q.txfSrc) {
+            const sameSess = !idx._txfSess || !q.sessionTag || idx._txfSess === q.sessionTag;
+            if (sameSess && idx._txfSrc === "taifex" && q.txfSrc !== "taifex" && (Date.now() - (idx._txfSavedAt || 0)) < 20000) {
+              return;
+            }
+            idx._txfSrc = q.txfSrc;
+            idx._txfSess = q.sessionTag || "";
+            idx._txfSavedAt = Date.now();
+          }
           const np = Number(q.price.toFixed(2));
           idx.price = np;
           idx.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;

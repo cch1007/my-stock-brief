@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.24 · 證交所全市場融資精算版">v18.24</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.25 · 證交所全市場融資精算版">v18.25</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -180,7 +180,7 @@
       <div id="sec-indices" class="scroll-anchor">
     <!-- ========== 置頂看板：台灣加權・韓國KOSPI・台指期近月 ========== -->
     <section aria-label="台韓大盤與台指期即時指數">
-      <div id="market-indices-grid" class="grid grid-cols-1 md:grid-cols-3 gap-2 md:gap-3 px-1.5 md:px-0"></div>
+      <div id="market-indices-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 px-1.5 md:px-0"></div>
     </section>
 
       </div>
@@ -1131,7 +1131,7 @@
         sessionLabel = "盤間（美股24h）";
         sessionCls = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
       }
-      // v18.24：依證交所／期交所實際公布時間對齊定時全量同步（05:15 夜盤收盤、13:55 日盤收盤、15:25 三大法人＆外資期貨、18:00 晚間快訊、21:15 融資維持率）
+      // v18.25：依證交所／期交所實際公布時間對齊定時全量同步（05:15 夜盤收盤、13:55 日盤收盤、15:25 三大法人＆外資期貨、18:00 晚間快訊、21:15 融資維持率）
       let syncSlot = `${dateStr}-pre05`;
       if (mins >= 1275) syncSlot = `${dateStr}-2115`;
       else if (mins >= 1080) syncSlot = `${dateStr}-1800`;
@@ -1144,7 +1144,8 @@
     const SEED_INDICES = [
       { id: "twii", symbol: "^TWII", flag: "🇹🇼", name: "台灣加權", detailUrl: "https://www.google.com/finance/quote/TAIEX:TPE", price: 36814.39, change: -2065.73, pct: -5.31, high: 37758.85, low: 36743.82, updatedAt: "12/11 收盤" },
       { id: "ks11", symbol: "^KS11", flag: "🇰🇷", name: "韓國KOSPI", detailUrl: "https://www.google.com/finance/quote/KOSPI:KRX", price: 5064.32, change: -286.77, pct: -5.36, high: 5139.76, low: 5064.32, updatedAt: "12/11 收盤" },
-      { id: "txf", symbol: "TXF", isTaifex: true, flag: "⚡", name: "台指期近月", detailUrl: "https://mis.taifex.com.tw/futures/", price: 37301, change: 779, pct: 2.13, high: 37350, low: 36550, updatedAt: "12/12 夜盤收" }
+      { id: "txf", symbol: "TXF", isTaifex: true, flag: "⚡", name: "台指期近月", detailUrl: "https://mis.taifex.com.tw/futures/", price: 37301, change: 779, pct: 2.13, high: 37350, low: 36550, updatedAt: "12/12 夜盤收" },
+      { id: "btc", symbol: "BTC-USD", isCrypto: true, flag: "₿", name: "比特幣 BTC", detailUrl: "https://www.google.com/finance/quote/BTC-USD", price: 0, change: 0, pct: 0, high: 0, low: 0, updatedAt: "24H 即時" }
     ];
 
     const SEED_STOCKS = [
@@ -1302,7 +1303,7 @@
     let _iconRafId = 0;
     function refreshIcons() { if (!window.lucide || _iconRafId) return; _iconRafId = requestAnimationFrame(() => { _iconRafId = 0; lucide.createIcons(); }); }
 
-    // v18.24：自動瘦身超過 14 天的非星號自動快訊、清理超過 180 天的舊日紀錄，全年運作不爆 localStorage 容量
+    // v18.25：自動瘦身超過 14 天的非星號自動快訊、清理超過 180 天的舊日紀錄，全年運作不爆 localStorage 容量
     function pruneArchive(refDateStr) {
       const refMs = Date.parse(`${refDateStr || formatTwDate(getTaiwanNow())}T00:00:00Z`);
       if (isNaN(refMs)) return false;
@@ -1366,7 +1367,7 @@
     let _lastIndicesHtml = "";
     function renderMarketIndices() {
       const grid = document.getElementById("market-indices-grid");
-      const order = ["twii", "txf", "ks11"];
+      const order = ["twii", "txf", "ks11", "btc"];
       const sorted = [...marketIndices].sort((a, b) => {
         const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
         return (ia === -1 ? 9 : ia) - (ib === -1 ? 9 : ib);
@@ -1383,11 +1384,13 @@
             : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700";
         const arrow = up ? "▲" : down ? "▼" : "—";
         const sign = up ? "+" : "";
-        const priceFmt = idx.isTaifex ? Math.round(idx.price).toLocaleString("en-US") : Number(idx.price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const chgFmt = idx.isTaifex ? `${sign}${Math.round(idx.change)}` : `${sign}${Number(idx.change).toFixed(2)}`;
-        const absChg = idx.isTaifex ? Math.round(Math.abs(idx.change)).toLocaleString("en-US") : Math.abs(Number(idx.change)).toFixed(2);
+        const hasVal = Number(idx.price) > 0;
+        const priceFmt = !hasVal ? "--" : idx.isCrypto ? `$${Math.round(idx.price).toLocaleString("en-US")}` : idx.isTaifex ? Math.round(idx.price).toLocaleString("en-US") : Number(idx.price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const chgFmt = !hasVal ? "--" : (idx.isTaifex || idx.isCrypto) ? `${sign}${Math.round(idx.change).toLocaleString("en-US")}` : `${sign}${Number(idx.change).toFixed(2)}`;
+        const absChg = (idx.isTaifex || idx.isCrypto) ? Math.round(Math.abs(idx.change)).toLocaleString("en-US") : Math.abs(Number(idx.change)).toFixed(2);
         const absPct = Math.abs(Number(idx.pct)).toFixed(2);
-        const shortName = idx.id === "twii" ? "加權指" : idx.id === "txf" ? "台指近月" : idx.name;
+        const hiLoPfx = idx.isCrypto ? "$" : "";
+        const shortName = idx.id === "twii" ? "加權指" : idx.id === "txf" ? "台指近月" : idx.id === "btc" ? "比特幣" : idx.name;
         const spanCls = "";
 
         const mobileTile = `
@@ -1411,13 +1414,13 @@
               </div>
               <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 tabular-nums shrink-0">${escapeHtml(idx.updatedAt)}</span>
             </div>
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <span class="text-3xl leading-tight font-extrabold tracking-tight tabular-nums ${tone}">${priceFmt}</span>
-              <span class="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg text-base font-bold border tabular-nums whitespace-nowrap ${badgeCls}">${arrow} ${chgFmt} (${sign}${Number(idx.pct).toFixed(2)}%)</span>
+            <div class="flex flex-wrap items-baseline justify-between gap-1.5">
+              <span class="text-2xl xl:text-[28px] leading-tight font-extrabold tracking-tight tabular-nums ${tone}">${priceFmt}</span>
+              <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg text-xs xl:text-sm font-bold border tabular-nums whitespace-nowrap ${badgeCls}">${arrow} ${chgFmt} (${sign}${Number(idx.pct).toFixed(2)}%)</span>
             </div>
             <div class="mt-2 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 tabular-nums">
-              <span>高 ${Math.round(idx.high || idx.price).toLocaleString("en-US")}</span>
-              <span>低 ${Math.round(idx.low || idx.price).toLocaleString("en-US")}</span>
+              <span>高 ${hasVal ? `${hiLoPfx}${Math.round(idx.high || idx.price).toLocaleString("en-US")}` : "--"}</span>
+              <span>低 ${hasVal ? `${hiLoPfx}${Math.round(idx.low || idx.price).toLocaleString("en-US")}` : "--"}</span>
             </div>
           </div>`;
 
@@ -1445,7 +1448,7 @@
     }
 
     function renderStocks(forceRender = false) {
-      // v18.24：編輯目標價／停損價期間鎖定卡片不重繪，避免 5 秒即時報價刷新清掉輸入值或跳出編輯
+      // v18.25：編輯目標價／停損價期間鎖定卡片不重繪，避免 5 秒即時報價刷新清掉輸入值或跳出編輯
       if (!forceRender && editingStockId) return;
       const pnlBar = document.getElementById("portfolio-pnl-bar");
       const twHold = stocks.filter((s) => s.market === "TW" && Number(s.shares) > 0 && Number(s.avgCost) > 0);
@@ -2844,6 +2847,7 @@
           if (i.symbol === "^TWII" && mk.twOpen) usList.push(i.symbol);
           else if (i.symbol === "^KS11" && mk.krOpen) usList.push(i.symbol);
           else if (i.symbol === "TXF" && mk.txfOpen) usList.push(i.symbol);
+          else if (i.symbol === "BTC-USD") usList.push(i.symbol);
         });
         if (mk.macroOpen) usList.push("TWD=X", "^TNX", "^VIX");
         if (usList.length === 0) {
@@ -3423,6 +3427,10 @@
         }
       });
     marketIndices = safeLoad(STORAGE_KEYS.indices, SEED_INDICES);
+      if (!marketIndices.some((ix) => ix.symbol === "BTC-USD")) {
+        const btcSeed = SEED_INDICES.find((ix) => ix.symbol === "BTC-USD");
+        if (btcSeed) { marketIndices.push({ ...btcSeed }); safeSave(STORAGE_KEYS.indices, marketIndices); }
+      }
       marketIndices.forEach((ix) => {
         if (ix.symbol === "^KS11" && ix.price === 5241.55 && ix.updatedAt === "12/04 收盤") {
           Object.assign(ix, { price: 5064.32, change: -286.77, pct: -5.36, high: 5139.76, low: 5064.32, updatedAt: "12/11 收盤" });

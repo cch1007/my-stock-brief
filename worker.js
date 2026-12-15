@@ -278,11 +278,11 @@ function _getMarketSessionFlags(forceAll) {
   } catch (_) {}
 
   const isUsRegularOpen = forceAll || (!usHoliday && usSession === "regular");
-  // v4.20：精準對齊美東 24h 交易時段（美東週日 20:00 ～ 週五 20:05），自動適應夏/冬令並修正週一凌晨與週六上午誤判
+  // v4.21：精準對齊美東 24h 交易時段（美東週日 20:00 ～ 週五 20:05），自動適應夏/冬令並修正週一凌晨與週六上午誤判
   const isUsExtOpen = forceAll || (!usHoliday && ((etDay === 0 && etMin >= 1200) || (etDay >= 1 && etDay <= 4) || (etDay === 5 && etMin <= 1205)));
   const isMacroOpen = forceAll || ((twDay >= 2 && twDay <= 5) || (twDay === 1 && twMin >= 360) || (twDay === 6 && twMin <= 305));
 
-  // v4.20：判斷台指期「最近期盤別」—— 05:05~08:40（夜盤收盤後、日盤開盤前）及週末一律對應「夜盤收盤」而非昨日日盤
+  // v4.21：判斷台指期「最近期盤別」—— 05:05~08:40（夜盤收盤後、日盤開盤前）及週末一律對應「夜盤收盤」而非昨日日盤
   const isPostDayBreak = !twHoliday && twDay >= 1 && twDay <= 5 && twMin > 830 && twMin < 895;
   const txfUseNight = isTxfNight || (!isTxfDay && !isPostDayBreak);
   const txfSessionTag = isTxfNight ? "夜盤" : (isTxfDay ? "日盤" : (isPostDayBreak ? "日盤收盤" : "夜盤收盤"));
@@ -922,6 +922,20 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       });
       tags.push({ t: "KR" });
     }
+    if (us.includes("BTC-USD")) {
+      reqs.push({
+        url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
+        opts: { headers: BASE_HEADERS },
+        timeoutMs: 2000
+      });
+      tags.push({ t: "BTC_BINANCE", s: "BTC-USD" });
+      reqs.push({
+        url: "https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=5d&_t=" + Date.now(),
+        opts: { headers: BASE_HEADERS },
+        timeoutMs: 2400
+      });
+      tags.push({ t: "US", s: "BTC-USD", isM: true, wantExt: false });
+    }
     us.forEach((s) => {
       if (s === "TWD=X" || s === "^TNX" || s === "^VIX") {
         if (!mf.isMacroOpen) return;
@@ -947,7 +961,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
     us.forEach((s) => {
-      if (s === "^TWII" || s === "^KS11" || s === "TXF" || s === "TWD=X" || s === "^TNX" || s === "^VIX" || /\.TWO?$/.test(s)) return;
+      if (s === "^TWII" || s === "^KS11" || s === "TXF" || s === "BTC-USD" || s === "TWD=X" || s === "^TNX" || s === "^VIX" || /\.TWO?$/.test(s)) return;
       if (!mf.isUsExtOpen) return;
       usEquitySyms.push(s);
       reqs.push({
@@ -989,8 +1003,22 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       });
       tags.push({ t: "KR" });
     }
+    if (us.includes("BTC-USD")) {
+      reqs.push({
+        url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
+        opts: { headers: BASE_HEADERS },
+        timeoutMs: 2000
+      });
+      tags.push({ t: "BTC_BINANCE", s: "BTC-USD" });
+      reqs.push({
+        url: "https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=5d&_t=" + Date.now(),
+        opts: { headers: BASE_HEADERS },
+        timeoutMs: 2400
+      });
+      tags.push({ t: "US", s: "BTC-USD", isM: true, wantExt: false });
+    }
     us.forEach((s) => {
-      if (s === "^TWII" || s === "^KS11" || s === "TXF" || /\.TWO?$/.test(s)) return;
+      if (s === "^TWII" || s === "^KS11" || s === "TXF" || s === "BTC-USD" || /\.TWO?$/.test(s)) return;
       const isM = s === "TWD=X" || s === "^TNX" || s === "^VIX";
       const wantExt = !isM;
       if (isM) { if (!mf.isMacroOpen) return; }
@@ -1208,8 +1236,28 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             };
           }
         }
+      } else if (tg.t === "BTC_BINANCE") {
+        if (!txt) continue;
+        const bd = JSON.parse(txt);
+        const lp = _num(bd && bd.lastPrice);
+        const pc = _num(bd && bd.priceChange);
+        const pp = _num(bd && bd.priceChangePercent);
+        const hi = _num(bd && bd.highPrice);
+        const lo = _num(bd && bd.lowPrice);
+        if (!isNaN(lp) && lp > 0) {
+          q[tg.s] = {
+            price: +lp.toFixed(2),
+            change: isNaN(pc) ? 0 : +pc.toFixed(2),
+            pct: isNaN(pp) ? 0 : +pp.toFixed(2),
+            high: (!isNaN(hi) && hi > 0) ? +hi.toFixed(2) : +lp.toFixed(2),
+            low: (!isNaN(lo) && lo > 0) ? +lo.toFixed(2) : +lp.toFixed(2),
+            src: "binance",
+            fetchedAt: Date.now()
+          };
+        }
       } else if (tg.t === "US") {
         if (tg.s === "^TNX" && q["^TNX"] && q["^TNX"].src === "cnbc") continue;
+        if (tg.s === "BTC-USD" && q["BTC-USD"] && q["BTC-USD"].src === "binance") continue;
         if (!txt) continue;
         const resObj = ((JSON.parse(txt).chart || {}).result || [])[0] || {};
         const meta = resObj.meta;
@@ -1569,7 +1617,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           const twNow = new Date(Date.now() + 8 * 3600000);
           let yr = twNow.getUTCFullYear();
           const mm = parseInt(mMd[1], 10);
-          // v4.20 跨年防呆：1~2 月讀到 11~12 月 MM/DD 自動歸屬前一年，防止產生未來日期鎖死全年
+          // v4.21 跨年防呆：1~2 月讀到 11~12 月 MM/DD 自動歸屬前一年，防止產生未來日期鎖死全年
           if (twNow.getUTCMonth() + 1 <= 2 && mm >= 11) yr -= 1;
           return parseInt(String(yr) + mMd[1].padStart(2, "0") + mMd[2].padStart(2, "0"), 10);
         }
@@ -2272,7 +2320,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.20",
+      service: "每日股市&ETF Cloudflare Worker v4.21",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

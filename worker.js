@@ -36,11 +36,6 @@ const US_HOLIDAYS = {
 };
 
 const EXT_SYMS_GLOBAL = { TSM: true, NVDA: true };
-const INV_HK_URLS = {
-  TSM: "https://hk.investing.com/equities/taiwan-semicond.manufacturing-co",
-  NVDA: "https://hk.investing.com/equities/nvidia-corp"
-};
-
 const GF_EXCH = { TSM: "NYSE", "BRK.B": "NYSE", JPM: "NYSE", V: "NYSE", MA: "NYSE", KO: "NYSE" };
 
 const CHU_HOT_TW_POOL = [
@@ -139,7 +134,6 @@ const CNYES_HEADERS = {
 
 // 期交所自動熔斷器：若期交所對 Cloudflare 機房逾時／無回應，5 分鐘內自動改走鉅亨網秒回，絕不拖慢其他報價
 let _taifexSkipUntil = 0;
-let _taifexFailCount = 0;
 let _fugleSkipUntil = 0;
 let _finnhubSkipUntil = 0;
 
@@ -863,8 +857,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   const ckRaw = (forceAll ? "F:" : "A:") + tw.join(",") + "|" + us.join(",");
   const ckPrefix = mode === "full" ? "v12:full" : "v12:q";
   const ckMain = ckPrefix + ":" + (ckRaw.length <= 180 ? ckRaw : (await _sha256Hex(ckRaw)).slice(0, 32));
-  const hitMain = await _edgeCacheGet(ckMain, bypassCache);
-  if (hitMain) return _jsonResponse(hitMain);
+  if (mode === "full") {
+    const hitMain = await _edgeCacheGet(ckMain, bypassCache);
+    if (hitMain) return _jsonResponse(hitMain);
+  }
 
   const q = {}, chips = {}, tech = {}, sentiment = {};
   let news = [];
@@ -1008,7 +1004,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
 
   const resList = reqs.length ? await Promise.all(reqs.map((r) => _fetchSafe(r.url, r.opts, r.timeoutMs || 3200))) : [];
   let usedSubreqs = reqs.length;
-  const nsqPri = {}, nsqExt = {}, gfExt = {}, invExt = {}, fhQ = {}, txfParsed = {}, cnyesQ = {}, twseQ = {}, twseFallbackQ = {};
+  const nsqPri = {}, nsqExt = {}, gfExt = {}, fhQ = {}, txfParsed = {}, cnyesQ = {}, twseQ = {}, twseFallbackQ = {};
 
   for (let i = 0; i < resList.length; i++) {
     try {
@@ -1037,7 +1033,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             high: +(_num(fj.highPrice) || fp).toFixed(2),
             low: +(_num(fj.lowPrice) || fp).toFixed(2),
             vol: fVol,
-            twSrc: "fugle"
+            twSrc: "fugle",
+            fetchedAt: Date.now()
           };
           fugleQ[tg.key] = fItem;
           _memSet("fugle:" + tg.key, fItem, 7);
@@ -1064,7 +1061,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               high: _num(it.h) || pr,
               low: _num(it.l) || pr,
               vol: isNaN(vol) ? undefined : Math.round(vol),
-              twSrc: "twse"
+              twSrc: "twse",
+              fetchedAt: Date.now()
             };
             if (isRealTrade && !twseQ[key]) twseQ[key] = item;
             else if (!twseFallbackQ[key]) twseFallbackQ[key] = item;
@@ -1080,7 +1078,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               change: isNaN(kc) ? 0 : +kc.toFixed(2),
               pct: isNaN(kpct) ? 0 : +kpct.toFixed(2),
               high: _num(kd.highPrice) || kp,
-              low: _num(kd.lowPrice) || kp
+              low: _num(kd.lowPrice) || kp,
+              fetchedAt: Date.now()
             };
           }
         }
@@ -1106,14 +1105,15 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               high: Math.round(hi),
               low: Math.round(lo),
               sessionTag: mf.isTxfNight ? "夜盤" : "日盤",
-              txfSrc: "cnyes"
+              txfSrc: "cnyes",
+              fetchedAt: Date.now()
             };
           } else if (rawId === "TWS:TSE01:INDEX" || rawId.includes(":TSE01:")) {
-            cnyesQ["^TWII"] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes" };
+            cnyesQ["^TWII"] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes", fetchedAt: Date.now() };
           } else {
             const mSym = rawId.match(/^TWS:([0-9A-Z]{2,8}):/);
             if (mSym) {
-              cnyesQ[mSym[1]] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes" };
+              cnyesQ[mSym[1]] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes", fetchedAt: Date.now() };
             }
           }
         });
@@ -1139,32 +1139,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               high: Math.round(_num(near.CHighPrice) || tp),
               low: Math.round(_num(near.CLowPrice) || tp),
               sessionTag: tg.sessionTag || "",
-              txfSrc: "taifex"
-            };
-          }
-        }
-      } else if (tg.t === "TXF_YAHOO") {
-        // 解析 Yahoo 奇摩股市 WTX& 頁面內嵌即時報價 JSON
-        const mYp = txt.match(/"symbol":"WTX&"[\s\S]{0,1200}?"price":\{"raw":([\d.]+)/) ||
-                    txt.match(/"regularMarketPrice":\{"raw":([\d.]+)/);
-        const mYc = txt.match(/"symbol":"WTX&"[\s\S]{0,1200}?"change":\{"raw":(-?[\d.]+)/) ||
-                    txt.match(/"regularMarketChange":\{"raw":(-?[\d.]+)/);
-        const mYpct = txt.match(/"symbol":"WTX&"[\s\S]{0,1200}?"changePercent":\{"raw":(-?[\d.]+)/) ||
-                      txt.match(/"regularMarketChangePercent":\{"raw":(-?[\d.]+)/);
-        const mYhi = txt.match(/"regularMarketDayHigh":\{"raw":([\d.]+)/);
-        const mYlo = txt.match(/"regularMarketDayLow":\{"raw":([\d.]+)/);
-        if (mYp) {
-          const yp = _num(mYp[1]);
-          if (!isNaN(yp) && yp > 1000) {
-            const yc = mYc ? _num(mYc[1]) : 0;
-            const ypct = mYpct ? _num(mYpct[1]) : 0;
-            txfParsed[4] = {
-              price: Math.round(yp),
-              change: isNaN(yc) ? 0 : Math.round(yc),
-              pct: isNaN(ypct) ? 0 : +ypct.toFixed(2),
-              high: mYhi && _num(mYhi[1]) > 1000 ? Math.round(_num(mYhi[1])) : Math.round(yp),
-              low: mYlo && _num(mYlo[1]) > 1000 ? Math.round(_num(mYlo[1])) : Math.round(yp),
-              sessionTag: tg.sessionTag || ""
+              txfSrc: "taifex",
+              fetchedAt: Date.now()
             };
           }
         }
@@ -1190,7 +1166,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             change: +uc.toFixed(dec),
             pct: upct,
             high: meta.regularMarketDayHigh || up,
-            low: meta.regularMarketDayLow || up
+            low: meta.regularMarketDayLow || up,
+            fetchedAt: Date.now()
           };
           if (!tg.isM && tg.wantExt) {
             const curSess = liveFlags.usSession;
@@ -1261,7 +1238,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             change: typeof fh.d === "number" ? +fh.d.toFixed(2) : 0,
             pct: typeof fh.dp === "number" ? +fh.dp.toFixed(2) : 0,
             high: typeof fh.h === "number" && fh.h > 0 ? +fh.h.toFixed(2) : +fh.c.toFixed(2),
-            low: typeof fh.l === "number" && fh.l > 0 ? +fh.l.toFixed(2) : +fh.c.toFixed(2)
+            low: typeof fh.l === "number" && fh.l > 0 ? +fh.l.toFixed(2) : +fh.c.toFixed(2),
+            fetchedAt: Date.now()
           };
         }
       } else if (tg.t === "US_NSQ") {
@@ -1279,7 +1257,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             change: !isNaN(priChg) ? +priChg.toFixed(2) : 0,
             pct: !isNaN(priPct) ? +priPct.toFixed(2) : 0,
             high: +priP.toFixed(2),
-            low: +priP.toFixed(2)
+            low: +priP.toFixed(2),
+            fetchedAt: Date.now()
           };
         }
         if (!isNaN(secP) && secP > 0) {
@@ -1301,15 +1280,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           const gp = _num(mGf[2]);
           if (!isNaN(gp) && gp > 0) gfExt[tg.s] = { price: gp, label: isOvG ? "夜盤" : (isPreG ? "盤前" : "盤後") };
         }
-      } else if (tg.t === "US_INV") {
-        const mInv =
-          txt.match(/data-test="(after-hours-price|pre-market-price)"[^>]*>\s*([\d,]+\.\d{2})/i) ||
-          txt.match(/(收市後|盤前|盤後|After\s*hours|Pre-market)[\s\S]{0,220}?([\d,]+\.\d{2})/i);
-        if (mInv) {
-          const isPreI = /pre|盤前/i.test(mInv[1]);
-          const ip = _num(mInv[2]);
-          if (!isNaN(ip) && ip > 0) invExt[tg.s] = { price: ip, label: isPreI ? "盤前" : "盤後" };
-        }
+
       }
     } catch (_) {}
   }
@@ -1342,7 +1313,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           if (isNaN(tc) && !isNaN(refP) && refP > 0) tc = tp - refP;
           if (isNaN(tpct) && !isNaN(refP) && refP > 0) tpct = (tc / refP) * 100;
           if (!isNaN(tp) && tp > 0) {
-            chosenTxf = { price: Math.round(tp), change: isNaN(tc) ? 0 : Math.round(tc), pct: isNaN(tpct) ? 0 : +tpct.toFixed(2), high: Math.round(_num(near.CHighPrice) || tp), low: Math.round(_num(near.CLowPrice) || tp), sessionTag: mf.isTxfNight ? "夜盤" : "日盤", txfSrc: "taifex" };
+            chosenTxf = { price: Math.round(tp), change: isNaN(tc) ? 0 : Math.round(tc), pct: isNaN(tpct) ? 0 : +tpct.toFixed(2), high: Math.round(_num(near.CHighPrice) || tp), low: Math.round(_num(near.CLowPrice) || tp), sessionTag: mf.isTxfNight ? "夜盤" : "日盤", txfSrc: "taifex", fetchedAt: Date.now() };
             txfIsFresh = true;
           }
         }
@@ -1352,7 +1323,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
   if (!chosenTxf && prevTxf && (Date.now() - prevTxf.savedAt) < 30000 && prevTxf.sessionTag === (mf.isTxfNight ? "夜盤" : "日盤")) {
-    chosenTxf = { price: prevTxf.price, change: prevTxf.change, pct: prevTxf.pct, high: prevTxf.high, low: prevTxf.low, sessionTag: prevTxf.sessionTag, txfSrc: prevTxf.txfSrc };
+    chosenTxf = { price: prevTxf.price, change: prevTxf.change, pct: prevTxf.pct, high: prevTxf.high, low: prevTxf.low, sessionTag: prevTxf.sessionTag, txfSrc: prevTxf.txfSrc, fetchedAt: prevTxf.fetchedAt || prevTxf.savedAt || 0 };
   }
   if (chosenTxf) {
     q["TXF"] = chosenTxf;
@@ -1372,7 +1343,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } else if (prevFugleFresh) {
       chosen = {
         price: prevTw.price, change: prevTw.change, pct: prevTw.pct,
-        high: prevTw.high, low: prevTw.low, vol: prevTw.vol, twSrc: "fugle"
+        high: prevTw.high, low: prevTw.low, vol: prevTw.vol, twSrc: "fugle", fetchedAt: prevTw.fetchedAt || prevTw.savedAt || 0
       };
     } else if (cnyesQ[sym] && cnyesQ[sym].price > 0) {
       chosen = cnyesQ[sym];
@@ -1398,6 +1369,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       q[sym].price = fhQ[sym].price;
       q[sym].change = fhQ[sym].change;
       q[sym].pct = fhQ[sym].pct;
+      if (fhQ[sym].fetchedAt) q[sym].fetchedAt = fhQ[sym].fetchedAt;
     }
   });
 
@@ -1957,7 +1929,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
 
   const outMain = JSON.stringify({ quotes: q, chips, tech, news, sentiment });
   if (Object.keys(q).length > 0 || Object.keys(chips).length > 0) {
-    _edgeCachePut(ckMain, outMain, mode === "full" ? 180 : 2, ctx);
+    if (mode === "full") _edgeCachePut(ckMain, outMain, 180, ctx);
   }
   return _jsonResponse(outMain);
 }
@@ -1974,7 +1946,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v3.9",
+      service: "每日股市&ETF Cloudflare Worker v4.1",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

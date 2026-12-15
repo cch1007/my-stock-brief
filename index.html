@@ -44,7 +44,7 @@
     html[data-font="sm"] { font-size: 15.5px; }
     html[data-font="lg"] { font-size: 19px; }
 
-    /* v17.9 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
+    /* v18.1 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
     .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.82rem !important; line-height: 1.35 !important; }
     .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.88rem !important; line-height: 1.4 !important; }
     .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.97rem !important; line-height: 1.45 !important; }
@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v17.9 · 精簡優化與即時快訊版">v17.9</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.1 · 精簡優化與即時快訊版">v18.1</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -760,7 +760,7 @@
         <!-- v11 跨裝置雲端同步 -->
         <div class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-2.5">
           <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300">☁️ 跨裝置雲端同步（手機 ↔ 電腦共用自選與持股）</div>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">輸入 4 字以上自訂同步金鑰（手機與電腦填相同金鑰），即可透過你的 GAS 安全同步自選股、持股成本、到價提醒與 ETF 自選清單。</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">輸入 4 字以上自訂同步金鑰（手機與電腦填相同金鑰），即可透過 Cloudflare Worker 安全同步自選股、持股成本、到價提醒與 ETF 自選清單。</p>
           <div class="flex flex-col sm:flex-row gap-2">
             <input id="sync-key-input" type="password" autocomplete="off" placeholder="自訂同步金鑰（至少 4 字元）" class="flex-1 px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <div class="flex gap-2 shrink-0">
@@ -774,7 +774,7 @@
         <!-- v11 背景到價推播通知 -->
         <div class="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2.5">
           <div class="text-xs font-bold text-amber-700 dark:text-amber-300">🔔 背景到價推播通知（Discord / Telegram）</div>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">設定完成並先按上方「上傳到雲端」後，至 GAS 專案左側「觸發條件」新增：<br>• <code>checkPriceAlerts</code>（每 5 或 10 分鐘）：開盤觸價即自動推播。<br>• <code>checkChuBuySignals</code>（每日下午 2:00–3:00）：盤後自動掃描朱家泓多頭買進個股並推播推薦通知（假日略過，每日限推 1 次）。</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">設定完成並先按上方「上傳到雲端」後，將由 Cloudflare Worker 排程自動偵測：<br>• <code>checkPriceAlerts</code>：開盤觸價即自動推播。<br>• <code>checkChuBuySignals</code>：盤後自動掃描朱家泓多頭買進個股並推播推薦通知（假日略過，每日限推 1 次）。</p>
           <div class="space-y-2">
             <input id="alert-discord-input" type="url" autocomplete="off" placeholder="Discord Webhook URL（https://discord.com/api/webhooks/...）" class="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -782,12 +782,12 @@
               <input id="alert-tg-chat-input" type="text" autocomplete="off" placeholder="Telegram Chat ID（選填）" class="px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
             </div>
             <div class="flex flex-wrap gap-2">
-              <button id="btn-save-alert-cfg" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white transition">💾 儲存推播設定到 GAS</button>
+              <button id="btn-save-alert-cfg" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white transition">💾 儲存推播設定到雲端</button>
               <button id="btn-test-alert" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 transition">🔔 發送測試推播</button>
               <button id="btn-test-chu-alert" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-rose-500/40 text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 transition">🎯 測試朱家泓買進推播</button>
             </div>
           </div>
-          <div id="alert-cfg-msg" class="text-[11px] text-slate-500 dark:text-slate-400">機密 Webhook 與 Token 只儲存於你私人的 GAS 後端，不會留在瀏覽器中。</div>
+          <div id="alert-cfg-msg" class="text-[11px] text-slate-500 dark:text-slate-400">機密 Webhook 與 Token 只儲存於你的 Cloudflare Worker 後端，不會留在瀏覽器中。</div>
         </div>
 
         <!-- Interactive Lifecycle Test Controls -->
@@ -1665,7 +1665,7 @@
                 </div>
                 ${Array.isArray(st.hotTopics) && st.hotTopics.length ? `<div class="mt-1.5 flex flex-wrap gap-1">${st.hotTopics.slice(0, 5).map(t => `<span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-[10px] font-semibold text-slate-700 dark:text-slate-200">#${escapeHtml(t)}</span>`).join("")}</div>` : ""}
               </div>`
-            : `<div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-900/60 rounded-lg px-2.5 py-1.5">PTT 股版聲量多空比：部署新版 GAS 後將於 06/15/18/22 點或點「全部更新」自動分析</div>`;
+            : `<div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-900/60 rounded-lg px-2.5 py-1.5">PTT 股版聲量多空比：連線後端 API 後將於 06/15/18/22 點或點「全部更新」自動分析</div>`;
           return `
         <div class="sm:col-span-2 rounded-xl border border-indigo-200/70 dark:border-indigo-900/50 bg-indigo-50/30 dark:bg-indigo-950/15 p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -2266,7 +2266,7 @@
         return;
       }
       const fallbackBars = buildFallbackOhlcBars(stk);
-      renderProKlineChart(stk, fallbackBars, gasBridgeUrl.trim() ? "載入歷史 K 線中..." : "預覽 K 線（連線 GAS 可看 1 年真實線圖）");
+      renderProKlineChart(stk, fallbackBars, gasBridgeUrl.trim() ? "載入歷史 K 線中..." : "預覽 K 線（連線後端 API 可看 1 年真實線圖）");
 
       if (!gasBridgeUrl.trim()) return;
       const sep = gasBridgeUrl.includes("?") ? "&" : "?";
@@ -2478,7 +2478,7 @@
           const extraParam = stocks.slice(0, 15).map((s) => `${encodeURIComponent(s.symbol)}:${encodeURIComponent(s.market || "TW")}:${encodeURIComponent(s.name || s.symbol)}`).join(",");
           const sep = activeGasUrl.includes("?") ? "&" : "?";
           const resp = await fetchJsonWithTimeout(`${activeGasUrl}${sep}mode=chu_scan&extra=${extraParam}`, 28000);
-          if (!resp || !resp.ok) throw new Error("GAS 尚未部署 v13 新版本或連線逾時");
+          if (!resp || !resp.ok) throw new Error("後端 API 尚未回應或連線逾時");
           renderChuRadar(resp);
           showToast(`朱家泓雷達掃描完成：${(resp.buySignals || []).length} 檔強力買進`);
         } catch (err) {
@@ -2506,6 +2506,10 @@
       stocks.forEach((stk) => {
         const q = quotes[stk.symbol] || quotes[`${stk.symbol}.TW`];
         if (q && typeof q.price === "number" && q.price > 0) {
+          // 全域時間戳單調遞增保護：即使 Cloudflare 不同節點回傳舊快取，也絕不允許舊價覆蓋新價
+          if (typeof q.fetchedAt === "number" && q.fetchedAt > 0 && typeof stk._fetchedAt === "number" && q.fetchedAt < stk._fetchedAt) {
+            return;
+          }
           // 台股來源防翻跳：若 15 秒內剛收到富果官方即時報價，短暫不讓另一節點退回的備援源覆蓋跳回舊價
           if (stk.market === "TW" && q.twSrc) {
             if (stk._twSrc === "fugle" && q.twSrc !== "fugle" && (Date.now() - (stk._twSavedAt || 0)) < 15000) {
@@ -2514,6 +2518,7 @@
             stk._twSrc = q.twSrc;
             stk._twSavedAt = Date.now();
           }
+          if (typeof q.fetchedAt === "number" && q.fetchedAt > 0) stk._fetchedAt = q.fetchedAt;
           stk.price = Number(q.price.toFixed(2));
           stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
           stk.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
@@ -2550,6 +2555,10 @@
       marketIndices.forEach((idx) => {
         const q = quotes[idx.symbol];
         if (q && typeof q.price === "number" && q.price > 0) {
+          // 全域時間戳單調遞增保護：拒絕比畫面現價更舊的快取覆蓋大盤與台指期
+          if (typeof q.fetchedAt === "number" && q.fetchedAt > 0 && typeof idx._fetchedAt === "number" && q.fetchedAt < idx._fetchedAt) {
+            return;
+          }
           // 台指期來源防翻跳：鉅亨網為高速主來源，若 15 秒內剛收到鉅亨網報價且同盤別，不讓備援源覆蓋跳價
           if (idx.symbol === "TXF" && q.txfSrc) {
             const sameSess = !idx._txfSess || !q.sessionTag || idx._txfSess === q.sessionTag;
@@ -2576,6 +2585,7 @@
           else if (np > (idx.high || 0)) idx.high = np;
           if (typeof q.low === "number" && q.low > 0) idx.low = Number(q.low.toFixed(2));
           else if (!idx.low || np < idx.low) idx.low = np;
+          if (typeof q.fetchedAt === "number" && q.fetchedAt > 0) idx._fetchedAt = q.fetchedAt;
           idx.updatedAt = q.sessionTag ? `${q.sessionTag} ${timeStamp}` : timeStamp;
           count++;
         }
@@ -2714,7 +2724,7 @@
             showToast("目前未取得新報價，請稍後再試");
           }
         } else if (!silent) {
-          showToast("GAS 連線逾時或暫無回應，請稍後再試");
+          showToast("後端 API 連線逾時或暫無回應，請稍後再試");
         }
       } finally {
         isLiveRefreshing = false;
@@ -3198,17 +3208,8 @@
             refreshIcons();
           }
         },
-        updateQuote: (code, q) => {
-          const sym = String(code || "").trim().toUpperCase();
-          const stk = stocks.find((st) => String(st.symbol).toUpperCase() === sym);
-          if (!stk || !q || typeof q.price !== "number" || q.price <= 0) return;
-          stk.price = q.price;
-          if (typeof q.change === "number") stk.change = q.change;
-          if (typeof q.pct === "number") stk.pct = q.pct;
-          if (q.time) stk.updatedAt = `即時 ${q.time}`;
-          safeSave(STORAGE_KEYS.stocks, stocks);
-          renderStocks();
-          refreshIcons();
+        updateQuote: () => {
+          // v18.1：自選股報價統一由主引擎 5 秒單一通道更新，停用 ETF 圖鑑背景分頁覆寫，徹底根治雙計時器互搶覆蓋
         }
       });
     }
@@ -5086,13 +5087,13 @@
         }
       }
       if (updatedCount === 0 && failedChunks > 0) {
-        if (manual) showToast('GAS 暫時無回應或權限未設為「所有人」，請稍後再試', 'warn');
+        if (manual) showToast('後端 API 暫時無回應，請稍後再試', 'warn');
       } else if (manual) {
         const suffix = failedChunks > 0 ? `（另有 ${failedChunks} 批逾時已略過）` : '';
         showToast(`已更新 ${updatedCount} 檔 ETF 即時報價 (${state.lastLiveTime})${suffix}`, 'success');
       }
     } catch (err) {
-      if (manual) showToast('GAS 連線逾時或部署權限未設為「所有人」', 'warn');
+      if (manual) showToast('後端 API 連線逾時，請稍後再試', 'warn');
     } finally {
       state.isFetchingLive = false;
       updateLiveIndicator();
@@ -5106,15 +5107,24 @@
       state.liveTimer = null;
     }
     if (state.gasUrl && state.autoRefresh) {
+      const isEtfSectionInView = () => {
+        const etfSec = document.getElementById('sec-etf');
+        if (!etfSec) return false;
+        const r = etfSec.getBoundingClientRect();
+        return r.height > 0 && r.top < window.innerHeight && r.bottom > 0;
+      };
       state.liveTimer = setInterval(() => {
-        if (!document.hidden) fetchLiveQuotesFromGAS(false, false);
+        if (!document.hidden && isEtfSectionInView()) fetchLiveQuotesFromGAS(false, false);
       }, 10000);
     }
     updateLiveIndicator();
     updateEtfCoverageUI();
   }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && state.gasUrl && state.autoRefresh && isTaiwanMarketOpen()) {
+    const etfSec = document.getElementById('sec-etf');
+    const r = etfSec ? etfSec.getBoundingClientRect() : null;
+    const inView = !!r && r.height > 0 && r.top < window.innerHeight && r.bottom > 0;
+    if (!document.hidden && inView && state.gasUrl && state.autoRefresh && isTaiwanMarketOpen()) {
       fetchLiveQuotesFromGAS(false, false);
     }
   });
@@ -5335,7 +5345,7 @@
           const sep = state.gasUrl.includes('?') ? '&' : '?';
           const res = await fetch(`${state.gasUrl}${sep}mode=health&_=${Date.now()}`);
           const data = await res.json();
-          if (!data || !Array.isArray(data.health)) throw new Error('請先更新並重新部署 GAS v11');
+          if (!data || !Array.isArray(data.health)) throw new Error('請確認 Cloudflare Worker 後端已部署最新版');
           const okCnt = data.health.filter(x => x.ok).length;
           const rows = data.health.map(x => {
             const badge = x.ok
@@ -5345,7 +5355,7 @@
           }).join('');
           healthBox.innerHTML = `<div class="mb-1.5 font-bold text-slate-700 dark:text-slate-200">檢測完成：${okCnt}/${data.health.length} 正常（總耗時 ${Number(data.totalMs) || 0} ms）</div><div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 px-2.5 py-1">${rows}</div>`;
         } catch (err) {
-          healthBox.innerHTML = `<span class="text-rose-500 font-semibold">健檢失敗：${escEtf(err.message || '請確認已部署 GAS v11')}</span>`;
+          healthBox.innerHTML = `<span class="text-rose-500 font-semibold">健檢失敗：${escEtf(err.message || '請確認 Cloudflare Worker 後端已部署最新版')}</span>`;
         } finally {
           btnHealth.disabled = false;
           btnHealth.textContent = '開始健檢';
@@ -5384,7 +5394,7 @@
           showToast('已成功上傳設定至雲端', 'success');
         } catch (err) {
           syncMsg.textContent = `上傳失敗：${err.message === 'invalid_sync_key' ? '同步金鑰不符' : err.message}`;
-          showToast('雲端上傳失敗，請確認金鑰與 GAS v11 部署', 'warn');
+          showToast('雲端上傳失敗，請確認金鑰與 Cloudflare Worker 部署', 'warn');
         } finally {
           btnPush.disabled = false;
         }
@@ -5426,7 +5436,7 @@
           showToast('已從雲端同步自選與設定', 'success');
         } catch (err) {
           syncMsg.textContent = `還原失敗：${err.message === 'invalid_sync_key' ? '同步金鑰不符' : err.message}`;
-          showToast('雲端還原失敗，請確認金鑰與 GAS v11 部署', 'warn');
+          showToast('雲端還原失敗，請確認金鑰與 Cloudflare Worker 部署', 'warn');
         } finally {
           btnPull.disabled = false;
         }
@@ -5445,13 +5455,13 @@
         const tt = (document.getElementById('alert-tg-token-input')?.value || '').trim();
         const tc = (document.getElementById('alert-tg-chat-input')?.value || '').trim();
         btnSaveAlert.disabled = true;
-        alertMsg.textContent = '正在儲存推播設定到 GAS...';
+        alertMsg.textContent = '正在儲存推播設定到雲端...';
         try {
           const resp = await postToGas({ mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');
           const chs = [resp.hasDiscord ? 'Discord' : '', resp.hasTelegram ? 'Telegram' : ''].filter(Boolean).join(' + ') || '已清空';
-          alertMsg.textContent = `推播通道已儲存於 GAS（${chs}）。記得在 GAS「觸發條件」設定定時執行 checkPriceAlerts！`;
-          showToast('推播設定已安全儲存至 GAS', 'success');
+          alertMsg.textContent = `推播通道已儲存於雲端（${chs}），背景排程將自動偵測到價並推播！`;
+          showToast('推播設定已安全儲存至雲端', 'success');
         } catch (err) {
           alertMsg.textContent = `儲存失敗：${err.message}`;
           showToast('推播設定格式錯誤或金鑰不符', 'warn');
@@ -5513,7 +5523,7 @@
     startAutoRefreshTimer();
     updateEtfCoverageUI();
     if (state.gasUrl) {
-      showToast('已儲存 GAS 網址，正在全站背景同步大盤、自選股與全部 ETF...', 'success');
+      showToast('已儲存後端 API 網址，正在全站背景同步大盤、自選股與全部 ETF...', 'success');
       fetchLiveQuotesFromGAS(true, true);
     } else {
       showToast('已清除 Google Apps Script 網址');

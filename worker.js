@@ -956,13 +956,13 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
   } else {
-    // 向下相容（未帶 lane 或 mode=full）：台股與台指期走鉅亨網、美股走 Yahoo
-    if (mf.isTwOpen) {
+    // v4.15：mode=full（全量同步）無論盤中或盤後一律抓取 ^TWII、台股自選與 ^KS11 最新官方收盤價
+    if (mode === "full" || mf.isTwOpen) {
       if (us.includes("^TWII")) cnyesSyms.push("TWS:TSE01:INDEX");
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
-    if (mf.isTxfOpen && us.includes("TXF")) cnyesSyms.push("TWF:TXF:FUTURES");
-    if (mf.isKrOpen && us.includes("^KS11")) {
+    if ((mode === "full" || mf.isTxfOpen) && us.includes("TXF")) cnyesSyms.push("TWF:TXF:FUTURES");
+    if ((mode === "full" || mf.isKrOpen) && us.includes("^KS11")) {
       reqs.push({
         url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI?_=" + Date.now(),
         opts: { headers: BASE_HEADERS },
@@ -1499,6 +1499,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ["histock", { url: "https://histock.tw/stock/three.aspx?m=mg", opts: { headers: BASE_HEADERS } }],
         ["opop", { url: "https://opop.tw/margin-maintenance-ratio/", opts: { headers: BASE_HEADERS } }],
         ["blave", { url: "https://blave.org/studio/twstock/zh/market/margin", opts: { headers: BASE_HEADERS } }],
+        ["kgiMaint", { url: "https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=5D48401A7CE148CD8ABAC965F9B5AFBF", opts: { headers: BASE_HEADERS } }],
         ["socialRss", { url: "https://news.google.com/rss/search?q=" + encodeURIComponent("台股 (Threads OR Dcard OR PTT OR 網友 OR 熱議) when:2d") + "&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", opts: { headers: BASE_HEADERS } }],
         ["cnyesNews", { url: "https://api.cnyes.com/media/api/v1/newslist/category/headline?page=1&limit=15", opts: { headers: BASE_HEADERS } }],
         ["wgMicroRetail", { url: "https://www.wantgoo.com/futures/retail-indicator/wtm&", opts: { headers: BASE_HEADERS } }],
@@ -1594,6 +1595,32 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           if (typeof marginCands[0].chg === "number") chips.marginChange = marginCands[0].chg;
         }
         const maintCands = [];
+        // v4.13：凱基證券大盤融資維持率（盤後更新最快，優先解析明細表最新日期列與摘要卡）
+        try {
+          const kgiRaw = (fMap.kgiMaint && fMap.kgiMaint.text) || "";
+          if (kgiRaw) {
+            const kgiText = kgiRaw.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+            const yrM = kgiText.match(/融資維持率\(%\)[\s\S]{0,60}?(20\d{2})/);
+            const kgiYr = yrM ? yrM[1] : String(new Date(Date.now() + 8 * 3600000).getUTCFullYear());
+            const tblM = kgiText.match(/融資維持率\(%\)[\s\S]{0,120}?(\d{1,2}\/\d{1,2})\s+[\d,]+\s+(\d{2,3}\.\d{1,2})/);
+            if (tblM) {
+              const kr = parseFloat(tblM[2]);
+              if (!isNaN(kr) && kr >= 80 && kr <= 350) {
+                const parts = tblM[1].split("/");
+                const kYmd = parseInt(kgiYr + parts[0].padStart(2, "0") + parts[1].padStart(2, "0"), 10);
+                maintCands.push({ ymd: kYmd, prio: 5, ratio: +kr.toFixed(2), src: "凱基證券" });
+              }
+            } else {
+              const cardM = kgiText.match(/融資維持率\s*(\d{2,3}\.\d{1,2})\s*%/);
+              if (cardM) {
+                const kr = parseFloat(cardM[1]);
+                if (!isNaN(kr) && kr >= 80 && kr <= 350) {
+                  maintCands.push({ ymd: 0, prio: 5, ratio: +kr.toFixed(2), src: "凱基證券" });
+                }
+              }
+            }
+          }
+        } catch (_) {}
         try {
           const opText = (fMap.opop && fMap.opop.text ? fMap.opop.text : "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
           const opM = opText.match(/(20\d{2}\/\d{1,2}\/\d{1,2})\s+大盤融資維持率\s+(\d{2,3}\.\d{1,2})\s*%/);
@@ -1617,6 +1644,11 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         if (maintCands.length > 0) {
           maintCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
           chips.maintRatio = maintCands[0].ratio;
+          chips.maintSource = maintCands[0].src;
+          if (maintCands[0].ymd >= 20000101) {
+            const ys = String(maintCands[0].ymd);
+            chips.maintDate = `${ys.slice(0, 4)}-${ys.slice(4, 6)}-${ys.slice(6, 8)}`;
+          }
         }
         if (wantDebug) {
           chips.marginDebug = {
@@ -1624,6 +1656,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             hsStatus: fMap.histock ? fMap.histock.status : 0,
             opopStatus: fMap.opop ? fMap.opop.status : 0,
             blaveStatus: fMap.blave ? fMap.blave.status : 0,
+            kgiStatus: fMap.kgiMaint ? fMap.kgiMaint.status : 0,
             marginCands: marginCands.map((c) => `${c.src}:${c.ymd}:${c.bal}`),
             maintCands: maintCands.map((c) => `${c.src}:${c.ymd}:${c.ratio}`)
           };
@@ -2188,7 +2221,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.12",
+      service: "每日股市&ETF Cloudflare Worker v4.15",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

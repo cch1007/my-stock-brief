@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.13 · 快訊折疊展開版">v18.13</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.16 · 休市官方收盤同步版">v18.16</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2827,8 +2827,27 @@
         const fullReqStartedAt = Date.now();
         const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}mode=full&tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}${nocacheQ}&_=${Date.now()}`, 45000);
         if (payload && typeof payload === "object") {
-          // 若全量同步期間已有更新的 5 秒即時報價寫入，跳過舊 quotes 覆蓋，避免價格倒退
-          if (payload.quotes && lastFastQuotesAppliedAt === 0) applyQuotesPayload(payload.quotes, timeStamp);
+          // v18.16：若 5 秒即時報價已啟動，仍允許寫入「已休市市場」的最新官方收盤價（如盤後 ^TWII、^KS11、台股收盤價），不覆蓋開盤中即時報價
+          if (payload.quotes) {
+            if (lastFastQuotesAppliedAt === 0) {
+              applyQuotesPayload(payload.quotes, timeStamp);
+            } else {
+              const mkFull = getActiveMarketFlags();
+              const closedQuotes = {};
+              if (!mkFull.twOpen && payload.quotes["^TWII"]) closedQuotes["^TWII"] = payload.quotes["^TWII"];
+              if (!mkFull.krOpen && payload.quotes["^KS11"]) closedQuotes["^KS11"] = payload.quotes["^KS11"];
+              if (!mkFull.twOpen) {
+                stocks.filter((s) => s.market === "TW").forEach((s) => {
+                  if (payload.quotes[s.symbol]) closedQuotes[s.symbol] = payload.quotes[s.symbol];
+                });
+              }
+              if (Object.keys(closedQuotes).length > 0) {
+                applyQuotesPayload(closedQuotes, timeStamp);
+                safeSave(STORAGE_KEYS.indices, marketIndices);
+                safeSave(STORAGE_KEYS.stocks, stocks);
+              }
+            }
+          }
           const ch = payload.chips || {};
           // v18.6：比對證交所官方資料日期 instDate，僅在等於今日（currentDate）時寫入今日欄位；未公布前保持空白
           const instDateMatched = !ch.instDate || ch.instDate === currentDate;
@@ -2848,7 +2867,17 @@
           if (typeof ch.foreignOiChange === "number") dayRec.chips.foreignOiChange = ch.foreignOiChange;
           if (typeof ch.marginBalance === "number" && ch.marginBalance > 0) dayRec.chips.marginBalance = ch.marginBalance;
           if (typeof ch.marginChange === "number") dayRec.chips.marginChange = ch.marginChange;
-          if (typeof ch.maintRatio === "number" && ch.maintRatio > 0) dayRec.chips.maintRatio = ch.maintRatio;
+          if (typeof ch.maintRatio === "number" && ch.maintRatio > 0) {
+            const curMD = dayRec.chips.maintDate || "";
+            const nextMD = ch.maintDate || "";
+            const isOlderMD = curMD && nextMD && nextMD < curMD;
+            const isSameDateDowngrade = curMD && nextMD === curMD && dayRec.chips.maintSource === "凱基證券" && ch.maintSource && ch.maintSource !== "凱基證券";
+            if (!isOlderMD && !isSameDateDowngrade) {
+              dayRec.chips.maintRatio = ch.maintRatio;
+              if (nextMD) dayRec.chips.maintDate = nextMD;
+              if (ch.maintSource) dayRec.chips.maintSource = ch.maintSource;
+            }
+          }
           if (payload.sentiment && typeof payload.sentiment === "object") {
             const curS = { ...(dayRec.sentiment || {}) };
             const ps = payload.sentiment;

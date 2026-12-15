@@ -44,7 +44,7 @@
     html[data-font="sm"] { font-size: 15.5px; }
     html[data-font="lg"] { font-size: 19px; }
 
-    /* v18.3 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
+    /* v18.4 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
     .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.82rem !important; line-height: 1.35 !important; }
     .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.88rem !important; line-height: 1.4 !important; }
     .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.97rem !important; line-height: 1.45 !important; }
@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.3 · 精簡優化與即時快訊版">v18.3</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.4 · 精簡優化與即時快訊版">v18.4</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2710,7 +2710,7 @@
       }
     }
 
-    // 專線 2：自選報價區（台股純走富果每 10 秒安全頻率、美股純走 Yahoo，完全不碰大盤期貨與 ETF 圖鑑）
+    // 專線 2：自選報價區（台股純走鉅亨網每 5 秒極速批次、美股純走 Yahoo，完全不碰大盤期貨與 ETF 圖鑑）
     async function refreshWatchlistLane(options = {}) {
       if (isWatchlistRefreshing || !gasBridgeUrl.trim()) return 0;
       const silent = Boolean(options.silent);
@@ -2893,18 +2893,17 @@
       if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
       if (watchlistRefreshTimer) { clearInterval(watchlistRefreshTimer); watchlistRefreshTimer = null; }
       if (isAutoRefreshOn) {
-        const watchSec = Math.max(10, autoRefreshSec);
-        lbl.textContent = `${autoRefreshSec}s/${watchSec}s 開`;
+        lbl.textContent = `${autoRefreshSec}s 開`;
         btn.classList.add("bg-emerald-50", "dark:bg-emerald-950/60", "text-emerald-700", "dark:text-emerald-300", "border-emerald-300", "dark:border-emerald-800");
-        // 專線 1：台灣加權＋台指期近月（5s 富果極速）
+        // 專線 1：台灣加權＋台指期近月（5s 富果極速專線）
         autoRefreshTimer = setInterval(() => {
           if (!document.hidden) refreshMarketLane({ silent: true });
         }, autoRefreshSec * 1000);
-        // 專線 2：自選報價區（10s 富果安全節流＋Yahoo 美股）
+        // 專線 2：自選報價區（5s 鉅亨網台股批次＋Yahoo 美股，0 耗富果額度）
         watchlistRefreshTimer = setInterval(() => {
           if (!document.hidden) refreshWatchlistLane({ silent: true });
-        }, watchSec * 1000);
-        if (!silentToast) showToast(`三專線分流開啟：大盤期貨 ${autoRefreshSec} 秒／自選股 ${watchSec} 秒（切離分頁自動暫停）`);
+        }, autoRefreshSec * 1000);
+        if (!silentToast) showToast(`三專線極速分流開啟：大盤期貨（富果）與自選股皆每 ${autoRefreshSec} 秒更新（切離分頁自動暫停）`);
       } else {
         lbl.textContent = "自動 關";
         btn.classList.remove("bg-emerald-50", "dark:bg-emerald-950/60", "text-emerald-700", "dark:text-emerald-300", "border-emerald-300", "dark:border-emerald-800");
@@ -3250,7 +3249,7 @@
           }
         },
         updateQuote: () => {
-          // v18.3：自選股報價統一由主引擎 5 秒單一通道更新，停用 ETF 圖鑑背景分頁覆寫，徹底根治雙計時器互搶覆蓋
+          // v18.4：自選股報價統一由主引擎 5 秒單一通道更新，停用 ETF 圖鑑背景分頁覆寫，徹底根治雙計時器互搶覆蓋
         }
       });
     }

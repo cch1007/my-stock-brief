@@ -874,9 +874,9 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   const fugleStockKeys = [], needFugleTxf = [];
   const usEquitySyms = [];
 
-  // v4.3 方案 A 三專線獨立分流（零跨源打架、零單節點快取、交易所成交時間 mktTs 保護）：
+  // v4.4 方案 B 三專線極速分流（零跨源打架、零單節點快取、交易所成交時間 mktTs 保護）：
   // 專線 1 (lane=market): 台灣加權(^TWII) + 台指期(TXF1!) 純走富果 (5s)，韓股走 Naver，總經走 Yahoo
-  // 專線 2 (lane=watchlist): 台股自選純走富果 (10s，最多 6 檔防 429)，美股自選純走 Yahoo
+  // 專線 2 (lane=watchlist): 台股自選純走鉅亨網批次 (5s 極速，0 耗富果額度)，美股自選純走 Yahoo
   // 專線 3 (lane=etf): ETF 圖鑑純走鉅亨網批次 (0 消耗富果額度)
   if (lane === "market") {
     if (mf.isTwOpen && us.includes("^TWII")) {
@@ -925,21 +925,9 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       }
     });
   } else if (lane === "watchlist") {
+    // 專線 2（方案 B 極速版）：台股自選純走鉅亨網單一批次（5s 極速、0 消耗富果額度），美股純走 Yahoo
     if (mf.isTwOpen && tw.length) {
-      if (canUseFugle) {
-        tw.slice(0, 6).forEach((s) => {
-          reqs.push({
-            url: "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/" + encodeURIComponent(s) + "?_=" + Date.now(),
-            opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
-            timeoutMs: 2400
-          });
-          tags.push({ t: "FUGLE_STK", key: s });
-          fugleStockKeys.push(s);
-        });
-        tw.slice(6).forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
-      } else {
-        tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
-      }
+      tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
     us.forEach((s) => {
       if (s === "^TWII" || s === "^KS11" || s === "TXF" || s === "TWD=X" || s === "^TNX" || s === "^VIX" || /\.TWO?$/.test(s)) return;
@@ -1896,7 +1884,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.3",
+      service: "每日股市&ETF Cloudflare Worker v4.4",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

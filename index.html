@@ -44,7 +44,7 @@
     html[data-font="sm"] { font-size: 15.5px; }
     html[data-font="lg"] { font-size: 19px; }
 
-    /* v17.3 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
+    /* v17.4 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
     .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.82rem !important; line-height: 1.35 !important; }
     .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.88rem !important; line-height: 1.4 !important; }
     .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.97rem !important; line-height: 1.45 !important; }
@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v17.3 · 精簡優化與即時快訊版">v17.3</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v17.4 · 精簡優化與即時快訊版">v17.4</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2344,15 +2344,30 @@
           stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
           stk.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
           if (typeof q.extPrice === "number" && q.extPrice > 0) {
-            stk.extPrice = Number(q.extPrice.toFixed(2));
-            stk.extChange = typeof q.extChange === "number" ? Number(q.extChange.toFixed(2)) : 0;
-            stk.extPct = typeof q.extPct === "number" ? Number(q.extPct.toFixed(2)) : 0;
-            stk.extLabel = q.extLabel || "盤後";
+            const nextLabel = q.extLabel || "盤後";
+            const nextTs = typeof q.extTs === "number" ? q.extTs : 0;
+            const curTs = typeof stk.extTs === "number" ? stk.extTs : 0;
+            const nextSrc = q.extSrc || "";
+            const curSrc = stk.extSrc || "";
+            const isSameLabel = stk.extLabel === nextLabel;
+            const isOlderTs = isSameLabel && nextTs > 0 && curTs > 0 && nextTs < curTs;
+            const isDowngradeSrc = isSameLabel && curSrc === "yahoo" && nextSrc && nextSrc !== "yahoo" && (Date.now() - (stk._extSavedAt || 0)) < 45000;
+            if (!isOlderTs && !isDowngradeSrc) {
+              stk.extPrice = Number(q.extPrice.toFixed(2));
+              stk.extChange = typeof q.extChange === "number" ? Number(q.extChange.toFixed(2)) : 0;
+              stk.extPct = typeof q.extPct === "number" ? Number(q.extPct.toFixed(2)) : 0;
+              stk.extLabel = nextLabel;
+              stk.extTs = nextTs;
+              stk.extSrc = nextSrc;
+              stk._extSavedAt = Date.now();
+            }
           } else if (q.extPrice === 0) {
             stk.extPrice = 0;
             stk.extChange = 0;
             stk.extPct = 0;
             stk.extLabel = "";
+            stk.extTs = 0;
+            stk.extSrc = "";
           }
           stk.updatedAt = timeStamp;
           count++;

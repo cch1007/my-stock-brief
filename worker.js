@@ -990,11 +990,12 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     reqs.push({
       url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?" + qs + "&_t=" + Math.floor(Date.now() / 4000),
       opts: { headers: BASE_HEADERS },
-      timeoutMs: 2200
+      timeoutMs: 2800
     });
     tags.push({ t: "US", s, isM, wantExt });
     if (!isM && wantExt) {
-      if (finnhubKey && Date.now() >= _finnhubSkipUntil) {
+      // Finnhub 免費端點僅供美股正規盤中加速，盤前／盤後不抓以免混入正規收盤價
+      if (liveFlags.usSession === "regular" && finnhubKey && Date.now() >= _finnhubSkipUntil) {
         reqs.push({
           url: "https://finnhub.io/api/v1/quote?symbol=" + encodeURIComponent(s) + "&token=" + encodeURIComponent(finnhubKey),
           opts: { headers: { Accept: "application/json" } },
@@ -1002,26 +1003,22 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         });
         tags.push({ t: "US_FH", s });
       }
+      // Nasdaq API 作為 Yahoo 盤前／盤後失效時的官方 JSON 備援
       reqs.push({
         url: "https://api.nasdaq.com/api/quote/" + encodeURIComponent(s) + "/info?assetclass=stocks",
         opts: { headers: NSQ_HEADERS },
-        timeoutMs: 2200
+        timeoutMs: 3000
       });
       tags.push({ t: "US_NSQ", s });
-      const ex = GF_EXCH[s] || "NASDAQ";
-      reqs.push({
-        url: "https://www.google.com/finance/quote/" + encodeURIComponent(s) + ":" + ex,
-        opts: { headers: BASE_HEADERS },
-        timeoutMs: 2200
-      });
-      tags.push({ t: "US_GF", s });
-      if (INV_HK_URLS[s]) {
+      // Google Finance HTML 僅於美股 24h 夜盤（overnight）啟用，避免盤前／盤後與官方 JSON 互相覆蓋跳價
+      if (liveFlags.usSession === "overnight") {
+        const ex = GF_EXCH[s] || "NASDAQ";
         reqs.push({
-          url: INV_HK_URLS[s],
+          url: "https://www.google.com/finance/quote/" + encodeURIComponent(s) + ":" + ex,
           opts: { headers: BASE_HEADERS },
-          timeoutMs: 2000
+          timeoutMs: 2500
         });
-        tags.push({ t: "US_INV", s });
+        tags.push({ t: "US_GF", s });
       }
     }
   });
@@ -1210,28 +1207,38 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           };
           if (!tg.isM && tg.wantExt) {
             const curSess = liveFlags.usSession;
-            let extPrice = 0, extLabel = curSess === "pre" ? "盤前" : "盤後";
+            let extPrice = 0, extTs = 0, extLabel = curSess === "pre" ? "盤前" : "盤後";
             const ts = resObj.timestamp || [];
             const closes = (((resObj.indicators || {}).quote || [])[0] || {}).close || [];
             const ctp = meta.currentTradingPeriod || {};
             const postP = ctp.post || {}, preP = ctp.pre || {};
             if (curSess === "pre") {
-              for (let k = ts.length - 1; k >= 0; k--) {
-                const cv = closes[k];
-                if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
-                if (preP.start && preP.end && ts[k] >= preP.start && ts[k] <= preP.end) { extPrice = cv; extLabel = "盤前"; break; }
+              // 優先採用 Yahoo Consolidated Tape 即時盤前報價與時間戳，無值時才退回最新 1 分 K
+              if (typeof meta.preMarketPrice === "number" && meta.preMarketPrice > 0) {
+                extPrice = meta.preMarketPrice;
+                extTs = typeof meta.preMarketTime === "number" ? meta.preMarketTime : 0;
+                extLabel = "盤前";
               }
-              if (extPrice <= 0 && typeof meta.preMarketPrice === "number" && meta.preMarketPrice > 0) {
-                extPrice = meta.preMarketPrice; extLabel = "盤前";
+              if (extPrice <= 0) {
+                for (let k = ts.length - 1; k >= 0; k--) {
+                  const cv = closes[k];
+                  if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
+                  if (preP.start && preP.end && ts[k] >= preP.start && ts[k] <= preP.end) { extPrice = cv; extTs = ts[k] || 0; extLabel = "盤前"; break; }
+                }
               }
             } else if (curSess !== "regular") {
-              for (let k = ts.length - 1; k >= 0; k--) {
-                const cv = closes[k];
-                if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
-                if (postP.start && postP.end && ts[k] >= postP.start && ts[k] <= postP.end) { extPrice = cv; extLabel = "盤後"; break; }
+              // 優先採用 Yahoo Consolidated Tape 即時盤後報價與時間戳（涵蓋 NYSE TSM 與 NASDAQ NVDA），無值時才退回最新 1 分 K
+              if (typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0) {
+                extPrice = meta.postMarketPrice;
+                extTs = typeof meta.postMarketTime === "number" ? meta.postMarketTime : 0;
+                extLabel = "盤後";
               }
-              if (extPrice <= 0 && typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0) {
-                extPrice = meta.postMarketPrice; extLabel = "盤後";
+              if (extPrice <= 0) {
+                for (let k = ts.length - 1; k >= 0; k--) {
+                  const cv = closes[k];
+                  if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
+                  if (postP.start && postP.end && ts[k] >= postP.start && ts[k] <= postP.end) { extPrice = cv; extTs = ts[k] || 0; extLabel = "盤後"; break; }
+                }
               }
             }
             if (extPrice > 0) {
@@ -1240,9 +1247,13 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               item.extChange = ec;
               item.extPct = up > 0 ? +((ec / up) * 100).toFixed(2) : 0;
               item.extLabel = extLabel;
+              item.extTs = extTs;
+              item.extSrc = "yahoo";
             } else {
               item.extPrice = 0;
               item.extLabel = "";
+              item.extTs = 0;
+              item.extSrc = "";
             }
           }
           q[tg.s] = item;
@@ -1361,17 +1372,39 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       return false;
     };
     if (q[sym] && q[sym].price > 0 && curSess !== "regular") {
-      // 優先順序：1. Nasdaq 官方即時盤前/盤後 -> 2. Yahoo 1分K即時盤前/盤後 -> 3. Finnhub (若有設定 Key) -> 4. Google Finance / Investing 備援（嚴格比對時段，絕不讓早上舊盤前蓋掉盤後）
-      const yahooExt = (q[sym].extPrice > 0) ? { price: q[sym].extPrice, label: q[sym].extLabel || (curSess === "pre" ? "盤前" : "盤後") } : null;
-      const fhExt = (fhQ[sym] && fhQ[sym].price > 0 && Math.abs(fhQ[sym].price - q[sym].price) >= 0.01)
-        ? { price: fhQ[sym].price, label: curSess === "pre" ? "盤前" : "盤後" } : null;
-      const bestExt =
-        (isExtAllowed(nsqExt[sym]) && nsqExt[sym]) ||
-        (isExtAllowed(yahooExt) && yahooExt) ||
-        (isExtAllowed(fhExt) && fhExt) ||
-        (isExtAllowed(gfExt[sym]) && gfExt[sym]) ||
-        (isExtAllowed(invExt[sym]) && invExt[sym]) ||
-        null;
+      // 單一主來源鎖定（防止不同資料源互相覆蓋跳價）：
+      // 盤前／盤後統一以 Yahoo Consolidated Tape（涵蓋 NYSE 與 NASDAQ 全市場）為單一主來源，僅在 Yahoo 無值時才退回 Nasdaq API；
+      // 24h 夜盤（overnight）優先取 Google Finance 夜盤，無值再退回 Yahoo／Nasdaq 收盤後最後價。
+      const yahooExt = (q[sym].extPrice > 0)
+        ? { price: q[sym].extPrice, label: q[sym].extLabel || (curSess === "pre" ? "盤前" : "盤後"), ts: q[sym].extTs || 0, src: "yahoo" }
+        : null;
+      const nsqCand = nsqExt[sym] ? Object.assign({ ts: 0, src: "nsq" }, nsqExt[sym]) : null;
+      const gfCand = gfExt[sym] ? Object.assign({ ts: 0, src: "gf" }, gfExt[sym]) : null;
+      let bestExt = null;
+      if (curSess === "overnight") {
+        bestExt =
+          (isExtAllowed(gfCand) && gfCand) ||
+          (isExtAllowed(yahooExt) && yahooExt) ||
+          (isExtAllowed(nsqCand) && nsqCand) ||
+          null;
+      } else {
+        bestExt =
+          (isExtAllowed(yahooExt) && yahooExt) ||
+          (isExtAllowed(nsqCand) && nsqCand) ||
+          null;
+      }
+      // 單調時間戳與主來源鎖定保護：同盤別下不讓舊時間戳或短暫失效退回的備援源把較新報價覆蓋回去
+      const prevExt = _memGet("usq_ext:" + sym);
+      if (bestExt && prevExt && prevExt.label === bestExt.label) {
+        const prevFresh = (Date.now() - prevExt.savedAt) < 45000;
+        if (bestExt.ts > 0 && prevExt.ts > 0 && bestExt.ts < prevExt.ts) {
+          bestExt = prevExt;
+        } else if (prevExt.src === "yahoo" && bestExt.src !== "yahoo" && prevFresh) {
+          bestExt = prevExt;
+        }
+      } else if (!bestExt && prevExt && isExtAllowed(prevExt) && (Date.now() - prevExt.savedAt) < 45000) {
+        bestExt = prevExt;
+      }
       if (bestExt) {
         const ep = bestExt.price;
         const ec = +(ep - q[sym].price).toFixed(2);
@@ -1380,6 +1413,15 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         q[sym].extChange = ec;
         q[sym].extPct = epct;
         q[sym].extLabel = bestExt.label;
+        q[sym].extTs = bestExt.ts || 0;
+        q[sym].extSrc = bestExt.src || "";
+        _memSet("usq_ext:" + sym, {
+          price: q[sym].extPrice,
+          label: q[sym].extLabel,
+          ts: q[sym].extTs,
+          src: q[sym].extSrc,
+          savedAt: Date.now()
+        }, 180);
       }
     }
     if (q[sym] && q[sym].price > 0 && us.includes(sym) && sym !== "^TWII" && sym !== "^KS11" && sym !== "TXF" && sym !== "TWD=X" && sym !== "^TNX" && sym !== "^VIX") {
@@ -1884,7 +1926,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v3.6",
+      service: "每日股市&ETF Cloudflare Worker v3.7",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

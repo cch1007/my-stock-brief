@@ -933,9 +933,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     tags.push({ t: "KR" });
   }
   const liveFlags = _getMarketSessionFlags(false);
-  if (mf.isTxfOpen && us.includes("TXF") && Date.now() >= _taifexSkipUntil) {
+  // 台指期改以鉅亨網 TWF:TXF:FUTURES（約 150ms 秒回）為單一高速主來源，避免每次 5 秒輪詢都被期交所海外連線卡住 2-3 秒；
+  // 僅在休市手動強制更新（forceAll）時才額外補抓期交所，開盤中只在鉅亨網失敗時才動態補查期交所。
+  if (!liveFlags.isTxfOpen && forceAll && us.includes("TXF") && Date.now() >= _taifexSkipUntil) {
     const primaryMkt = mf.isTxfNight ? "1" : "0";
-    const fallbackMkt = mf.isTxfNight ? "0" : "1";
     reqs.push({
       url: "https://mis.taifex.com.tw/futures/api/getQuoteList",
       opts: {
@@ -943,22 +944,9 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         headers: TAIFEX_HEADERS,
         body: JSON.stringify({ MarketType: primaryMkt, SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
       },
-      timeoutMs: 2800
+      timeoutMs: 2200
     });
     tags.push({ t: "TXF", prio: 1, sessionTag: mf.isTxfNight ? "夜盤" : "日盤" });
-    // 僅在期貨休市且手動強制更新時才查另一盤別顯示前盤收盤價；開盤中嚴禁跨盤別抓取，避免日盤逾時誤覆蓋昨夜盤凍結價
-    if (!liveFlags.isTxfOpen && forceAll) {
-      reqs.push({
-        url: "https://mis.taifex.com.tw/futures/api/getQuoteList",
-        opts: {
-          method: "POST",
-          headers: TAIFEX_HEADERS,
-          body: JSON.stringify({ MarketType: fallbackMkt, SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
-        },
-        timeoutMs: 2500
-      });
-      tags.push({ t: "TXF", prio: 2, sessionTag: mf.isTxfNight ? "日盤" : "夜盤" });
-    }
   }
   us.forEach((s) => {
     if (s === "^TWII" || s === "^KS11" || s === "TXF" || /\.TWO?$/.test(s)) return;
@@ -1226,8 +1214,14 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
                 }
               }
             } else if (curSess !== "regular") {
-              // 優先採用 Yahoo Consolidated Tape 即時盤後報價與時間戳（涵蓋 NYSE TSM 與 NASDAQ NVDA），無值時才退回最新 1 分 K
-              if (typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0) {
+              // 美股 24h 夜盤（09:00-17:00 台北時間）優先讀取 Yahoo Blue Ocean 即時夜盤價 overnightMarketPrice
+              if (curSess === "overnight" && typeof meta.overnightMarketPrice === "number" && meta.overnightMarketPrice > 0) {
+                extPrice = meta.overnightMarketPrice;
+                extTs = typeof meta.overnightMarketTime === "number" ? meta.overnightMarketTime : 0;
+                extLabel = "夜盤";
+              }
+              // 盤後或無夜盤資料時，採用 Yahoo Consolidated Tape 即時盤後報價與時間戳（涵蓋 NYSE TSM 與 NASDAQ NVDA）
+              if (extPrice <= 0 && typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0) {
                 extPrice = meta.postMarketPrice;
                 extTs = typeof meta.postMarketTime === "number" ? meta.postMarketTime : 0;
                 extLabel = "盤後";
@@ -1320,54 +1314,49 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
 
+  // 台指期單一高速主來源：優先採用鉅亨網 TWF:TXF:FUTURES（約 150ms 秒回、零卡頓），僅在鉅亨網無值時才退回期交所或短暫快取
   const prevTxf = _memGet("txf_last");
-  let chosenTxf = null;
-  if (txfParsed[1]) {
+  let chosenTxf = null, txfIsFresh = false;
+  if (txfParsed[3]) {
+    chosenTxf = txfParsed[3];
+    txfIsFresh = true;
+  } else if (txfParsed[1]) {
     chosenTxf = txfParsed[1];
-    _taifexFailCount = 0;
-  } else if (!liveFlags.isTxfOpen && txfParsed[2]) {
-    chosenTxf = txfParsed[2];
-    _taifexFailCount = 0;
-  } else {
-    let trippedNow = false;
-    if (tags.some((t) => t.t === "TXF")) {
-      _taifexFailCount += 1;
-      if (_taifexFailCount >= 2) {
-        _taifexSkipUntil = Date.now() + 300000;
-        _taifexFailCount = 0;
-        trippedNow = true;
+    txfIsFresh = true;
+  } else if (mf.isTxfOpen && us.includes("TXF") && Date.now() >= _taifexSkipUntil) {
+    // 鉅亨網真的無值時才動態補查一次期交所（不拖慢平時 5 秒輪詢）
+    try {
+      const fbRes = await _fetchSafe("https://mis.taifex.com.tw/futures/api/getQuoteList", {
+        method: "POST",
+        headers: TAIFEX_HEADERS,
+        body: JSON.stringify({ MarketType: mf.isTxfNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
+      }, 2000);
+      if (fbRes.ok && fbRes.text) {
+        const tlist = ((JSON.parse(fbRes.text).RtData || {}).QuoteList) || [];
+        const txfCands = tlist.filter((r) => /^TXF[A-Z]\d(?:-[FM])?$/.test(String(r.SymbolID || "").trim()) && (_num(r.CLastPrice) > 0 || _num(r.CRefPrice) > 0));
+        const near = txfCands.find((r) => _num(r.CLastPrice) > 0) || txfCands[0];
+        if (near) {
+          let tp = _num(near.CLastPrice); if (isNaN(tp) || tp <= 0) tp = _num(near.CRefPrice);
+          const refP = _num(near.CRefPrice);
+          let tc = _num(near.CDiff), tpct = _num(near.CDiffRate);
+          if (isNaN(tc) && !isNaN(refP) && refP > 0) tc = tp - refP;
+          if (isNaN(tpct) && !isNaN(refP) && refP > 0) tpct = (tc / refP) * 100;
+          if (!isNaN(tp) && tp > 0) {
+            chosenTxf = { price: Math.round(tp), change: isNaN(tc) ? 0 : Math.round(tc), pct: isNaN(tpct) ? 0 : +tpct.toFixed(2), high: Math.round(_num(near.CHighPrice) || tp), low: Math.round(_num(near.CLowPrice) || tp), sessionTag: mf.isTxfNight ? "夜盤" : "日盤", txfSrc: "taifex" };
+            txfIsFresh = true;
+          }
+        }
+      } else {
+        _taifexSkipUntil = Date.now() + 180000;
       }
-    }
-    const inCircuitBreak = Date.now() < _taifexSkipUntil || trippedNow;
-    const prevFresh = prevTxf && (Date.now() - prevTxf.savedAt) < 45000 && prevTxf.sessionTag === (mf.isTxfNight ? "夜盤" : "日盤");
-    // 單次逾時先保留期交所最新價，避免與鉅亨網互相覆蓋跳價；連續 2 次失敗熔斷 5 分鐘時，才整段切換至鉅亨網單一來源
-    if (!inCircuitBreak && prevFresh && prevTxf.txfSrc === "taifex") {
-      chosenTxf = {
-        price: prevTxf.price,
-        change: prevTxf.change,
-        pct: prevTxf.pct,
-        high: prevTxf.high,
-        low: prevTxf.low,
-        sessionTag: prevTxf.sessionTag,
-        txfSrc: prevTxf.txfSrc
-      };
-    } else if (txfParsed[3]) {
-      chosenTxf = txfParsed[3];
-    } else if (prevFresh) {
-      chosenTxf = {
-        price: prevTxf.price,
-        change: prevTxf.change,
-        pct: prevTxf.pct,
-        high: prevTxf.high,
-        low: prevTxf.low,
-        sessionTag: prevTxf.sessionTag,
-        txfSrc: prevTxf.txfSrc
-      };
-    }
+    } catch (_) {}
+  }
+  if (!chosenTxf && prevTxf && (Date.now() - prevTxf.savedAt) < 30000 && prevTxf.sessionTag === (mf.isTxfNight ? "夜盤" : "日盤")) {
+    chosenTxf = { price: prevTxf.price, change: prevTxf.change, pct: prevTxf.pct, high: prevTxf.high, low: prevTxf.low, sessionTag: prevTxf.sessionTag, txfSrc: prevTxf.txfSrc };
   }
   if (chosenTxf) {
     q["TXF"] = chosenTxf;
-    _memSet("txf_last", Object.assign({ savedAt: Date.now() }, chosenTxf), 180);
+    if (txfIsFresh) _memSet("txf_last", Object.assign({ savedAt: Date.now() }, chosenTxf), 60);
   }
 
   // 台股與加權指數單一主來源鎖定（防跨源覆蓋跳價）：
@@ -1394,7 +1383,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
     if (chosen) {
       q[sym] = chosen;
-      _memSet("tw_last:" + sym, Object.assign({ savedAt: Date.now() }, chosen), 60);
+      const isFreshTw = !(prevFugleFresh && !(fugleQ[sym] && fugleQ[sym].price > 0));
+      if (isFreshTw) _memSet("tw_last:" + sym, Object.assign({ savedAt: Date.now() }, chosen), 60);
     }
   });
 
@@ -1431,9 +1421,12 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       const gfCand = gfExt[sym] ? Object.assign({ ts: 0, src: "gf" }, gfExt[sym]) : null;
       let bestExt = null;
       if (curSess === "overnight") {
+        // 夜盤時段（09:00-17:00 台北時間）：優先取即時夜盤（Yahoo overnightMarketPrice 或 Google Finance 夜盤），皆無時才顯示 09:00 收盤之盤後價
         bestExt =
-          (isExtAllowed(gfCand) && gfCand) ||
+          (yahooExt && yahooExt.label === "夜盤" && yahooExt) ||
+          (gfCand && gfCand.label === "夜盤" && gfCand) ||
           (isExtAllowed(yahooExt) && yahooExt) ||
+          (isExtAllowed(gfCand) && gfCand) ||
           (isExtAllowed(nsqCand) && nsqCand) ||
           null;
       } else {
@@ -1442,17 +1435,21 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           (isExtAllowed(nsqCand) && nsqCand) ||
           null;
       }
-      // 單調時間戳與主來源鎖定保護：同盤別下不讓舊時間戳或短暫失效退回的備援源把較新報價覆蓋回去
+      // 單調時間戳與主來源鎖定保護：僅在真的取得新報價時才刷新 savedAt，絕不永久鎖死舊價
       const prevExt = _memGet("usq_ext:" + sym);
+      let usedCachedExt = false;
       if (bestExt && prevExt && prevExt.label === bestExt.label) {
-        const prevFresh = (Date.now() - prevExt.savedAt) < 45000;
+        const prevFresh = (Date.now() - prevExt.savedAt) < 25000;
         if (bestExt.ts > 0 && prevExt.ts > 0 && bestExt.ts < prevExt.ts) {
           bestExt = prevExt;
+          usedCachedExt = true;
         } else if (prevExt.src === "yahoo" && bestExt.src !== "yahoo" && prevFresh) {
           bestExt = prevExt;
+          usedCachedExt = true;
         }
-      } else if (!bestExt && prevExt && isExtAllowed(prevExt) && (Date.now() - prevExt.savedAt) < 45000) {
+      } else if (!bestExt && prevExt && isExtAllowed(prevExt) && (Date.now() - prevExt.savedAt) < 25000) {
         bestExt = prevExt;
+        usedCachedExt = true;
       }
       if (bestExt) {
         const ep = bestExt.price;
@@ -1464,13 +1461,15 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         q[sym].extLabel = bestExt.label;
         q[sym].extTs = bestExt.ts || 0;
         q[sym].extSrc = bestExt.src || "";
-        _memSet("usq_ext:" + sym, {
-          price: q[sym].extPrice,
-          label: q[sym].extLabel,
-          ts: q[sym].extTs,
-          src: q[sym].extSrc,
-          savedAt: Date.now()
-        }, 180);
+        if (!usedCachedExt) {
+          _memSet("usq_ext:" + sym, {
+            price: q[sym].extPrice,
+            label: q[sym].extLabel,
+            ts: q[sym].extTs,
+            src: q[sym].extSrc,
+            savedAt: Date.now()
+          }, 120);
+        }
       }
     }
     if (q[sym] && q[sym].price > 0 && us.includes(sym) && sym !== "^TWII" && sym !== "^KS11" && sym !== "TXF" && sym !== "TWD=X" && sym !== "^TNX" && sym !== "^VIX") {
@@ -1975,7 +1974,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v3.8",
+      service: "每日股市&ETF Cloudflare Worker v3.9",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

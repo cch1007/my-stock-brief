@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.18 · 證交所全市場融資精算版">v18.18</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.19 · 證交所全市場融資精算版">v18.19</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1168,14 +1168,67 @@
     };
 
     const SEED_CALENDAR = [
-      // 已公布重要數據（真實官方公布值）
-      { id: "cal-fomc-12", date: "2026-12-10", time: "03:00", importance: "極重要", title: "美國聯準會 FOMC 利率決議＆點陣圖", actual: "4.00%–4.25%（升息 1 碼）", forecast: "4.00%–4.25%", prev: "3.75%–4.00%", note: "點陣圖預估 2027 年至少再升 2 碼，2026 GDP 上修至 2.9%" },
-      { id: "cal-cpi-12", date: "2026-12-10", time: "21:30", importance: "極重要", title: "美國 11 月 CPI 消費者物價指數", actual: "年增 3.7%｜月減 0.1%", forecast: "3.7%｜-0.1%", prev: "核心 2.9%（月增 0.2%）", note: "符合預期，汽油跌 8.6% 帶動月率 5 個月首見回落" },
-      { id: "cal-nfp-12", date: "2026-12-04", time: "21:30", importance: "極重要", title: "美國 11 月非農就業報告 (NFP)", actual: "-0.6 萬人｜失業率 4.0%", forecast: "+9.0 萬人｜4.1%", prev: "+14.4 萬人｜4.1%", note: "就業人數意外轉負、大幅低於預期，失業率小降 0.1%" },
-      { id: "cal-pce-11", date: "2026-11-25", time: "21:30", importance: "極重要", title: "美國 10 月 PCE 物價指數", actual: "年增 3.8%", forecast: "3.8%", prev: "通膨維持高檔", note: "聯準會最關注通膨指標，符合市場預期" },
+      // 已公布重要數據（真實官方公布值與詳細分項）
+      {
+        id: "cal-ppi-12", date: "2026-12-15", time: "21:30", importance: "極重要",
+        title: "美國 11 月 PPI 生產者物價指數",
+        actual: "年增 5.7%｜月減 0.1%", forecast: "5.9%｜-0.2%", prev: "6.3%｜+0.1%",
+        metrics: [
+          { label: "整體 PPI 年增", actual: "5.7%", forecast: "5.9%", prev: "6.3%" },
+          { label: "整體 PPI 月增", actual: "-0.1%", forecast: "-0.2%", prev: "+0.1%" },
+          { label: "核心 PPI 年增", actual: "4.9%", forecast: "5.1%", prev: "5.0%" },
+          { label: "核心 PPI 月增", actual: "+0.4%", forecast: "+0.2%", prev: "+0.3%" }
+        ],
+        note: "能源驟降帶動整體 PPI 6 月以來首度月減且低於預期；核心月增 +0.4% 高於預期"
+      },
+      {
+        id: "cal-cpi-12", date: "2026-12-10", time: "21:30", importance: "極重要",
+        title: "美國 11 月 CPI 消費者物價指數",
+        actual: "年增 3.7%｜月減 0.1%", forecast: "3.7%｜-0.1%", prev: "3.7%｜+0.4%",
+        metrics: [
+          { label: "整體 CPI 年增", actual: "3.7%", forecast: "3.7%", prev: "3.7%(9月)" },
+          { label: "整體 CPI 月增", actual: "-0.1%", forecast: "-0.1%", prev: "+0.4%" },
+          { label: "核心 CPI 年增", actual: "2.9%", forecast: "2.9%", prev: "2.6%(9月)" },
+          { label: "核心 CPI 月增", actual: "+0.2%", forecast: "+0.2%", prev: "+0.3%" }
+        ],
+        note: "符合預期，能源降 4.6%、汽油跌 8.6% 帶動月率轉負（10 月年增因停擺未公布）"
+      },
+      {
+        id: "cal-fomc-12", date: "2026-12-10", time: "03:00", importance: "極重要",
+        title: "美國聯準會 FOMC 利率決議＆點陣圖",
+        actual: "4.00%–4.25%（升息 1 碼）", forecast: "4.00%–4.25%", prev: "3.75%–4.00%",
+        metrics: [
+          { label: "基準利率區間", actual: "4.00–4.25%", forecast: "4.00–4.25%", prev: "3.75–4.00%" },
+          { label: "本次利率變動", actual: "+1碼(+25bp)", forecast: "+1碼", prev: "+1碼" },
+          { label: "2026 GDP 預估", actual: "2.9%", forecast: "上修", prev: "—" },
+          { label: "2027 點陣圖", actual: "再升≥2碼", forecast: "偏鷹", prev: "—" }
+        ],
+        note: "全票一致升息 1 碼（今年第 2 度升息），點陣圖預估 2027 年至少再升 2 碼"
+      },
+      {
+        id: "cal-nfp-12", date: "2026-12-04", time: "21:30", importance: "極重要",
+        title: "美國 11 月非農就業報告 (NFP)",
+        actual: "-0.6 萬人｜失業率 4.0%", forecast: "+9.0 萬人｜4.1%", prev: "+14.4 萬人｜4.1%",
+        metrics: [
+          { label: "非農新增就業", actual: "-0.6 萬人", forecast: "+9.0 萬人", prev: "+14.4 萬人" },
+          { label: "失業率", actual: "4.0%", forecast: "4.1%", prev: "4.1%" }
+        ],
+        note: "就業人數意外轉負、大幅低於預期，失業率小降 0.1 個百分點"
+      },
+      {
+        id: "cal-pce-11", date: "2026-11-25", time: "21:30", importance: "極重要",
+        title: "美國 10 月 PCE 物價指數",
+        actual: "年增 3.8%｜核心 3.3%", forecast: "3.8%｜3.2%", prev: "3.7%｜3.1%",
+        metrics: [
+          { label: "整體 PCE 年增", actual: "3.8%", forecast: "3.8%", prev: "3.7%" },
+          { label: "核心 PCE 年增", actual: "3.3%", forecast: "3.2%", prev: "3.1%" },
+          { label: "核心 PCE 月增", actual: "+0.3%", forecast: "+0.3%", prev: "+0.3%" }
+        ],
+        note: "聯準會最關注通膨指標，核心 PCE 年增升至 3.3% 創三年新高"
+      },
       // 即將公布重要數據
-      { id: "cal-ppi-12", date: "2026-12-15", time: "21:30", importance: "極重要", title: "美國 11 月 PPI 生產者物價指數", note: "上游通膨壓力先行指標" },
-      { id: "cal-tw-exp-12", date: "2026-12-16", time: "13:30", importance: "極重要", title: "台指期 12 月合約結算日", note: "外資十萬口空單結算轉倉波動加劇" },
+      { id: "cal-tw-exp-12", date: "2026-12-16", time: "13:30", importance: "極重要", title: "台指期 12 月合約結算日", note: "外資近十萬口空單結算轉倉波動加劇" },
+      { id: "cal-pce-12", date: "2026-12-23", time: "21:30", importance: "極重要", title: "美國 11 月 PCE 物價指數", note: "聯準會最關注通膨指標（前值整體 3.8% / 核心 3.3%）" },
       { id: "cal-nfp-01", date: "2027-01-08", time: "21:30", importance: "極重要", title: "美國 12 月非農就業報告 (NFP)", note: "2027 首份重量級就業數據" },
       { id: "cal-cpi-01", date: "2027-01-13", time: "21:30", importance: "極重要", title: "美國 12 月 CPI 消費者物價指數", note: "1 月底 FOMC 會議前最關鍵通膨數據" },
       { id: "cal-fomc-01", date: "2027-01-28", time: "03:00", importance: "極重要", title: "美國聯準會 2027 首次 FOMC 利率決議", note: "定調第一季全球資金寬鬆與利率方向" }
@@ -1811,12 +1864,47 @@
             tagCls = "bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300";
           }
         }
-        const actualHtml = ev.actual ? `
-          <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
-            <span class="px-2 py-0.5 rounded-md font-bold bg-blue-600/12 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300">公布：${escapeHtml(ev.actual)}</span>
-            ${ev.forecast ? `<span class="px-1.5 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">預期：${escapeHtml(ev.forecast)}</span>` : ""}
-            ${ev.prev ? `<span class="px-1.5 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-700/70 text-slate-500 dark:text-slate-400">前值：${escapeHtml(ev.prev)}</span>` : ""}
-          </div>` : "";
+        let actualHtml = "";
+        if (Array.isArray(ev.metrics) && ev.metrics.length) {
+          const rows = ev.metrics.map((m) => `
+            <div class="grid grid-cols-[1.25fr_1fr_0.9fr_0.9fr] items-center gap-1 px-2.5 py-1.5 border-t border-slate-100 dark:border-slate-800/80 text-[11px] tabular-nums">
+              <span class="font-medium text-slate-700 dark:text-slate-300 truncate">${escapeHtml(m.label)}</span>
+              <span class="font-extrabold text-blue-700 dark:text-blue-300 text-right">${escapeHtml(m.actual || "—")}</span>
+              <span class="text-slate-500 dark:text-slate-400 text-right">${escapeHtml(m.forecast || "—")}</span>
+              <span class="text-slate-400 dark:text-slate-500 text-right">${escapeHtml(m.prev || "—")}</span>
+            </div>`).join("");
+          actualHtml = `
+            <div class="mt-2 rounded-lg border border-emerald-200/80 dark:border-emerald-900/60 bg-white/80 dark:bg-slate-900/60 overflow-hidden">
+              <div class="grid grid-cols-[1.25fr_1fr_0.9fr_0.9fr] gap-1 px-2.5 py-1 bg-emerald-50/80 dark:bg-emerald-950/40 text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                <span>指標項目</span>
+                <span class="text-right text-blue-700 dark:text-blue-300">公布值</span>
+                <span class="text-right">預期</span>
+                <span class="text-right">前值</span>
+              </div>
+              ${rows}
+            </div>`;
+        } else if (ev.actual) {
+          actualHtml = `
+            <div class="mt-2 grid grid-cols-3 gap-1.5 text-[11px] tabular-nums">
+              <div class="rounded-lg bg-blue-600/10 dark:bg-blue-500/20 px-2 py-1.5">
+                <div class="text-[10px] text-blue-600/80 dark:text-blue-300/80 font-semibold">公布值</div>
+                <div class="font-extrabold text-blue-700 dark:text-blue-200 mt-0.5">${escapeHtml(ev.actual)}</div>
+              </div>
+              <div class="rounded-lg bg-slate-200/60 dark:bg-slate-800/80 px-2 py-1.5">
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">預期</div>
+                <div class="font-bold text-slate-700 dark:text-slate-200 mt-0.5">${escapeHtml(ev.forecast || "—")}</div>
+              </div>
+              <div class="rounded-lg bg-slate-200/45 dark:bg-slate-800/55 px-2 py-1.5">
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">前值</div>
+                <div class="font-bold text-slate-600 dark:text-slate-300 mt-0.5">${escapeHtml(ev.prev || "—")}</div>
+              </div>
+            </div>`;
+        } else if (isPast) {
+          actualHtml = `
+            <div class="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+              詳細數據待更新
+            </div>`;
+        }
         return `
           <div class="rounded-xl border ${isPast ? "border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/30 dark:bg-emerald-950/15" : "border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40"} px-3 py-2.5">
             <div class="flex items-start justify-between gap-2">
@@ -1846,7 +1934,7 @@
       }
       if (released.length) {
         sections.push(
-          `<div><div class="text-xs font-bold text-emerald-600 dark:text-emerald-400 tracking-wide mb-2">✅ 已公布重要數據（${released.length}）</div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">` +
+          `<div><div class="text-xs font-bold text-emerald-600 dark:text-emerald-400 tracking-wide mb-2">✅ 已公布重要數據（${released.length}）</div><div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">` +
           released.map(renderCalCard).join("") +
           `</div></div>`
         );
@@ -3258,6 +3346,34 @@
         }
       });
     calendarEvents = safeLoad(STORAGE_KEYS.calendar, SEED_CALENDAR);
+    {
+      let calMigrated = false;
+      const byId = new Map(calendarEvents.map((ev) => [ev.id, ev]));
+      SEED_CALENDAR.forEach((seed) => {
+        const existing = byId.get(seed.id);
+        if (existing) {
+          const needUpdate =
+            (seed.actual && existing.actual !== seed.actual) ||
+            (seed.forecast && existing.forecast !== seed.forecast) ||
+            (seed.prev && existing.prev !== seed.prev) ||
+            (seed.metrics && JSON.stringify(existing.metrics || null) !== JSON.stringify(seed.metrics)) ||
+            (seed.note && existing.note !== seed.note);
+          if (needUpdate) {
+            Object.assign(existing, {
+              date: seed.date, time: seed.time, importance: seed.importance, title: seed.title,
+              actual: seed.actual, forecast: seed.forecast, prev: seed.prev,
+              metrics: seed.metrics ? seed.metrics.map((m) => ({ ...m })) : undefined,
+              note: seed.note
+            });
+            calMigrated = true;
+          }
+        } else {
+          calendarEvents.push({ ...seed, metrics: seed.metrics ? seed.metrics.map((m) => ({ ...m })) : undefined });
+          calMigrated = true;
+        }
+      });
+      if (calMigrated) safeSave(STORAGE_KEYS.calendar, calendarEvents);
+    }
     gasBridgeUrl = window.__appHub ? window.__appHub.getGasUrl() : "";
     currentDate = getTaiwanTimeParts().dateStr;
     ensureDateRecord(currentDate);

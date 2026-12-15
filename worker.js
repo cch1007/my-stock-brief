@@ -281,8 +281,14 @@ function _getMarketSessionFlags(forceAll) {
   const isUsExtOpen = forceAll || (!usHoliday && ((etDay >= 1 && etDay <= 5) || (twDay >= 1 && twDay <= 5) || (twDay === 6 && twMin <= 545)));
   const isMacroOpen = forceAll || ((twDay >= 2 && twDay <= 5) || (twDay === 1 && twMin >= 360) || (twDay === 6 && twMin <= 305));
 
+  // v4.18：判斷台指期「最近期盤別」—— 05:05~08:40（夜盤收盤後、日盤開盤前）及週末一律對應「夜盤收盤」而非昨日日盤
+  const isPostDayBreak = !twHoliday && twDay >= 1 && twDay <= 5 && twMin > 830 && twMin < 895;
+  const txfUseNight = isTxfNight || (!isTxfDay && !isPostDayBreak);
+  const txfSessionTag = isTxfNight ? "夜盤" : (isTxfDay ? "日盤" : (isPostDayBreak ? "日盤收盤" : "夜盤收盤"));
+
   return {
     isTwOpen, isKrOpen, isTxfDay, isTxfNight, isTxfOpen,
+    txfUseNight, txfSessionTag,
     isUsRegularOpen, isUsExtOpen, isMacroOpen, usSession,
     twHoliday: twHoliday ? TW_HOLIDAYS[twYmd] : "",
     usHoliday: usHoliday ? US_HOLIDAYS[usSessionYmd] : ""
@@ -894,14 +900,14 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
     if (mf.isTxfOpen && us.includes("TXF")) {
       if (canUseFugle && !_fugleFutUnsupported) {
-        // 富果期貨夜盤（15:00-05:00）必須明確帶入 session=afterhours，否則會回傳已收盤的日盤舊資料
-        const txfSessParam = mf.isTxfNight ? "session=afterhours&" : "";
+        // 富果期貨夜盤（15:00-05:00 及 05:00-08:45 夜盤收盤後）必須帶入 session=afterhours，否則會回傳已收盤的昨日日盤資料
+        const txfSessParam = liveFlags.txfUseNight ? "session=afterhours&" : "";
         reqs.push({
           url: "https://api.fugle.tw/marketdata/v1.0/futopt/intraday/quote/" + encodeURIComponent("TXF1!") + "?" + txfSessParam + "_=" + Date.now(),
           opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
           timeoutMs: 2400
         });
-        tags.push({ t: "FUGLE_TXF", sessionTag: mf.isTxfNight ? "夜盤" : "日盤" });
+        tags.push({ t: "FUGLE_TXF", sessionTag: liveFlags.txfSessionTag });
         needFugleTxf.push("TXF");
       } else {
         cnyesSyms.push("TWF:TXF:FUTURES");
@@ -961,7 +967,19 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (us.includes("^TWII")) cnyesSyms.push("TWS:TSE01:INDEX");
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
-    if ((mode === "full" || mf.isTxfOpen) && us.includes("TXF")) cnyesSyms.push("TWF:TXF:FUTURES");
+    if ((mode === "full" || mf.isTxfOpen) && us.includes("TXF")) {
+      if (canUseFugle && !_fugleFutUnsupported) {
+        const txfSessParam = liveFlags.txfUseNight ? "session=afterhours&" : "";
+        reqs.push({
+          url: "https://api.fugle.tw/marketdata/v1.0/futopt/intraday/quote/" + encodeURIComponent("TXF1!") + "?" + txfSessParam + "_=" + Date.now(),
+          opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
+          timeoutMs: 2400
+        });
+        tags.push({ t: "FUGLE_TXF", sessionTag: liveFlags.txfSessionTag });
+        needFugleTxf.push("TXF");
+      }
+      cnyesSyms.push("TWF:TXF:FUTURES");
+    }
     if ((mode === "full" || mf.isKrOpen) && us.includes("^KS11")) {
       reqs.push({
         url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI?_=" + Date.now(),
@@ -1001,7 +1019,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
 
   // 休市手動強制更新（forceAll）時才額外補抓期交所參考價
   if ((lane === "market" || lane === "") && !liveFlags.isTxfOpen && forceAll && us.includes("TXF") && Date.now() >= _taifexSkipUntil) {
-    const primaryMkt = mf.isTxfNight ? "1" : "0";
+    const primaryMkt = liveFlags.txfUseNight ? "1" : "0";
     reqs.push({
       url: "https://mis.taifex.com.tw/futures/api/getQuoteList",
       opts: {
@@ -1011,7 +1029,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       },
       timeoutMs: 2200
     });
-    tags.push({ t: "TXF", prio: 1, sessionTag: mf.isTxfNight ? "夜盤" : "日盤" });
+    tags.push({ t: "TXF", prio: 1, sessionTag: liveFlags.txfSessionTag });
   }
 
   if (!reqs.length && Object.keys(q).length === 0 && mode !== "full") {
@@ -1125,7 +1143,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               pct: isNaN(cpct) ? 0 : +cpct.toFixed(2),
               high: Math.round(hi),
               low: Math.round(lo),
-              sessionTag: mf.isTxfNight ? "夜盤" : "日盤",
+              sessionTag: liveFlags.txfSessionTag,
               txfSrc: "cnyes",
               mktTs,
               fetchedAt: Date.now()
@@ -1360,7 +1378,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           const rawTs = _num(cData["200007"]);
           const mktTs = (!isNaN(rawTs) && rawTs > 1500000000) ? Math.floor(rawTs) : 0;
           if (rawId === "TWF:TXF:FUTURES" || rawId.includes(":TXF:")) {
-            if (!txfParsed[0]) txfParsed[3] = { price: Math.round(cp), change: isNaN(cc) ? 0 : Math.round(cc), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: Math.round(hi), low: Math.round(lo), sessionTag: mf.isTxfNight ? "夜盤" : "日盤", txfSrc: "cnyes", mktTs, fetchedAt: Date.now() };
+            if (!txfParsed[0]) txfParsed[3] = { price: Math.round(cp), change: isNaN(cc) ? 0 : Math.round(cc), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: Math.round(hi), low: Math.round(lo), sessionTag: liveFlags.txfSessionTag, txfSrc: "cnyes", mktTs, fetchedAt: Date.now() };
           } else if (rawId === "TWS:TSE01:INDEX" || rawId.includes(":TSE01:")) {
             if (!q["^TWII"]) q["^TWII"] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes", mktTs, fetchedAt: Date.now() };
           } else {
@@ -1379,7 +1397,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       const fbRes = await _fetchSafe("https://mis.taifex.com.tw/futures/api/getQuoteList", {
         method: "POST",
         headers: TAIFEX_HEADERS,
-        body: JSON.stringify({ MarketType: mf.isTxfNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
+        body: JSON.stringify({ MarketType: liveFlags.txfUseNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
       }, 2000);
       usedSubreqs++;
       if (fbRes.ok && fbRes.text) {
@@ -1393,7 +1411,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           if (isNaN(tc) && !isNaN(refP) && refP > 0) tc = tp - refP;
           if (isNaN(tpct) && !isNaN(refP) && refP > 0) tpct = (tc / refP) * 100;
           if (!isNaN(tp) && tp > 0) {
-            chosenTxf = { price: Math.round(tp), change: isNaN(tc) ? 0 : Math.round(tc), pct: isNaN(tpct) ? 0 : +tpct.toFixed(2), high: Math.round(_num(near.CHighPrice) || tp), low: Math.round(_num(near.CLowPrice) || tp), sessionTag: mf.isTxfNight ? "夜盤" : "日盤", txfSrc: "taifex", fetchedAt: Date.now() };
+            chosenTxf = { price: Math.round(tp), change: isNaN(tc) ? 0 : Math.round(tc), pct: isNaN(tpct) ? 0 : +tpct.toFixed(2), high: Math.round(_num(near.CHighPrice) || tp), low: Math.round(_num(near.CLowPrice) || tp), sessionTag: liveFlags.txfSessionTag, txfSrc: "taifex", fetchedAt: Date.now() };
           }
         }
       } else {
@@ -2249,7 +2267,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.17",
+      service: "每日股市&ETF Cloudflare Worker v4.18",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

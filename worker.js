@@ -918,6 +918,14 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     us.forEach((s) => {
       if (s === "TWD=X" || s === "^TNX" || s === "^VIX") {
         if (!mf.isMacroOpen) return;
+        if (s === "^TNX") {
+          reqs.push({
+            url: "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=US10Y&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&_t=" + Date.now(),
+            opts: { headers: BASE_HEADERS },
+            timeoutMs: 2400
+          });
+          tags.push({ t: "CNBC_US10Y", s: "^TNX" });
+        }
         reqs.push({
           url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?interval=1d&range=5d&_t=" + Date.now(),
           opts: { headers: BASE_HEADERS },
@@ -1159,7 +1167,30 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             };
           }
         }
+      } else if (tg.t === "CNBC_US10Y") {
+        if (!txt) continue;
+        const fqr = (JSON.parse(txt).FormattedQuoteResult || {}).FormattedQuote;
+        const fq = Array.isArray(fqr) ? fqr[0] : fqr;
+        if (fq && fq.last) {
+          const lp = _num(String(fq.last).replace(/[%,$]/g, ""));
+          if (!isNaN(lp) && lp > 0 && lp < 25) {
+            let lc = _num(String(fq.change || "").replace(/[+%,$]/g, ""));
+            const lpv = _num(String(fq.previous_day_closing || "").replace(/[%,$]/g, ""));
+            if (isNaN(lc) && !isNaN(lpv) && lpv > 0) lc = lp - lpv;
+            const lpct = !isNaN(lpv) && lpv > 0 && !isNaN(lc) ? +((lc / lpv) * 100).toFixed(2) : 0;
+            q["^TNX"] = {
+              price: +lp.toFixed(3),
+              change: isNaN(lc) ? 0 : +lc.toFixed(3),
+              pct: lpct,
+              high: _num(String(fq.high || "").replace(/[%,$]/g, "")) || +lp.toFixed(3),
+              low: _num(String(fq.low || "").replace(/[%,$]/g, "")) || +lp.toFixed(3),
+              src: "cnbc",
+              fetchedAt: Date.now()
+            };
+          }
+        }
       } else if (tg.t === "US") {
+        if (tg.s === "^TNX" && q["^TNX"] && q["^TNX"].src === "cnbc") continue;
         if (!txt) continue;
         const resObj = ((JSON.parse(txt).chart || {}).result || [])[0] || {};
         const meta = resObj.meta;
@@ -1176,7 +1207,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           }
           const uc = +(up - pv2).toFixed(3);
           const upct = pv2 ? +((uc / pv2) * 100).toFixed(2) : 0;
-          const dec = tg.s === "TWD=X" ? 3 : 2;
+          const dec = (tg.s === "TWD=X" || tg.s === "^TNX") ? 3 : 2;
           const mktTs = typeof meta.regularMarketTime === "number" && meta.regularMarketTime > 0 ? Math.floor(meta.regularMarketTime) : 0;
           const item = {
             price: +up.toFixed(dec),
@@ -2157,7 +2188,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.11",
+      service: "每日股市&ETF Cloudflare Worker v4.12",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

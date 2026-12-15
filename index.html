@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.5 · 精簡優化與即時快訊版">v18.5</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.6 · 三大法人日期核對版">v18.6</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1244,8 +1244,14 @@
       if (!archive[dateStr]) {
         const sorted = Object.keys(archive).sort((a, b) => b.localeCompare(a));
         const prev = sorted.length ? archive[sorted[0]] : SEED_ARCHIVE["2026-12-04"];
+        const initChips = JSON.parse(JSON.stringify(prev.chips));
+        // v18.6：新交易日三大法人未公布前保持空白（null），不沿用前一日數值
+        initChips.instForeign = null;
+        initChips.instTrust = null;
+        initChips.instDealer = null;
+        initChips.instDate = null;
         archive[dateStr] = {
-          chips: JSON.parse(JSON.stringify(prev.chips)),
+          chips: initChips,
           sentiment: prev.sentiment ? JSON.parse(JSON.stringify(prev.sentiment)) : JSON.parse(JSON.stringify(SEED_ARCHIVE["2026-12-11"].sentiment)),
           review: { score: 3, note: "", watchlist: [] },
           items: []
@@ -1592,10 +1598,11 @@
     // ========== 渲染籌碼與總經看板 ＋ 趨勢圖 ==========
     function renderChips() {
       const c = getCurrentDay().chips;
-      const instTotal = Number(((c.instForeign || 0) + (c.instTrust || 0) + (c.instDealer || 0)).toFixed(2));
+      const hasInst = typeof c.instForeign === "number" || typeof c.instTrust === "number" || typeof c.instDealer === "number";
+      const instTotal = hasInst ? Number(((c.instForeign || 0) + (c.instTrust || 0) + (c.instDealer || 0)).toFixed(2)) : null;
       const factors = [
         { lbl: "期貨", s: c.foreignOiChange > 0 ? 1 : c.foreignOiChange < 0 ? -1 : 0, t: c.foreignOiChange > 0 ? "回補" : "加空" },
-        { lbl: "法人", s: instTotal > 0 ? 1 : instTotal < 0 ? -1 : 0, t: instTotal > 0 ? "買超" : "賣超" },
+        { lbl: "法人", s: !hasInst ? 0 : instTotal > 0 ? 1 : instTotal < 0 ? -1 : 0, t: !hasInst ? "待公布" : instTotal > 0 ? "買超" : "賣超" },
         { lbl: "維持率", s: c.maintRatio >= 160 ? 1 : c.maintRatio < 140 ? -1 : 0, t: c.maintRatio >= 160 ? "健康" : c.maintRatio < 140 ? "警戒" : "偏低" },
         { lbl: "VIX", s: c.vixValue < 16 ? 1 : c.vixValue >= 25 ? -1 : 0, t: c.vixValue < 16 ? "平靜" : c.vixValue >= 25 ? "恐慌" : "正常" },
         { lbl: "台幣", s: c.usdTwdChange < 0 ? 1 : c.usdTwdChange > 0.03 ? -1 : 0, t: c.usdTwdChange < 0 ? "升值" : "偏貶" },
@@ -1617,12 +1624,12 @@
       const sgn = (v) => (v > 0 ? "+" : "");
       document.getElementById("chips-cards-grid").innerHTML = `
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 md:p-4">
-          <div class="flex items-center justify-between text-sm font-semibold text-slate-500"><span>三大法人買賣超</span></div>
-          <div class="text-3xl leading-tight font-extrabold tabular-nums mt-1 ${dirColor(instTotal)}">${sgn(instTotal)}${instTotal.toFixed(2)} 億</div>
+          <div class="flex items-center justify-between text-sm font-semibold text-slate-500"><span>三大法人買賣超</span>${!hasInst ? '<span class="text-[11px] font-medium text-slate-400">未公布</span>' : ''}</div>
+          <div class="text-3xl leading-tight font-extrabold tabular-nums mt-1 ${hasInst ? dirColor(instTotal) : 'text-slate-400'}">${hasInst ? `${sgn(instTotal)}${instTotal.toFixed(2)} 億` : '--'}</div>
           <div class="mt-2 space-y-1 text-sm tabular-nums">
-            <div class="flex justify-between gap-2"><span class="text-slate-500">外資</span><span class="font-bold ${dirColor(c.instForeign)}">${sgn(c.instForeign)}${Number(c.instForeign).toFixed(2)} 億</span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">投信</span><span class="font-bold ${dirColor(c.instTrust)}">${sgn(c.instTrust)}${Number(c.instTrust).toFixed(2)} 億</span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">自營</span><span class="font-bold ${dirColor(c.instDealer)}">${sgn(c.instDealer)}${Number(c.instDealer).toFixed(2)} 億</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">外資</span><span class="font-bold ${typeof c.instForeign === 'number' ? dirColor(c.instForeign) : 'text-slate-400'}">${typeof c.instForeign === 'number' ? `${sgn(c.instForeign)}${c.instForeign.toFixed(2)} 億` : '--'}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">投信</span><span class="font-bold ${typeof c.instTrust === 'number' ? dirColor(c.instTrust) : 'text-slate-400'}">${typeof c.instTrust === 'number' ? `${sgn(c.instTrust)}${c.instTrust.toFixed(2)} 億` : '--'}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">自營</span><span class="font-bold ${typeof c.instDealer === 'number' ? dirColor(c.instDealer) : 'text-slate-400'}">${typeof c.instDealer === 'number' ? `${sgn(c.instDealer)}${c.instDealer.toFixed(2)} 億` : '--'}</span></div>
           </div>
         </div>
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 md:p-4">
@@ -1703,7 +1710,11 @@
       const dates = Object.keys(archive).sort((a, b) => a.localeCompare(b)).slice(-10);
       const vals = dates.map((d) => {
         const ch = archive[d].chips;
-        if (activeChartMetric === "instTotal") return Number(((ch.instForeign || 0) + (ch.instTrust || 0) + (ch.instDealer || 0)).toFixed(2));
+        if (activeChartMetric === "instTotal") {
+          const hasI = typeof ch.instForeign === "number" || typeof ch.instTrust === "number" || typeof ch.instDealer === "number";
+          if (!hasI) return null;
+          return Number(((ch.instForeign || 0) + (ch.instTrust || 0) + (ch.instDealer || 0)).toFixed(2));
+        }
         return Number(ch[activeChartMetric] || 0);
       });
       const ctx = document.getElementById("trend-chart").getContext("2d");
@@ -1717,7 +1728,7 @@
           datasets: [{
             data: vals,
             borderColor: "#4f46e5",
-            backgroundColor: activeChartMetric === "instTotal" ? vals.map((v) => v >= 0 ? "rgba(220,38,38,0.75)" : "rgba(5,150,105,0.75)") : "rgba(79,70,229,0.15)",
+            backgroundColor: activeChartMetric === "instTotal" ? vals.map((v) => v == null ? "transparent" : (v >= 0 ? "rgba(220,38,38,0.75)" : "rgba(5,150,105,0.75)")) : "rgba(79,70,229,0.15)",
             fill: activeChartMetric !== "instTotal",
             tension: 0.3,
             borderRadius: 6
@@ -2795,9 +2806,20 @@
           // 若全量同步期間已有更新的 5 秒即時報價寫入，跳過舊 quotes 覆蓋，避免價格倒退
           if (payload.quotes && lastFastQuotesAppliedAt === 0) applyQuotesPayload(payload.quotes, timeStamp);
           const ch = payload.chips || {};
-          if (typeof ch.instForeign === "number") dayRec.chips.instForeign = ch.instForeign;
-          if (typeof ch.instTrust === "number") dayRec.chips.instTrust = ch.instTrust;
-          if (typeof ch.instDealer === "number") dayRec.chips.instDealer = ch.instDealer;
+          // v18.6：比對證交所官方資料日期 instDate，僅在等於今日（currentDate）時寫入今日欄位；未公布前保持空白
+          const instDateMatched = !ch.instDate || ch.instDate === currentDate;
+          if (instDateMatched) {
+            if (typeof ch.instForeign === "number") dayRec.chips.instForeign = ch.instForeign;
+            if (typeof ch.instTrust === "number") dayRec.chips.instTrust = ch.instTrust;
+            if (typeof ch.instDealer === "number") dayRec.chips.instDealer = ch.instDealer;
+            if (ch.instDate) dayRec.chips.instDate = ch.instDate;
+          } else if (ch.instDate && archive[ch.instDate] && archive[ch.instDate].chips) {
+            const targetChips = archive[ch.instDate].chips;
+            if (typeof ch.instForeign === "number") targetChips.instForeign = ch.instForeign;
+            if (typeof ch.instTrust === "number") targetChips.instTrust = ch.instTrust;
+            if (typeof ch.instDealer === "number") targetChips.instDealer = ch.instDealer;
+            targetChips.instDate = ch.instDate;
+          }
           if (typeof ch.foreignOiNet === "number") dayRec.chips.foreignOiNet = ch.foreignOiNet;
           if (typeof ch.foreignOiChange === "number") dayRec.chips.foreignOiChange = ch.foreignOiChange;
           if (typeof ch.marginBalance === "number" && ch.marginBalance > 0) dayRec.chips.marginBalance = ch.marginBalance;
@@ -3078,9 +3100,9 @@
       const c = getCurrentDay().chips;
       document.getElementById("in-oi-net").value = c.foreignOiNet;
       document.getElementById("in-oi-chg").value = c.foreignOiChange;
-      document.getElementById("in-inst-f").value = c.instForeign;
-      document.getElementById("in-inst-t").value = c.instTrust;
-      document.getElementById("in-inst-d").value = c.instDealer;
+      document.getElementById("in-inst-f").value = c.instForeign ?? "";
+      document.getElementById("in-inst-t").value = c.instTrust ?? "";
+      document.getElementById("in-inst-d").value = c.instDealer ?? "";
       document.getElementById("in-marg-bal").value = c.marginBalance;
       document.getElementById("in-marg-chg").value = c.marginChange;
       document.getElementById("in-maint").value = c.maintRatio;
@@ -3091,9 +3113,10 @@
       const c = getCurrentDay().chips;
       c.foreignOiNet = Number(document.getElementById("in-oi-net").value) || 0;
       c.foreignOiChange = Number(document.getElementById("in-oi-chg").value) || 0;
-      c.instForeign = Number(document.getElementById("in-inst-f").value) || 0;
-      c.instTrust = Number(document.getElementById("in-inst-t").value) || 0;
-      c.instDealer = Number(document.getElementById("in-inst-d").value) || 0;
+      const _parseOptNum = (id) => { const v = document.getElementById(id).value.trim(); return v === "" ? null : (Number(v) || 0); };
+      c.instForeign = _parseOptNum("in-inst-f");
+      c.instTrust = _parseOptNum("in-inst-t");
+      c.instDealer = _parseOptNum("in-inst-d");
       c.marginBalance = Number(document.getElementById("in-marg-bal").value) || 0;
       c.marginChange = Number(document.getElementById("in-marg-chg").value) || 0;
       c.maintRatio = Number(document.getElementById("in-maint").value) || 0;

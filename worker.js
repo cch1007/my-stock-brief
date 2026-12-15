@@ -874,7 +874,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   const fugleStockKeys = [], needFugleTxf = [];
   const usEquitySyms = [];
 
-  // v4.5 方案 B 三專線極速分流（含富果期貨夜盤 session=afterhours）（零跨源打架、零單節點快取、交易所成交時間 mktTs 保護）：
+  // v4.6 方案 B 三專線極速分流（含富果期貨夜盤 session=afterhours）（零跨源打架、零單節點快取、交易所成交時間 mktTs 保護）：
   // 專線 1 (lane=market): 台灣加權(^TWII) + 台指期(TXF1!) 純走富果 (5s)，韓股走 Naver，總經走 Yahoo
   // 專線 2 (lane=watchlist): 台股自選純走鉅亨網批次 (5s 極速，0 耗富果額度)，美股自選純走 Yahoo
   // 專線 3 (lane=etf): ETF 圖鑑純走鉅亨網批次 (0 消耗富果額度)
@@ -1419,20 +1419,30 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       const fMap = Object.fromEntries(fullReqEntries.map(([k], idx) => [k, fArr[idx]]));
       usedSubreqs += fullReqEntries.length;
 
-      // (A) 證交所三大法人買賣超
+      // (A) 證交所三大法人買賣超（v4.6：附帶官方資料日期 instDate，供前端比對今日避免盤中誤填昨日數值）
       try {
         const bfi = JSON.parse(fMap.bfi.text);
-        if (bfi && Array.isArray(bfi.data)) {
-          let dSum = 0, fSum = 0;
+        if (bfi && Array.isArray(bfi.data) && bfi.data.length > 0) {
+          let bfiDateStr = "";
+          const rawDate = String(bfi.date || "").trim();
+          const m8 = rawDate.match(/^(\d{4})[\/-]?(\d{2})[\/-]?(\d{2})$/);
+          if (m8) {
+            bfiDateStr = `${m8[1]}-${m8[2]}-${m8[3]}`;
+          } else {
+            const mRoc = String(bfi.title || "").match(/(\d{3})年(\d{1,2})月(\d{1,2})日/);
+            if (mRoc) bfiDateStr = `${parseInt(mRoc[1], 10) + 1911}-${mRoc[2].padStart(2, "0")}-${mRoc[3].padStart(2, "0")}`;
+          }
+          let dSum = 0, fSum = 0, hasF = false, hasD = false;
           bfi.data.forEach((row) => {
             const nm = String(row[0] || ""), net = _num(row[3]);
             if (isNaN(net)) return;
-            if (nm.includes("外資及陸資") || nm.includes("外資自營商")) fSum += net;
+            if (nm.includes("外資及陸資") || nm.includes("外資自營商")) { fSum += net; hasF = true; }
             else if (nm.includes("投信")) chips.instTrust = +(net / 1e8).toFixed(2);
-            else if (nm.includes("自營商")) dSum += net;
+            else if (nm.includes("自營商")) { dSum += net; hasD = true; }
           });
-          if (fSum !== 0) chips.instForeign = +(fSum / 1e8).toFixed(2);
-          if (dSum !== 0) chips.instDealer = +(dSum / 1e8).toFixed(2);
+          if (hasF) chips.instForeign = +(fSum / 1e8).toFixed(2);
+          if (hasD) chips.instDealer = +(dSum / 1e8).toFixed(2);
+          if (bfiDateStr) chips.instDate = bfiDateStr;
         }
       } catch (_) {}
 
@@ -1887,7 +1897,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.5",
+      service: "每日股市&ETF Cloudflare Worker v4.6",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

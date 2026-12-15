@@ -278,10 +278,11 @@ function _getMarketSessionFlags(forceAll) {
   } catch (_) {}
 
   const isUsRegularOpen = forceAll || (!usHoliday && usSession === "regular");
-  const isUsExtOpen = forceAll || (!usHoliday && ((etDay >= 1 && etDay <= 5) || (twDay >= 1 && twDay <= 5) || (twDay === 6 && twMin <= 545)));
+  // v4.19：精準對齊美東 24h 交易時段（美東週日 20:00 ～ 週五 20:05），自動適應夏/冬令並修正週一凌晨與週六上午誤判
+  const isUsExtOpen = forceAll || (!usHoliday && ((etDay === 0 && etMin >= 1200) || (etDay >= 1 && etDay <= 4) || (etDay === 5 && etMin <= 1205)));
   const isMacroOpen = forceAll || ((twDay >= 2 && twDay <= 5) || (twDay === 1 && twMin >= 360) || (twDay === 6 && twMin <= 305));
 
-  // v4.18：判斷台指期「最近期盤別」—— 05:05~08:40（夜盤收盤後、日盤開盤前）及週末一律對應「夜盤收盤」而非昨日日盤
+  // v4.19：判斷台指期「最近期盤別」—— 05:05~08:40（夜盤收盤後、日盤開盤前）及週末一律對應「夜盤收盤」而非昨日日盤
   const isPostDayBreak = !twHoliday && twDay >= 1 && twDay <= 5 && twMin > 830 && twMin < 895;
   const txfUseNight = isTxfNight || (!isTxfDay && !isPostDayBreak);
   const txfSessionTag = isTxfNight ? "夜盤" : (isTxfDay ? "日盤" : (isPostDayBreak ? "日盤收盤" : "夜盤收盤"));
@@ -2267,7 +2268,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.18",
+      service: "每日股市&ETF Cloudflare Worker v4.19",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

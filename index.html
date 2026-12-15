@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.20 · 證交所全市場融資精算版">v18.20</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.22 · 證交所全市場融資精算版">v18.22</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -407,7 +407,7 @@
             <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
           </span>
           <h2 class="text-base font-bold text-slate-900 dark:text-white">籌碼與總經看板</h2>
-          <span id="chips-sync-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">開啟自動同步 · 06/15/18/22 定時更新</span>
+          <span id="chips-sync-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">開啟自動同步 · 05:15/13:55/15:25/18:00/21:15 定時更新</span>
         </div>
         <button id="toggle-chips-edit-btn" type="button" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 rounded-xl cursor-pointer">
           <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
@@ -1096,39 +1096,40 @@
       const hh = String(tw.getHours()).padStart(2, "0");
       const mm = String(tw.getMinutes()).padStart(2, "0");
       const ss = String(tw.getSeconds()).padStart(2, "0");
-      const dayOfWeek = tw.getDay();
       const hr = tw.getHours();
       const mins = hr * 60 + tw.getMinutes();
+      const mk = getActiveMarketFlags();
       let sessionLabel = "假日休市";
       let sessionCls = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
-      const isSatEarly = dayOfWeek === 6 && mins <= 305;
-      const isSatExt = dayOfWeek === 6 && mins > 305 && mins <= 545;
-      if (isSatEarly || (dayOfWeek >= 1 && dayOfWeek <= 5 && (mins >= 1285 || mins <= 305))) {
+      if (mk.txfNight && mk.usRegularOpen) {
         sessionLabel = "期貨夜盤／美股開盤中";
         sessionCls = "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300";
-      } else if (dayOfWeek >= 1 && dayOfWeek <= 5) {
-        if (mins >= 535 && mins <= 815) {
-          sessionLabel = "台韓開盤中";
-          sessionCls = "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300";
-        } else if (mins >= 475 && mins < 535) {
-          sessionLabel = "韓股／台指期早盤";
-          sessionCls = "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300";
-        } else if (mins >= 895 && mins < 1285) {
-          sessionLabel = "台指期夜盤開盤中";
-          sessionCls = "bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300";
-        } else {
-          sessionLabel = "盤間（美股24h）";
-          sessionCls = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
-        }
-      } else if (isSatExt) {
+      } else if (mk.twOpen) {
+        sessionLabel = "台韓開盤中";
+        sessionCls = "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300";
+      } else if (mk.krOpen || mk.txfDay) {
+        sessionLabel = mk.txfDay && !mk.krOpen ? "台指期日盤中" : "韓股／台指期早盤";
+        sessionCls = "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300";
+      } else if (mk.txfNight) {
+        sessionLabel = "台指期夜盤開盤中";
+        sessionCls = "bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300";
+      } else if (mk.usSession === "post") {
         sessionLabel = "美股盤後時段";
         sessionCls = "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300";
+      } else if (mk.usSession === "pre") {
+        sessionLabel = "美股盤前時段";
+        sessionCls = "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300";
+      } else if (mk.usExtOpen) {
+        sessionLabel = "盤間（美股24h）";
+        sessionCls = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
       }
-      let syncSlot = `${dateStr}-pre06`;
-      if (hr >= 22) syncSlot = `${dateStr}-22`;
-      else if (hr >= 18) syncSlot = `${dateStr}-18`;
-      else if (hr >= 15) syncSlot = `${dateStr}-15`;
-      else if (hr >= 6) syncSlot = `${dateStr}-06`;
+      // v18.22：依證交所／期交所實際公布時間對齊定時全量同步（05:15 夜盤收盤、13:55 日盤收盤、15:25 三大法人＆外資期貨、18:00 晚間快訊、21:15 融資維持率）
+      let syncSlot = `${dateStr}-pre05`;
+      if (mins >= 1275) syncSlot = `${dateStr}-2115`;
+      else if (mins >= 1080) syncSlot = `${dateStr}-1800`;
+      else if (mins >= 925) syncSlot = `${dateStr}-1525`;
+      else if (mins >= 835) syncSlot = `${dateStr}-1355`;
+      else if (mins >= 315) syncSlot = `${dateStr}-0515`;
       return { dateStr, clockStr: `${dateStr.replace(/-/g, "/")} ${hh}:${mm}:${ss}`, timeStamp: `${hh}:${mm}:${ss}`, hr, sessionLabel, sessionCls, syncSlot };
     }
 
@@ -1661,8 +1662,22 @@
     // ========== 渲染籌碼與總經看板 ＋ 趨勢圖 ==========
     function renderChips() {
       const c = getCurrentDay().chips;
-      const hasInst = typeof c.instForeign === "number" || typeof c.instTrust === "number" || typeof c.instDealer === "number";
-      const instTotal = hasInst ? Number(((c.instForeign || 0) + (c.instTrust || 0) + (c.instDealer || 0)).toFixed(2)) : null;
+      const hasTodayInst = typeof c.instForeign === "number" || typeof c.instTrust === "number" || typeof c.instDealer === "number";
+      let instSrc = c, instFallbackDate = "";
+      if (!hasTodayInst) {
+        const prevDates = Object.keys(archive).filter((d) => d < currentDate).sort().reverse();
+        for (const d of prevDates) {
+          const pc = archive[d] && archive[d].chips;
+          if (pc && (typeof pc.instForeign === "number" || typeof pc.instTrust === "number" || typeof pc.instDealer === "number")) {
+            instSrc = pc;
+            instFallbackDate = pc.instDate || d;
+            break;
+          }
+        }
+      }
+      const hasInst = typeof instSrc.instForeign === "number" || typeof instSrc.instTrust === "number" || typeof instSrc.instDealer === "number";
+      const instTotal = hasInst ? Number(((instSrc.instForeign || 0) + (instSrc.instTrust || 0) + (instSrc.instDealer || 0)).toFixed(2)) : null;
+      const instDateShort = instFallbackDate ? instFallbackDate.slice(5).replace("-", "/") : "";
       const factors = [
         { lbl: "期貨", s: c.foreignOiChange > 0 ? 1 : c.foreignOiChange < 0 ? -1 : 0, t: c.foreignOiChange > 0 ? "回補" : "加空" },
         { lbl: "法人", s: !hasInst ? 0 : instTotal > 0 ? 1 : instTotal < 0 ? -1 : 0, t: !hasInst ? "待公布" : instTotal > 0 ? "買超" : "賣超" },
@@ -1687,12 +1702,12 @@
       const sgn = (v) => (v > 0 ? "+" : "");
       document.getElementById("chips-cards-grid").innerHTML = `
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 md:p-4">
-          <div class="flex items-center justify-between text-sm font-semibold text-slate-500"><span>三大法人買賣超</span>${!hasInst ? '<span class="text-[11px] font-medium text-slate-400">未公布</span>' : ''}</div>
+          <div class="flex items-center justify-between gap-2 text-sm font-semibold text-slate-500"><span>三大法人買賣超</span>${!hasTodayInst ? (hasInst ? `<span class="text-[11px] font-medium text-amber-600 dark:text-amber-400 tabular-nums">前日 ${escapeHtml(instDateShort)}（今日待公布）</span>` : '<span class="text-[11px] font-medium text-slate-400">未公布</span>') : ''}</div>
           <div class="text-3xl leading-tight font-extrabold tabular-nums mt-1 ${hasInst ? dirColor(instTotal) : 'text-slate-400'}">${hasInst ? `${sgn(instTotal)}${instTotal.toFixed(2)} 億` : '--'}</div>
           <div class="mt-2 space-y-1 text-sm tabular-nums">
-            <div class="flex justify-between gap-2"><span class="text-slate-500">外資</span><span class="font-bold ${typeof c.instForeign === 'number' ? dirColor(c.instForeign) : 'text-slate-400'}">${typeof c.instForeign === 'number' ? `${sgn(c.instForeign)}${c.instForeign.toFixed(2)} 億` : '--'}</span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">投信</span><span class="font-bold ${typeof c.instTrust === 'number' ? dirColor(c.instTrust) : 'text-slate-400'}">${typeof c.instTrust === 'number' ? `${sgn(c.instTrust)}${c.instTrust.toFixed(2)} 億` : '--'}</span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">自營</span><span class="font-bold ${typeof c.instDealer === 'number' ? dirColor(c.instDealer) : 'text-slate-400'}">${typeof c.instDealer === 'number' ? `${sgn(c.instDealer)}${c.instDealer.toFixed(2)} 億` : '--'}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">外資</span><span class="font-bold ${typeof instSrc.instForeign === 'number' ? dirColor(instSrc.instForeign) : 'text-slate-400'}">${typeof instSrc.instForeign === 'number' ? `${sgn(instSrc.instForeign)}${instSrc.instForeign.toFixed(2)} 億` : '--'}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">投信</span><span class="font-bold ${typeof instSrc.instTrust === 'number' ? dirColor(instSrc.instTrust) : 'text-slate-400'}">${typeof instSrc.instTrust === 'number' ? `${sgn(instSrc.instTrust)}${instSrc.instTrust.toFixed(2)} 億` : '--'}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">自營</span><span class="font-bold ${typeof instSrc.instDealer === 'number' ? dirColor(instSrc.instDealer) : 'text-slate-400'}">${typeof instSrc.instDealer === 'number' ? `${sgn(instSrc.instDealer)}${instSrc.instDealer.toFixed(2)} 億` : '--'}</span></div>
           </div>
         </div>
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 md:p-4">
@@ -2747,6 +2762,8 @@
       return {
         twOpen: !twHol && (d >= 1 && d <= 5 && m >= 535 && m <= 815),
         krOpen: (d >= 1 && d <= 5 && m >= 475 && m <= 875),
+        txfDay: !twHol && d >= 1 && d <= 5 && m >= 520 && m <= 830,
+        txfNight: !txfNightHol && ((d >= 1 && d <= 5 && m >= 895) || (d >= 2 && d <= 6 && m <= 305)),
         txfOpen: (!twHol && d >= 1 && d <= 5 && m >= 520 && m <= 830) || (!txfNightHol && ((d >= 1 && d <= 5 && m >= 895) || (d >= 2 && d <= 6 && m <= 305))),
         ...(() => {
           let usSession = "closed", etDay = 0, etMin = 0;
@@ -2770,7 +2787,7 @@
           return {
             usSession,
             usRegularOpen: !usHol && usSession === "regular",
-            usExtOpen: !usHol && ((etDay >= 1 && etDay <= 5) || (d >= 1 && d <= 5) || (d === 6 && m <= 545))
+            usExtOpen: !usHol && ((etDay === 0 && etMin >= 1200) || (etDay >= 1 && etDay <= 4) || (etDay === 5 && etMin <= 1205))
           };
         })(),
         macroOpen: (d >= 2 && d <= 5) || (d === 1 && m >= 360) || (d === 6 && m <= 305),
@@ -2945,8 +2962,8 @@
             if (typeof ch.instTrust === "number") dayRec.chips.instTrust = ch.instTrust;
             if (typeof ch.instDealer === "number") dayRec.chips.instDealer = ch.instDealer;
             if (ch.instDate) dayRec.chips.instDate = ch.instDate;
-          } else if (ch.instDate && archive[ch.instDate] && archive[ch.instDate].chips) {
-            const targetChips = archive[ch.instDate].chips;
+          } else if (ch.instDate && /^\d{4}-\d{2}-\d{2}$/.test(ch.instDate)) {
+            const targetChips = ensureDateRecord(ch.instDate).chips;
             if (typeof ch.instForeign === "number") targetChips.instForeign = ch.instForeign;
             if (typeof ch.instTrust === "number") targetChips.instTrust = ch.instTrust;
             if (typeof ch.instDealer === "number") targetChips.instDealer = ch.instDealer;
@@ -3041,7 +3058,9 @@
     }
 
     function checkDailyAutoSync() {
-      if (document.hidden || !gasBridgeUrl.trim()) return;
+      if (document.hidden) return;
+      renderCalendar();
+      if (!gasBridgeUrl.trim()) return;
       const { syncSlot } = getTaiwanTimeParts();
       let last = ""; try { last = localStorage.getItem(STORAGE_KEYS.lastFullSlot) || ""; } catch (e) {}
       if (last !== syncSlot) refreshFullMarketData({ silent: true });
@@ -5237,11 +5256,11 @@
     }
     if (hubCov) {
       if (!state.gasUrl) {
-        hubCov.textContent = '智慧節能：大盤與自選 5s｜ETF 盤中分層・休市停更｜快訊籌碼 06/15/18/22 點同步';
+        hubCov.textContent = '智慧節能：大盤與自選 5s｜ETF 盤中分層・休市停更｜快訊籌碼 05/14/15/18/21 點同步';
       } else if (!marketOpen) {
-        hubCov.textContent = `節能模式：大盤與自選 5s（切頁暫停）｜台股休市 ETF 已停更｜快訊籌碼 06/15/18/22 點同步`;
+        hubCov.textContent = `節能模式：大盤與自選 5s（切頁暫停）｜台股休市 ETF 已停更｜快訊籌碼 05/14/15/18/21 點同步`;
       } else {
-        hubCov.textContent = `盤中節能同步：大盤自選 5s｜ETF 分層即時（${covered}/${total} 檔）｜快訊籌碼 06/15/18/22 點同步`;
+        hubCov.textContent = `盤中節能同步：大盤自選 5s｜ETF 分層即時（${covered}/${total} 檔）｜快訊籌碼 05/14/15/18/21 點同步`;
       }
     }
   }

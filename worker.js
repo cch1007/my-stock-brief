@@ -1499,7 +1499,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ["histock", { url: "https://histock.tw/stock/three.aspx?m=mg", opts: { headers: BASE_HEADERS } }],
         ["opop", { url: "https://opop.tw/margin-maintenance-ratio/", opts: { headers: BASE_HEADERS } }],
         ["blave", { url: "https://blave.org/studio/twstock/zh/market/margin", opts: { headers: BASE_HEADERS } }],
-        ["kgiMaint", { url: "https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=5D48401A7CE148CD8ABAC965F9B5AFBF", opts: { headers: BASE_HEADERS } }],
+        ["stockDayAll", { url: "https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY_ALL?response=json", opts: { headers: BASE_HEADERS } }],
         ["socialRss", { url: "https://news.google.com/rss/search?q=" + encodeURIComponent("台股 (Threads OR Dcard OR PTT OR 網友 OR 熱議) when:2d") + "&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", opts: { headers: BASE_HEADERS } }],
         ["cnyesNews", { url: "https://api.cnyes.com/media/api/v1/newslist/category/headline?page=1&limit=15", opts: { headers: BASE_HEADERS } }],
         ["wgMicroRetail", { url: "https://www.wantgoo.com/futures/retail-indicator/wtm&", opts: { headers: BASE_HEADERS } }],
@@ -1595,27 +1595,55 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           if (typeof marginCands[0].chg === "number") chips.marginChange = marginCands[0].chg;
         }
         const maintCands = [];
-        // v4.13：凱基證券大盤融資維持率（盤後更新最快，優先解析明細表最新日期列與摘要卡）
+        // v4.16：證交所官方精算大盤融資維持率 = Σ(上市個股融資餘額張數 × 收盤價) ÷ 融資總金額(仟元) × 100%
         try {
-          const kgiRaw = (fMap.kgiMaint && fMap.kgiMaint.text) || "";
-          if (kgiRaw) {
-            const kgiText = kgiRaw.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
-            const yrM = kgiText.match(/融資維持率\(%\)[\s\S]{0,60}?(20\d{2})/);
-            const kgiYr = yrM ? yrM[1] : String(new Date(Date.now() + 8 * 3600000).getUTCFullYear());
-            const tblM = kgiText.match(/融資維持率\(%\)[\s\S]{0,120}?(\d{1,2}\/\d{1,2})\s+[\d,]+\s+(\d{2,3}\.\d{1,2})/);
-            if (tblM) {
-              const kr = parseFloat(tblM[2]);
-              if (!isNaN(kr) && kr >= 80 && kr <= 350) {
-                const parts = tblM[1].split("/");
-                const kYmd = parseInt(kgiYr + parts[0].padStart(2, "0") + parts[1].padStart(2, "0"), 10);
-                maintCands.push({ ymd: kYmd, prio: 5, ratio: +kr.toFixed(2), src: "凱基證券" });
+          const mgObj = JSON.parse((fMap.margn && fMap.margn.text) || "{}");
+          const sdObj = JSON.parse((fMap.stockDayAll && fMap.stockDayAll.text) || "{}");
+          const mgYmd2 = _toYmdNum(mgObj && mgObj.date ? mgObj.date : "");
+          const sdYmd = _toYmdNum(sdObj && sdObj.date ? sdObj.date : "");
+          if (mgYmd2 > 0 && sdYmd === mgYmd2 && Array.isArray(sdObj.data) && Array.isArray(mgObj.tables)) {
+            const sdFields = Array.isArray(sdObj.fields) ? sdObj.fields : [];
+            const closeIdx = sdFields.findIndex((f) => String(f).includes("收盤價"));
+            const cIdx = closeIdx >= 0 ? closeIdx : 7;
+            const priceMap = {};
+            sdObj.data.forEach((row) => {
+              const code = String(row[0] || "").trim();
+              const cp = _num(row[cIdx]);
+              if (code && !isNaN(cp) && cp > 0) priceMap[code] = cp;
+            });
+            let totalMarginAmtK = 0;
+            let stockTbl = null;
+            mgObj.tables.forEach((tb) => {
+              const rows = Array.isArray(tb.data) ? tb.data : [];
+              rows.forEach((row) => {
+                if (String(row[0] || "").includes("融資金額")) {
+                  const v = _num(row[5]);
+                  if (!isNaN(v) && v > 0) totalMarginAmtK = v;
+                }
+              });
+              if (rows.length > 100 && Array.isArray(tb.fields) && tb.fields.some((f) => String(f).includes("代號"))) {
+                stockTbl = tb;
               }
-            } else {
-              const cardM = kgiText.match(/融資維持率\s*(\d{2,3}\.\d{1,2})\s*%/);
-              if (cardM) {
-                const kr = parseFloat(cardM[1]);
-                if (!isNaN(kr) && kr >= 80 && kr <= 350) {
-                  maintCands.push({ ymd: 0, prio: 5, ratio: +kr.toFixed(2), src: "凱基證券" });
+            });
+            if (totalMarginAmtK > 0 && stockTbl) {
+              // 融資今日餘額欄位：取第一個「今日餘額」（前半部為融資，後半部為融券），預設索引 6
+              const flds = stockTbl.fields || [];
+              let mBalIdx = flds.findIndex((f) => String(f).includes("今日餘額"));
+              if (mBalIdx < 0 || mBalIdx > 8) mBalIdx = 6;
+              let totalMktValK = 0, matchedCnt = 0;
+              (stockTbl.data || []).forEach((row) => {
+                const code = String(row[0] || "").trim();
+                const lots = _num(row[mBalIdx]);
+                const cp = priceMap[code];
+                if (lots > 0 && cp > 0) {
+                  totalMktValK += lots * cp; // 張 × 1000股 × 元 ÷ 1000(仟元) = lots * cp (仟元)
+                  matchedCnt++;
+                }
+              });
+              if (matchedCnt > 100 && totalMktValK > 0) {
+                const exactRatio = +((totalMktValK / totalMarginAmtK) * 100).toFixed(2);
+                if (exactRatio >= 80 && exactRatio <= 350) {
+                  maintCands.push({ ymd: mgYmd2, prio: 6, ratio: exactRatio, src: "證交所精算" });
                 }
               }
             }
@@ -1656,7 +1684,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             hsStatus: fMap.histock ? fMap.histock.status : 0,
             opopStatus: fMap.opop ? fMap.opop.status : 0,
             blaveStatus: fMap.blave ? fMap.blave.status : 0,
-            kgiStatus: fMap.kgiMaint ? fMap.kgiMaint.status : 0,
+            stockDayStatus: fMap.stockDayAll ? fMap.stockDayAll.status : 0,
             marginCands: marginCands.map((c) => `${c.src}:${c.ymd}:${c.bal}`),
             maintCands: maintCands.map((c) => `${c.src}:${c.ymd}:${c.ratio}`)
           };
@@ -2221,7 +2249,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.15",
+      service: "每日股市&ETF Cloudflare Worker v4.16",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.16 · 休市官方收盤同步版">v18.16</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.17 · 證交所官方精算維持率版">v18.17</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2871,7 +2871,7 @@
             const curMD = dayRec.chips.maintDate || "";
             const nextMD = ch.maintDate || "";
             const isOlderMD = curMD && nextMD && nextMD < curMD;
-            const isSameDateDowngrade = curMD && nextMD === curMD && dayRec.chips.maintSource === "凱基證券" && ch.maintSource && ch.maintSource !== "凱基證券";
+            const isSameDateDowngrade = curMD && nextMD === curMD && dayRec.chips.maintSource === "證交所精算" && ch.maintSource && ch.maintSource !== "證交所精算";
             if (!isOlderMD && !isSameDateDowngrade) {
               dayRec.chips.maintRatio = ch.maintRatio;
               if (nextMD) dayRec.chips.maintDate = nextMD;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stock-etf-hub-v18.22';
+const CACHE_NAME = 'stock-etf-hub-v18.23';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {

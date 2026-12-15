@@ -278,11 +278,11 @@ function _getMarketSessionFlags(forceAll) {
   } catch (_) {}
 
   const isUsRegularOpen = forceAll || (!usHoliday && usSession === "regular");
-  // v4.19：精準對齊美東 24h 交易時段（美東週日 20:00 ～ 週五 20:05），自動適應夏/冬令並修正週一凌晨與週六上午誤判
+  // v4.20：精準對齊美東 24h 交易時段（美東週日 20:00 ～ 週五 20:05），自動適應夏/冬令並修正週一凌晨與週六上午誤判
   const isUsExtOpen = forceAll || (!usHoliday && ((etDay === 0 && etMin >= 1200) || (etDay >= 1 && etDay <= 4) || (etDay === 5 && etMin <= 1205)));
   const isMacroOpen = forceAll || ((twDay >= 2 && twDay <= 5) || (twDay === 1 && twMin >= 360) || (twDay === 6 && twMin <= 305));
 
-  // v4.19：判斷台指期「最近期盤別」—— 05:05~08:40（夜盤收盤後、日盤開盤前）及週末一律對應「夜盤收盤」而非昨日日盤
+  // v4.20：判斷台指期「最近期盤別」—— 05:05~08:40（夜盤收盤後、日盤開盤前）及週末一律對應「夜盤收盤」而非昨日日盤
   const isPostDayBreak = !twHoliday && twDay >= 1 && twDay <= 5 && twMin > 830 && twMin < 895;
   const txfUseNight = isTxfNight || (!isTxfDay && !isPostDayBreak);
   const txfSessionTag = isTxfNight ? "夜盤" : (isTxfDay ? "日盤" : (isPostDayBreak ? "日盤收盤" : "夜盤收盤"));
@@ -1495,7 +1495,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   // 2. Mode: full -> 三大法人＋融資＋期貨未平倉＋多空情緒＋Google News＋技術指標
   if (mode === "full") {
     try {
-      const fmStart = _fmtYmdUtc(new Date(Date.now() + 8 * 3600000 - 12 * 86400000));
+      const fmStart = _fmtYmdUtc(new Date(Date.now() + 8 * 3600000 - 20 * 86400000));
       // v3.6：17 路並行抓取（含鉅亨網即時快訊與已驗證籌碼／維持率來源，已移除 4 個無效 SPA 頁）
       const fullReqEntries = [
         ["bfi", { url: "https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", opts: { headers: BASE_HEADERS } }],
@@ -1566,7 +1566,11 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         if (mRoc) return parseInt(String(parseInt(mRoc[1], 10) + 1911) + mRoc[2].padStart(2, "0") + mRoc[3].padStart(2, "0"), 10);
         const mMd = str.match(/^(\d{1,2})\/(\d{1,2})$/);
         if (mMd) {
-          const yr = new Date(Date.now() + 8 * 3600000).getUTCFullYear();
+          const twNow = new Date(Date.now() + 8 * 3600000);
+          let yr = twNow.getUTCFullYear();
+          const mm = parseInt(mMd[1], 10);
+          // v4.20 跨年防呆：1~2 月讀到 11~12 月 MM/DD 自動歸屬前一年，防止產生未來日期鎖死全年
+          if (twNow.getUTCMonth() + 1 <= 2 && mm >= 11) yr -= 1;
           return parseInt(String(yr) + mMd[1].padStart(2, "0") + mMd[2].padStart(2, "0"), 10);
         }
         return 0;
@@ -2268,7 +2272,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.19",
+      service: "每日股市&ETF Cloudflare Worker v4.20",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

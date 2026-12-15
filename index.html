@@ -44,7 +44,7 @@
     html[data-font="sm"] { font-size: 15.5px; }
     html[data-font="lg"] { font-size: 19px; }
 
-    /* v18.1 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
+    /* v18.3 統一護眼大字階層（電腦與手機一致，消除 9-12px 過小字體與大小不均，嚴格防重疊） */
     .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.82rem !important; line-height: 1.35 !important; }
     .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.88rem !important; line-height: 1.4 !important; }
     .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.97rem !important; line-height: 1.45 !important; }
@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.1 · 精簡優化與即時快訊版">v18.1</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.3 · 精簡優化與即時快訊版">v18.3</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1202,6 +1202,7 @@
       } catch (_) { return 5; }
     })();
     let autoRefreshTimer = null;
+    let watchlistRefreshTimer = null;
     let isLiveRefreshing = false, lastFastQuotesAppliedAt = 0;
     let isFullSyncRunning = false;
     let lastFullSyncAt = 0;
@@ -2495,7 +2496,7 @@
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
-        const r = await fetch(url, { signal: ctrl.signal });
+        const r = await fetch(url, { signal: ctrl.signal, cache: "no-store" });
         if (!r.ok) return null;
         return await r.json();
       } catch (e) { return null; } finally { clearTimeout(t); }
@@ -2506,18 +2507,14 @@
       stocks.forEach((stk) => {
         const q = quotes[stk.symbol] || quotes[`${stk.symbol}.TW`];
         if (q && typeof q.price === "number" && q.price > 0) {
-          // 全域時間戳單調遞增保護：即使 Cloudflare 不同節點回傳舊快取，也絕不允許舊價覆蓋新價
+          // 雙重單調時間鎖：優先比對交易所真實成交時間 (mktTs)，再比對抓取時間 (fetchedAt)，徹底杜絕延遲舊價覆蓋
+          if (typeof q.mktTs === "number" && q.mktTs > 0 && typeof stk._mktTs === "number" && q.mktTs < stk._mktTs) {
+            return;
+          }
           if (typeof q.fetchedAt === "number" && q.fetchedAt > 0 && typeof stk._fetchedAt === "number" && q.fetchedAt < stk._fetchedAt) {
             return;
           }
-          // 台股來源防翻跳：若 15 秒內剛收到富果官方即時報價，短暫不讓另一節點退回的備援源覆蓋跳回舊價
-          if (stk.market === "TW" && q.twSrc) {
-            if (stk._twSrc === "fugle" && q.twSrc !== "fugle" && (Date.now() - (stk._twSavedAt || 0)) < 15000) {
-              return;
-            }
-            stk._twSrc = q.twSrc;
-            stk._twSavedAt = Date.now();
-          }
+          if (typeof q.mktTs === "number" && q.mktTs > 0) stk._mktTs = q.mktTs;
           if (typeof q.fetchedAt === "number" && q.fetchedAt > 0) stk._fetchedAt = q.fetchedAt;
           stk.price = Number(q.price.toFixed(2));
           stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
@@ -2555,28 +2552,14 @@
       marketIndices.forEach((idx) => {
         const q = quotes[idx.symbol];
         if (q && typeof q.price === "number" && q.price > 0) {
-          // 全域時間戳單調遞增保護：拒絕比畫面現價更舊的快取覆蓋大盤與台指期
+          // 雙重單調時間鎖：優先比對交易所真實成交時間 (mktTs)，再比對抓取時間 (fetchedAt)，拒絕任何延遲舊價
+          if (typeof q.mktTs === "number" && q.mktTs > 0 && typeof idx._mktTs === "number" && q.mktTs < idx._mktTs) {
+            return;
+          }
           if (typeof q.fetchedAt === "number" && q.fetchedAt > 0 && typeof idx._fetchedAt === "number" && q.fetchedAt < idx._fetchedAt) {
             return;
           }
-          // 台指期來源防翻跳：鉅亨網為高速主來源，若 15 秒內剛收到鉅亨網報價且同盤別，不讓備援源覆蓋跳價
-          if (idx.symbol === "TXF" && q.txfSrc) {
-            const sameSess = !idx._txfSess || !q.sessionTag || idx._txfSess === q.sessionTag;
-            if (sameSess && idx._txfSrc === "cnyes" && q.txfSrc !== "cnyes" && (Date.now() - (idx._txfSavedAt || 0)) < 15000) {
-              return;
-            }
-            idx._txfSrc = q.txfSrc;
-            idx._txfSess = q.sessionTag || "";
-            idx._txfSavedAt = Date.now();
-          }
-          // 加權指數來源防翻跳：若 15 秒內剛收到富果官方報價，短暫不讓備援源覆蓋
-          if (idx.symbol === "^TWII" && q.twSrc) {
-            if (idx._twSrc === "fugle" && q.twSrc !== "fugle" && (Date.now() - (idx._twSavedAt || 0)) < 15000) {
-              return;
-            }
-            idx._twSrc = q.twSrc;
-            idx._twSavedAt = Date.now();
-          }
+          if (typeof q.mktTs === "number" && q.mktTs > 0) idx._mktTs = q.mktTs;
           const np = Number(q.price.toFixed(2));
           idx.price = np;
           idx.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
@@ -2668,50 +2651,49 @@
       };
     }
 
-    async function refreshLiveQuotes(options = {}) {
-      if (isLiveRefreshing || !gasBridgeUrl.trim()) return;
+    let marketReqSeq = 0, lastAppliedMarketSeq = 0, isMarketRefreshing = false;
+    let watchlistReqSeq = 0, lastAppliedWatchlistSeq = 0, isWatchlistRefreshing = false;
+
+    // 專線 1：台灣加權 + 台指期近月 + 韓股 + 總經（每 5 秒獨立刷新，純走富果，不被自選股或美股拖慢）
+    async function refreshMarketLane(options = {}) {
+      if (isMarketRefreshing || !gasBridgeUrl.trim()) return 0;
       const silent = Boolean(options.silent);
       const mk = getActiveMarketFlags();
-      let twList = [], usList = [];
+      let usList = [];
       if (silent) {
-        if (mk.twOpen) twList = stocks.filter((s) => s.market === "TW").map((s) => s.symbol);
-        if (mk.usExtOpen) {
-          stocks.filter((s) => s.market === "US").forEach((s) => usList.push(s.symbol));
-        }
         marketIndices.forEach((i) => {
           if (i.symbol === "^TWII" && mk.twOpen) usList.push(i.symbol);
           else if (i.symbol === "^KS11" && mk.krOpen) usList.push(i.symbol);
           else if (i.symbol === "TXF" && mk.txfOpen) usList.push(i.symbol);
         });
         if (mk.macroOpen) usList.push("TWD=X", "^TNX", "^VIX");
-        if (twList.length === 0 && usList.length === 0) {
-          const badge = document.getElementById("quote-status-badge");
-          if (badge) badge.textContent = (mk.twHoliday || mk.usHoliday) ? "假日休市" : "休市暫停";
-          return;
+        if (usList.length === 0) {
+          if (!mk.twOpen && !mk.usExtOpen) {
+            const badge = document.getElementById("quote-status-badge");
+            if (badge) badge.textContent = (mk.twHoliday || mk.usHoliday) ? "假日休市" : "休市暫停";
+          }
+          return 0;
         }
       } else {
-        twList = stocks.filter((s) => s.market === "TW").map((s) => s.symbol);
-        usList = [...stocks.filter((s) => s.market === "US").map((s) => s.symbol), ...marketIndices.map((i) => i.symbol), "TWD=X", "^TNX", "^VIX"];
+        usList = [...marketIndices.map((i) => i.symbol), "TWD=X", "^TNX", "^VIX"];
       }
-
-      isLiveRefreshing = true;
+      const mySeq = ++marketReqSeq;
+      isMarketRefreshing = true;
       try {
         const { timeStamp } = getTaiwanTimeParts();
-        const twSyms = twList.join(",");
-        const usSyms = usList.join(",");
         const sep = gasBridgeUrl.includes("?") ? "&" : "?";
         const forceParam = silent ? "" : "&force=1";
-        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}${forceParam}&_=${Date.now()}`, 9500);
+        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}lane=market&us=${encodeURIComponent(usList.join(","))}${forceParam}&_=${Date.now()}`, 8500);
+        if (mySeq < lastAppliedMarketSeq) return 0;
         if (payload && payload.quotes) {
+          lastAppliedMarketSeq = mySeq;
           const { count, macroChanged, macroValChanged } = applyQuotesPayload(payload.quotes, timeStamp);
-          if (count > 0) lastFastQuotesAppliedAt = Date.now();
           if (count > 0) {
-            safeSave(STORAGE_KEYS.stocks, stocks);
+            lastFastQuotesAppliedAt = Date.now();
             safeSave(STORAGE_KEYS.indices, marketIndices);
             if (macroChanged) safeSave(STORAGE_KEYS.archive, archive);
             document.getElementById("quote-status-badge").textContent = `即時 ${timeStamp}`;
             renderMarketIndices();
-            renderStocks();
             if (macroChanged) {
               renderChips();
               if (macroValChanged && (activeChartMetric === "vixValue" || activeChartMetric === "usdTwd" || activeChartMetric === "us10y")) {
@@ -2719,15 +2701,67 @@
               }
             }
             refreshIcons();
-            if (!silent) showToast(`已更新 ${count} 項即時報價`);
-          } else if (!silent) {
-            showToast("目前未取得新報價，請稍後再試");
           }
-        } else if (!silent) {
-          showToast("後端 API 連線逾時或暫無回應，請稍後再試");
+          return count;
         }
+        return -1;
       } finally {
-        isLiveRefreshing = false;
+        isMarketRefreshing = false;
+      }
+    }
+
+    // 專線 2：自選報價區（台股純走富果每 10 秒安全頻率、美股純走 Yahoo，完全不碰大盤期貨與 ETF 圖鑑）
+    async function refreshWatchlistLane(options = {}) {
+      if (isWatchlistRefreshing || !gasBridgeUrl.trim()) return 0;
+      const silent = Boolean(options.silent);
+      const mk = getActiveMarketFlags();
+      let twList = [], usList = [];
+      if (silent) {
+        if (mk.twOpen) twList = stocks.filter((s) => s.market === "TW").map((s) => s.symbol);
+        if (mk.usExtOpen) usList = stocks.filter((s) => s.market === "US").map((s) => s.symbol);
+        if (twList.length === 0 && usList.length === 0) return 0;
+      } else {
+        twList = stocks.filter((s) => s.market === "TW").map((s) => s.symbol);
+        usList = stocks.filter((s) => s.market === "US").map((s) => s.symbol);
+      }
+      const mySeq = ++watchlistReqSeq;
+      isWatchlistRefreshing = true;
+      try {
+        const { timeStamp } = getTaiwanTimeParts();
+        const sep = gasBridgeUrl.includes("?") ? "&" : "?";
+        const forceParam = silent ? "" : "&force=1";
+        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}lane=watchlist&tw=${encodeURIComponent(twList.join(","))}&us=${encodeURIComponent(usList.join(","))}${forceParam}&_=${Date.now()}`, 9500);
+        if (mySeq < lastAppliedWatchlistSeq) return 0;
+        if (payload && payload.quotes) {
+          lastAppliedWatchlistSeq = mySeq;
+          const { count } = applyQuotesPayload(payload.quotes, timeStamp);
+          if (count > 0) {
+            lastFastQuotesAppliedAt = Date.now();
+            safeSave(STORAGE_KEYS.stocks, stocks);
+            document.getElementById("quote-status-badge").textContent = `即時 ${timeStamp}`;
+            renderStocks();
+            refreshIcons();
+          }
+          return count;
+        }
+        return -1;
+      } finally {
+        isWatchlistRefreshing = false;
+      }
+    }
+
+    async function refreshLiveQuotes(options = {}) {
+      if (!gasBridgeUrl.trim()) return;
+      const silent = Boolean(options.silent);
+      const [mCnt, wCnt] = await Promise.all([
+        refreshMarketLane(options),
+        refreshWatchlistLane(options)
+      ]);
+      if (!silent) {
+        const total = Math.max(0, mCnt) + Math.max(0, wCnt);
+        if (total > 0) showToast(`已更新 ${total} 項即時報價`);
+        else if (mCnt < 0 && wCnt < 0) showToast("後端 API 連線逾時或暫無回應，請稍後再試");
+        else showToast("目前未取得新報價，請稍後再試");
       }
     }
 
@@ -2754,7 +2788,7 @@
         const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}mode=full&tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}${nocacheQ}&_=${Date.now()}`, 45000);
         if (payload && typeof payload === "object") {
           // 若全量同步期間已有更新的 5 秒即時報價寫入，跳過舊 quotes 覆蓋，避免價格倒退
-          if (payload.quotes && lastFastQuotesAppliedAt < fullReqStartedAt) applyQuotesPayload(payload.quotes, timeStamp);
+          if (payload.quotes && lastFastQuotesAppliedAt === 0) applyQuotesPayload(payload.quotes, timeStamp);
           const ch = payload.chips || {};
           if (typeof ch.instForeign === "number") dayRec.chips.instForeign = ch.instForeign;
           if (typeof ch.instTrust === "number") dayRec.chips.instTrust = ch.instTrust;
@@ -2857,13 +2891,20 @@
       const lbl = document.getElementById("auto-refresh-label");
       btn.setAttribute("aria-pressed", String(isAutoRefreshOn));
       if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
+      if (watchlistRefreshTimer) { clearInterval(watchlistRefreshTimer); watchlistRefreshTimer = null; }
       if (isAutoRefreshOn) {
-        lbl.textContent = `${autoRefreshSec}s 開`;
+        const watchSec = Math.max(10, autoRefreshSec);
+        lbl.textContent = `${autoRefreshSec}s/${watchSec}s 開`;
         btn.classList.add("bg-emerald-50", "dark:bg-emerald-950/60", "text-emerald-700", "dark:text-emerald-300", "border-emerald-300", "dark:border-emerald-800");
+        // 專線 1：台灣加權＋台指期近月（5s 富果極速）
         autoRefreshTimer = setInterval(() => {
-          if (!document.hidden) refreshLiveQuotes({ silent: true });
+          if (!document.hidden) refreshMarketLane({ silent: true });
         }, autoRefreshSec * 1000);
-        if (!silentToast) showToast(`已切換為 ${autoRefreshSec} 秒極速自動更新（切離分頁自動暫停）`);
+        // 專線 2：自選報價區（10s 富果安全節流＋Yahoo 美股）
+        watchlistRefreshTimer = setInterval(() => {
+          if (!document.hidden) refreshWatchlistLane({ silent: true });
+        }, watchSec * 1000);
+        if (!silentToast) showToast(`三專線分流開啟：大盤期貨 ${autoRefreshSec} 秒／自選股 ${watchSec} 秒（切離分頁自動暫停）`);
       } else {
         lbl.textContent = "自動 關";
         btn.classList.remove("bg-emerald-50", "dark:bg-emerald-950/60", "text-emerald-700", "dark:text-emerald-300", "border-emerald-300", "dark:border-emerald-800");
@@ -3209,7 +3250,7 @@
           }
         },
         updateQuote: () => {
-          // v18.1：自選股報價統一由主引擎 5 秒單一通道更新，停用 ETF 圖鑑背景分頁覆寫，徹底根治雙計時器互搶覆蓋
+          // v18.3：自選股報價統一由主引擎 5 秒單一通道更新，停用 ETF 圖鑑背景分頁覆寫，徹底根治雙計時器互搶覆蓋
         }
       });
     }
@@ -5011,7 +5052,7 @@
       if (manual) {
         renderSyncModal();
         document.getElementById('sync-modal').classList.remove('hidden');
-        showToast('請先貼上你的 Google Apps Script 網址即可啟用即時報價', 'info');
+        showToast('請先貼上你的後端 API 網址即可啟用即時報價', 'info');
       }
       updateEtfCoverageUI();
       return;
@@ -5038,13 +5079,13 @@
       for (let i = 0; i < codes.length; i += 25) {
         if (i > 0) await new Promise(r => setTimeout(r, 280));
         const chunk = codes.slice(i, i + 25);
-        const url = `${state.gasUrl}${sep}tw=${encodeURIComponent(chunk.join(','))}${(manual || fullSweep || isOnDemand) ? '&force=1' : ''}`;
+        const url = `${state.gasUrl}${sep}lane=etf&tw=${encodeURIComponent(chunk.join(','))}${(manual || fullSweep || isOnDemand) ? '&force=1' : ''}&_=${Date.now()}`;
         let data = null;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
             const ctrl = new AbortController();
             const tm = setTimeout(() => ctrl.abort(), 15000);
-            const res = await fetch(url, { signal: ctrl.signal });
+            const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
             clearTimeout(tm);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             data = await res.json();
@@ -5058,6 +5099,8 @@
         Object.entries(quotes).forEach(([code, q]) => {
           const target = state.etfs.find(e => e.code === code);
           if (target && typeof q.price === 'number' && q.price > 0) {
+            if (typeof q.mktTs === 'number' && q.mktTs > 0 && typeof target._mktTs === 'number' && q.mktTs < target._mktTs) return;
+            if (typeof q.mktTs === 'number' && q.mktTs > 0) target._mktTs = q.mktTs;
             target.price = q.price;
             if (typeof q.change === 'number') target.chgVal = q.change;
             if (typeof q.pct === 'number') target.chgPct = q.pct;

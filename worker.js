@@ -36,8 +36,6 @@ const US_HOLIDAYS = {
 };
 
 const EXT_SYMS_GLOBAL = { TSM: true, NVDA: true };
-const GF_EXCH = { TSM: "NYSE", "BRK.B": "NYSE", JPM: "NYSE", V: "NYSE", MA: "NYSE", KO: "NYSE" };
-
 const CHU_HOT_TW_POOL = [
   { symbol: "2330", name: "台積電", market: "TW" },
   { symbol: "2317", name: "鴻海", market: "TW" },
@@ -135,7 +133,7 @@ const CNYES_HEADERS = {
 // 期交所自動熔斷器：若期交所對 Cloudflare 機房逾時／無回應，5 分鐘內自動改走鉅亨網秒回，絕不拖慢其他報價
 let _taifexSkipUntil = 0;
 let _fugleSkipUntil = 0;
-let _finnhubSkipUntil = 0;
+let _fugleFutUnsupported = false;
 
 // 輕量記憶體快取（搭配 Cloudflare Edge Cache，避免同節點重複抓上游）
 const MEM_CACHE = new Map();
@@ -199,6 +197,8 @@ function _jsonResponse(body, status = 200) {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "Pragma": "no-cache",
       ...CORS_HEADERS
     }
   });
@@ -301,7 +301,7 @@ async function _fetchSafe(url, opts = {}, timeoutMs = 8500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const resp = await fetch(url, { ...opts, signal: controller.signal });
+    const resp = await fetch(url, { ...opts, cf: { cacheTtl: 0, cacheEverything: false }, signal: controller.signal });
     const status = resp.status;
     let text = "";
     if (opts._decodeBig5) {
@@ -865,73 +865,144 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   const q = {}, chips = {}, tech = {}, sentiment = {};
   let news = [];
 
-  const reqs = [], tags = [], twCh = [], cnyesSyms = [];
-  if (mf.isTwOpen) {
-    if (us.includes("^TWII")) {
-      twCh.push("tse_t00.tw");
-      cnyesSyms.push("TWS:TSE01:INDEX");
-    }
-    tw.forEach((s) => {
-      twCh.push("tse_" + s + ".tw", "otc_" + s + ".tw");
-      cnyesSyms.push("TWS:" + s + ":STOCK");
-    });
-  }
-  if (mf.isTxfOpen && us.includes("TXF")) {
-    cnyesSyms.push("TWF:TXF:FUTURES");
-  }
-  // 富果 Fugle MarketData v1.0 官方台股即時行情（需於 Cloudflare 變數與機密設定 FUGLE_API_KEY）
-  // 免費基本方案額度 60 次/分鐘：每檔採 7 秒快取＋單次最多 6 檔，確保不觸發 429 限流
+  const lane = String(params.get("lane") || "").trim().toLowerCase(); // "market" | "watchlist" | "etf" | ""
   const fugleKey = env && env.FUGLE_API_KEY ? String(env.FUGLE_API_KEY).trim() : "";
-  const finnhubKey = env && env.FINNHUB_API_KEY ? String(env.FINNHUB_API_KEY).trim() : "";
-  const fugleQ = {};
-  if (fugleKey && mf.isTwOpen && Date.now() >= _fugleSkipUntil) {
-    const fugleTargets = [];
-    if (us.includes("^TWII")) fugleTargets.push({ key: "^TWII", fSym: "IX0001" });
-    tw.slice(0, 5).forEach((s) => fugleTargets.push({ key: s, fSym: s }));
-    fugleTargets.forEach((ft) => {
-      const cachedF = !bypassCache ? _memGet("fugle:" + ft.key) : null;
-      if (cachedF) {
-        fugleQ[ft.key] = cachedF;
-      } else {
+  const canUseFugle = Boolean(fugleKey) && Date.now() >= _fugleSkipUntil;
+  const liveFlags = _getMarketSessionFlags(false);
+
+  const reqs = [], tags = [], cnyesSyms = [];
+  const fugleStockKeys = [], needFugleTxf = [];
+  const usEquitySyms = [];
+
+  // v4.3 方案 A 三專線獨立分流（零跨源打架、零單節點快取、交易所成交時間 mktTs 保護）：
+  // 專線 1 (lane=market): 台灣加權(^TWII) + 台指期(TXF1!) 純走富果 (5s)，韓股走 Naver，總經走 Yahoo
+  // 專線 2 (lane=watchlist): 台股自選純走富果 (10s，最多 6 檔防 429)，美股自選純走 Yahoo
+  // 專線 3 (lane=etf): ETF 圖鑑純走鉅亨網批次 (0 消耗富果額度)
+  if (lane === "market") {
+    if (mf.isTwOpen && us.includes("^TWII")) {
+      if (canUseFugle) {
         reqs.push({
-          url: "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/" + encodeURIComponent(ft.fSym),
-          opts: { headers: { "X-API-KEY": fugleKey, "Accept": "application/json" } },
+          url: "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/IX0001?_=" + Date.now(),
+          opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
+          timeoutMs: 2400
+        });
+        tags.push({ t: "FUGLE_STK", key: "^TWII" });
+        fugleStockKeys.push("^TWII");
+      } else {
+        cnyesSyms.push("TWS:TSE01:INDEX");
+      }
+    }
+    if (mf.isTxfOpen && us.includes("TXF")) {
+      if (canUseFugle && !_fugleFutUnsupported) {
+        reqs.push({
+          url: "https://api.fugle.tw/marketdata/v1.0/futopt/intraday/quote/" + encodeURIComponent("TXF1!") + "?_=" + Date.now(),
+          opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
+          timeoutMs: 2400
+        });
+        tags.push({ t: "FUGLE_TXF", sessionTag: mf.isTxfNight ? "夜盤" : "日盤" });
+        needFugleTxf.push("TXF");
+      } else {
+        cnyesSyms.push("TWF:TXF:FUTURES");
+      }
+    }
+    if (mf.isKrOpen && us.includes("^KS11")) {
+      reqs.push({
+        url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI?_=" + Date.now(),
+        opts: { headers: BASE_HEADERS },
+        timeoutMs: 1800
+      });
+      tags.push({ t: "KR" });
+    }
+    us.forEach((s) => {
+      if (s === "TWD=X" || s === "^TNX" || s === "^VIX") {
+        if (!mf.isMacroOpen) return;
+        reqs.push({
+          url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?interval=1d&range=5d&_t=" + Date.now(),
+          opts: { headers: BASE_HEADERS },
           timeoutMs: 2600
         });
-        tags.push({ t: "FUGLE", key: ft.key });
+        tags.push({ t: "US", s, isM: true, wantExt: false });
       }
+    });
+  } else if (lane === "watchlist") {
+    if (mf.isTwOpen && tw.length) {
+      if (canUseFugle) {
+        tw.slice(0, 6).forEach((s) => {
+          reqs.push({
+            url: "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/" + encodeURIComponent(s) + "?_=" + Date.now(),
+            opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
+            timeoutMs: 2400
+          });
+          tags.push({ t: "FUGLE_STK", key: s });
+          fugleStockKeys.push(s);
+        });
+        tw.slice(6).forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
+      } else {
+        tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
+      }
+    }
+    us.forEach((s) => {
+      if (s === "^TWII" || s === "^KS11" || s === "TXF" || s === "TWD=X" || s === "^TNX" || s === "^VIX" || /\.TWO?$/.test(s)) return;
+      if (!mf.isUsExtOpen) return;
+      usEquitySyms.push(s);
+      reqs.push({
+        url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?interval=1m&range=1d&includePrePost=true&_t=" + Date.now(),
+        opts: { headers: BASE_HEADERS },
+        timeoutMs: 2800
+      });
+      tags.push({ t: "US", s, isM: false, wantExt: true });
+    });
+  } else if (lane === "etf") {
+    // 專線 3：ETF 圖鑑一律純走鉅亨網單一批次，0 消耗富果額度
+    if (mf.isTwOpen && tw.length) {
+      tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
+    }
+  } else {
+    // 向下相容（未帶 lane 或 mode=full）：台股與台指期走鉅亨網、美股走 Yahoo
+    if (mf.isTwOpen) {
+      if (us.includes("^TWII")) cnyesSyms.push("TWS:TSE01:INDEX");
+      tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
+    }
+    if (mf.isTxfOpen && us.includes("TXF")) cnyesSyms.push("TWF:TXF:FUTURES");
+    if (mf.isKrOpen && us.includes("^KS11")) {
+      reqs.push({
+        url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI?_=" + Date.now(),
+        opts: { headers: BASE_HEADERS },
+        timeoutMs: 1800
+      });
+      tags.push({ t: "KR" });
+    }
+    us.forEach((s) => {
+      if (s === "^TWII" || s === "^KS11" || s === "TXF" || /\.TWO?$/.test(s)) return;
+      const isM = s === "TWD=X" || s === "^TNX" || s === "^VIX";
+      const wantExt = !isM;
+      if (isM) { if (!mf.isMacroOpen) return; }
+      else {
+        if (!mf.isUsExtOpen && wantExt) return;
+        if (!mf.isUsRegularOpen && !wantExt) return;
+        usEquitySyms.push(s);
+      }
+      const qs = isM || !wantExt ? "interval=1d&range=5d" : "interval=1m&range=1d&includePrePost=true";
+      reqs.push({
+        url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?" + qs + "&_t=" + Date.now(),
+        opts: { headers: BASE_HEADERS },
+        timeoutMs: 2800
+      });
+      tags.push({ t: "US", s, isM, wantExt });
     });
   }
 
-  // 鉅亨網單一高速批次請求（150ms 秒回，同時涵蓋加權指數＋台指期＋台股上市/ETF，徹底根治證交所/期交所限流卡頓）
   if (cnyesSyms.length) {
     reqs.push({
-      url: "https://ws.api.cnyes.com/ws/api/v1/quote/quotes/" + cnyesSyms.join(","),
+      url: "https://ws.api.cnyes.com/ws/api/v1/quote/quotes/" + cnyesSyms.join(",") + "?_=" + Date.now(),
       opts: { headers: CNYES_HEADERS },
-      timeoutMs: 2200
+      timeoutMs: 2400
     });
     tags.push({ t: "CNYES_BATCH", syms: cnyesSyms.slice() });
   }
-  if (twCh.length) {
-    reqs.push({
-      url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + encodeURIComponent(twCh.join("|")) + "&json=1&delay=0",
-      opts: { headers: BASE_HEADERS },
-      timeoutMs: 1600
-    });
-    tags.push({ t: "TW" });
-  }
-  if (mf.isKrOpen && us.includes("^KS11")) {
-    reqs.push({
-      url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI",
-      opts: { headers: BASE_HEADERS },
-      timeoutMs: 1800
-    });
-    tags.push({ t: "KR" });
-  }
-  const liveFlags = _getMarketSessionFlags(false);
-  // 台指期改以鉅亨網 TWF:TXF:FUTURES（約 150ms 秒回）為單一高速主來源，避免每次 5 秒輪詢都被期交所海外連線卡住 2-3 秒；
-  // 僅在休市手動強制更新（forceAll）時才額外補抓期交所，開盤中只在鉅亨網失敗時才動態補查期交所。
-  if (!liveFlags.isTxfOpen && forceAll && us.includes("TXF") && Date.now() >= _taifexSkipUntil) {
+
+  // 休市手動強制更新（forceAll）時才額外補抓期交所參考價
+  if ((lane === "market" || lane === "") && !liveFlags.isTxfOpen && forceAll && us.includes("TXF") && Date.now() >= _taifexSkipUntil) {
     const primaryMkt = mf.isTxfNight ? "1" : "0";
     reqs.push({
       url: "https://mis.taifex.com.tw/futures/api/getQuoteList",
@@ -944,89 +1015,40 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     });
     tags.push({ t: "TXF", prio: 1, sessionTag: mf.isTxfNight ? "夜盤" : "日盤" });
   }
-  us.forEach((s) => {
-    if (s === "^TWII" || s === "^KS11" || s === "TXF" || /\.TWO?$/.test(s)) return;
-    const isM = s === "TWD=X" || s === "^TNX" || s === "^VIX";
-    const wantExt = !isM;
-    if (isM) {
-      if (!mf.isMacroOpen) return;
-      // 總經指標（匯率/美債/VIX）改為 4 秒短快取，支援前端每 5 秒即時連動更新
-      const cachedMacro = !bypassCache ? _memGet("macro:" + s) : null;
-      if (cachedMacro) { q[s] = cachedMacro; return; }
-    } else {
-      const usIsLiveNow = wantExt ? liveFlags.isUsExtOpen : liveFlags.isUsRegularOpen;
-      if (!mf.isUsExtOpen && wantExt) return;
-      if (!mf.isUsRegularOpen && !wantExt) return;
-      // 快慢分流：台股盤中美股休市時，美股報價讀 60 秒快取；美股開盤時讀 4 秒短快取，不拖慢 5 秒極速更新
-      const cachedUs = !bypassCache ? _memGet("usq:" + s) : null;
-      if (cachedUs && (!usIsLiveNow || !forceAll)) { q[s] = cachedUs; return; }
-    }
-    const qs = isM || !wantExt ? "interval=1d&range=5d" : "interval=1m&range=1d&includePrePost=true";
-    reqs.push({
-      url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?" + qs + "&_t=" + Math.floor(Date.now() / 4000),
-      opts: { headers: BASE_HEADERS },
-      timeoutMs: 2800
-    });
-    tags.push({ t: "US", s, isM, wantExt });
-    if (!isM && wantExt) {
-      // Finnhub 免費端點僅供美股正規盤中加速，盤前／盤後不抓以免混入正規收盤價
-      if (liveFlags.usSession === "regular" && finnhubKey && Date.now() >= _finnhubSkipUntil) {
-        reqs.push({
-          url: "https://finnhub.io/api/v1/quote?symbol=" + encodeURIComponent(s) + "&token=" + encodeURIComponent(finnhubKey),
-          opts: { headers: { Accept: "application/json" } },
-          timeoutMs: 1800
-        });
-        tags.push({ t: "US_FH", s });
-      }
-      // Nasdaq API 作為 Yahoo 盤前／盤後失效時的官方 JSON 備援
-      reqs.push({
-        url: "https://api.nasdaq.com/api/quote/" + encodeURIComponent(s) + "/info?assetclass=stocks",
-        opts: { headers: NSQ_HEADERS },
-        timeoutMs: 3000
-      });
-      tags.push({ t: "US_NSQ", s });
-      // Google Finance HTML 僅於美股 24h 夜盤（overnight）啟用，避免盤前／盤後與官方 JSON 互相覆蓋跳價
-      if (liveFlags.usSession === "overnight") {
-        const ex = GF_EXCH[s] || "NASDAQ";
-        reqs.push({
-          url: "https://www.google.com/finance/quote/" + encodeURIComponent(s) + ":" + ex,
-          opts: { headers: BASE_HEADERS },
-          timeoutMs: 2500
-        });
-        tags.push({ t: "US_GF", s });
-      }
-    }
-  });
 
   if (!reqs.length && Object.keys(q).length === 0 && mode !== "full") {
-    return _jsonResponse({ quotes: {}, marketClosed: true, twHoliday: mf.twHoliday, usHoliday: mf.usHoliday });
+    return _jsonResponse({ quotes: {}, lane, marketClosed: true, twHoliday: mf.twHoliday, usHoliday: mf.usHoliday });
   }
 
-  const resList = reqs.length ? await Promise.all(reqs.map((r) => _fetchSafe(r.url, r.opts, r.timeoutMs || 3200))) : [];
+  const resList = reqs.length ? await Promise.all(reqs.map((r) => _fetchSafe(r.url, r.opts, r.timeoutMs || 3000))) : [];
   let usedSubreqs = reqs.length;
-  const nsqPri = {}, nsqExt = {}, gfExt = {}, fhQ = {}, txfParsed = {}, cnyesQ = {}, twseQ = {}, twseFallbackQ = {};
+  const txfParsed = {}, cnyesQ = {};
+
+  const _parseFugleTs = (fj) => {
+    const rawT = _num((fj.lastTrade && fj.lastTrade.time) || fj.closeTime || fj.lastUpdated);
+    if (isNaN(rawT) || rawT <= 0) return 0;
+    if (rawT > 1e14) return Math.floor(rawT / 1e6);
+    if (rawT > 1e11) return Math.floor(rawT / 1e3);
+    return Math.floor(rawT);
+  };
 
   for (let i = 0; i < resList.length; i++) {
     try {
-      const txt = resList[i].text || "";
+      const resItem = resList[i];
+      const txt = resItem.text || "";
       const tg = tags[i];
-      if (!txt) continue;
-
-      if (tg.t === "FUGLE") {
-        if (resList[i].status === 429) {
-          _fugleSkipUntil = Date.now() + 60000;
-          continue;
-        }
+      if (tg.t === "FUGLE_STK") {
+        if (resItem.status === 429) { _fugleSkipUntil = Date.now() + 60000; continue; }
+        if (!resItem.ok || !txt) continue;
         const fj = JSON.parse(txt);
         const fp = _num(fj.lastPrice ?? fj.closePrice ?? (fj.lastTrade && fj.lastTrade.price));
         if (!isNaN(fp) && fp > 0) {
           const prevF = _num(fj.previousClose ?? fj.referencePrice);
-          let fc = _num(fj.change);
-          let fpct = _num(fj.changePercent);
+          let fc = _num(fj.change), fpct = _num(fj.changePercent);
           if (isNaN(fc) && !isNaN(prevF) && prevF > 0) fc = fp - prevF;
           if (isNaN(fpct) && !isNaN(fc) && !isNaN(prevF) && prevF > 0) fpct = (fc / prevF) * 100;
           const fVol = fj.total && typeof fj.total.tradeVolume === "number" ? Math.round(fj.total.tradeVolume) : undefined;
-          const fItem = {
+          q[tg.key] = {
             price: +fp.toFixed(2),
             change: isNaN(fc) ? 0 : +fc.toFixed(2),
             pct: isNaN(fpct) ? 0 : +fpct.toFixed(2),
@@ -1034,41 +1056,38 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             low: +(_num(fj.lowPrice) || fp).toFixed(2),
             vol: fVol,
             twSrc: "fugle",
+            mktTs: _parseFugleTs(fj),
             fetchedAt: Date.now()
           };
-          fugleQ[tg.key] = fItem;
-          _memSet("fugle:" + tg.key, fItem, 7);
         }
-      } else if (tg.t === "TW") {
-        (JSON.parse(txt).msgArray || []).forEach((it) => {
-          const c0 = (it.c || "").toUpperCase();
-          const key = c0 === "T00" ? "^TWII" : c0;
-          if (!key) return;
-          const pv = _num(it.y);
-          const tradeP = _num(it.z);
-          const isRealTrade = !isNaN(tradeP) && tradeP > 0;
-          let pr = tradeP;
-          if (!isRealTrade && it.b) pr = _num(String(it.b).split("_")[0]);
-          if ((isNaN(pr) || pr <= 0) && it.a) pr = _num(String(it.a).split("_")[0]);
-          if ((isNaN(pr) || pr <= 0) && !isNaN(pv) && pv > 0) pr = pv;
-          if (!isNaN(pr) && pr > 0) {
-            const chg = !isNaN(pv) ? +(pr - pv).toFixed(2) : 0;
-            const vol = _num(it.v);
-            const item = {
-              price: +pr.toFixed(2),
-              change: chg,
-              pct: !isNaN(pv) && pv > 0 ? +((chg / pv) * 100).toFixed(2) : 0,
-              high: _num(it.h) || pr,
-              low: _num(it.l) || pr,
-              vol: isNaN(vol) ? undefined : Math.round(vol),
-              twSrc: "twse",
-              fetchedAt: Date.now()
-            };
-            if (isRealTrade && !twseQ[key]) twseQ[key] = item;
-            else if (!twseFallbackQ[key]) twseFallbackQ[key] = item;
-          }
-        });
+      } else if (tg.t === "FUGLE_TXF") {
+        if (resItem.status === 429) { _fugleSkipUntil = Date.now() + 60000; continue; }
+        if (resItem.status === 401 || resItem.status === 403 || resItem.status === 404) {
+          _fugleFutUnsupported = true;
+          continue;
+        }
+        if (!resItem.ok || !txt) continue;
+        const fj = JSON.parse(txt);
+        const fp = _num(fj.lastPrice ?? fj.closePrice ?? (fj.lastTrade && fj.lastTrade.price));
+        if (!isNaN(fp) && fp > 1000) {
+          const prevF = _num(fj.previousClose ?? fj.referencePrice);
+          let fc = _num(fj.change), fpct = _num(fj.changePercent);
+          if (isNaN(fc) && !isNaN(prevF) && prevF > 0) fc = fp - prevF;
+          if (isNaN(fpct) && !isNaN(fc) && !isNaN(prevF) && prevF > 0) fpct = (fc / prevF) * 100;
+          txfParsed[0] = {
+            price: Math.round(fp),
+            change: isNaN(fc) ? 0 : Math.round(fc),
+            pct: isNaN(fpct) ? 0 : +fpct.toFixed(2),
+            high: Math.round(_num(fj.highPrice) || fp),
+            low: Math.round(_num(fj.lowPrice) || fp),
+            sessionTag: tg.sessionTag || "",
+            txfSrc: "fugle",
+            mktTs: _parseFugleTs(fj),
+            fetchedAt: Date.now()
+          };
+        }
       } else if (tg.t === "KR") {
+        if (!txt) continue;
         const kd = (JSON.parse(txt).datas || [])[0];
         if (kd) {
           const kp = _num(kd.closePrice), kc = _num(kd.compareToPreviousClosePrice), kpct = _num(kd.fluctuationsRatio);
@@ -1084,6 +1103,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           }
         }
       } else if (tg.t === "CNYES_BATCH") {
+        if (!txt) continue;
         const cList = JSON.parse(txt).data || [];
         cList.forEach((cData, idx) => {
           if (!cData || typeof cData !== "object") return;
@@ -1097,6 +1117,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           if (isNaN(cpct) && !isNaN(cc) && !isNaN(prevC) && prevC > 0) cpct = (cc / prevC) * 100;
           const hi = _num(cData["12"]) || cp;
           const lo = _num(cData["13"]) || cp;
+          const rawTs = _num(cData["200007"]);
+          const mktTs = (!isNaN(rawTs) && rawTs > 1500000000) ? Math.floor(rawTs) : 0;
           if (rawId === "TWF:TXF:FUTURES" || rawId.includes(":TXF:")) {
             txfParsed[3] = {
               price: Math.round(cp),
@@ -1106,18 +1128,20 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               low: Math.round(lo),
               sessionTag: mf.isTxfNight ? "夜盤" : "日盤",
               txfSrc: "cnyes",
+              mktTs,
               fetchedAt: Date.now()
             };
           } else if (rawId === "TWS:TSE01:INDEX" || rawId.includes(":TSE01:")) {
-            cnyesQ["^TWII"] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes", fetchedAt: Date.now() };
+            cnyesQ["^TWII"] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes", mktTs, fetchedAt: Date.now() };
           } else {
             const mSym = rawId.match(/^TWS:([0-9A-Z]{2,8}):/);
             if (mSym) {
-              cnyesQ[mSym[1]] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes", fetchedAt: Date.now() };
+              cnyesQ[mSym[1]] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes", mktTs, fetchedAt: Date.now() };
             }
           }
         });
       } else if (tg.t === "TXF") {
+        if (!txt) continue;
         const tlist = ((JSON.parse(txt).RtData || {}).QuoteList) || [];
         const txfCands = tlist.filter((r) => {
           const sid = String(r.SymbolID || "").trim();
@@ -1145,6 +1169,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           }
         }
       } else if (tg.t === "US") {
+        if (!txt) continue;
         const resObj = ((JSON.parse(txt).chart || {}).result || [])[0] || {};
         const meta = resObj.meta;
         if (meta && typeof meta.regularMarketPrice === "number") {
@@ -1161,12 +1186,14 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           const uc = +(up - pv2).toFixed(3);
           const upct = pv2 ? +((uc / pv2) * 100).toFixed(2) : 0;
           const dec = tg.s === "TWD=X" ? 3 : 2;
+          const mktTs = typeof meta.regularMarketTime === "number" && meta.regularMarketTime > 0 ? Math.floor(meta.regularMarketTime) : 0;
           const item = {
             price: +up.toFixed(dec),
             change: +uc.toFixed(dec),
             pct: upct,
             high: meta.regularMarketDayHigh || up,
             low: meta.regularMarketDayLow || up,
+            mktTs,
             fetchedAt: Date.now()
           };
           if (!tg.isM && tg.wantExt) {
@@ -1177,7 +1204,6 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             const ctp = meta.currentTradingPeriod || {};
             const postP = ctp.post || {}, preP = ctp.pre || {};
             if (curSess === "pre") {
-              // 優先採用 Yahoo Consolidated Tape 即時盤前報價與時間戳，無值時才退回最新 1 分 K
               if (typeof meta.preMarketPrice === "number" && meta.preMarketPrice > 0) {
                 extPrice = meta.preMarketPrice;
                 extTs = typeof meta.preMarketTime === "number" ? meta.preMarketTime : 0;
@@ -1191,13 +1217,11 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
                 }
               }
             } else if (curSess !== "regular") {
-              // 美股 24h 夜盤（09:00-17:00 台北時間）優先讀取 Yahoo Blue Ocean 即時夜盤價 overnightMarketPrice
               if (curSess === "overnight" && typeof meta.overnightMarketPrice === "number" && meta.overnightMarketPrice > 0) {
                 extPrice = meta.overnightMarketPrice;
                 extTs = typeof meta.overnightMarketTime === "number" ? meta.overnightMarketTime : 0;
                 extLabel = "夜盤";
               }
-              // 盤後或無夜盤資料時，採用 Yahoo Consolidated Tape 即時盤後報價與時間戳（涵蓋 NYSE TSM 與 NASDAQ NVDA）
               if (extPrice <= 0 && typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0) {
                 extPrice = meta.postMarketPrice;
                 extTs = typeof meta.postMarketTime === "number" ? meta.postMarketTime : 0;
@@ -1227,81 +1251,64 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             }
           }
           q[tg.s] = item;
-          if (tg.isM) _memSet("macro:" + tg.s, item, 4);
         }
-      } else if (tg.t === "US_FH") {
-        if (resList[i].status === 429) { _finnhubSkipUntil = Date.now() + 60000; continue; }
-        const fh = JSON.parse(txt) || {};
-        if (typeof fh.c === "number" && fh.c > 0) {
-          fhQ[tg.s] = {
-            price: +fh.c.toFixed(2),
-            change: typeof fh.d === "number" ? +fh.d.toFixed(2) : 0,
-            pct: typeof fh.dp === "number" ? +fh.dp.toFixed(2) : 0,
-            high: typeof fh.h === "number" && fh.h > 0 ? +fh.h.toFixed(2) : +fh.c.toFixed(2),
-            low: typeof fh.l === "number" && fh.l > 0 ? +fh.l.toFixed(2) : +fh.c.toFixed(2),
-            fetchedAt: Date.now()
-          };
-        }
-      } else if (tg.t === "US_NSQ") {
-        const nd = (JSON.parse(txt) || {}).data || {};
-        const sec = nd.secondaryData || {};
-        const pri = nd.primaryData || {};
-        const mStat = String(nd.marketStatus || "").toLowerCase();
-        const secP = _num(String(sec.lastSalePrice || "").replace(/\$/g, ""));
-        const priP = _num(String(pri.lastSalePrice || "").replace(/\$/g, ""));
-        if (!isNaN(priP) && priP > 0) {
-          const priChg = _num(String(pri.netChange || "").replace(/\$/g, ""));
-          const priPct = _num(String(pri.percentageChange || "").replace(/%/g, ""));
-          nsqPri[tg.s] = {
-            price: +priP.toFixed(2),
-            change: !isNaN(priChg) ? +priChg.toFixed(2) : 0,
-            pct: !isNaN(priPct) ? +priPct.toFixed(2) : 0,
-            high: +priP.toFixed(2),
-            low: +priP.toFixed(2),
-            fetchedAt: Date.now()
-          };
-        }
-        if (!isNaN(secP) && secP > 0) {
-          const isPreN = mStat.includes("pre") || /pre/i.test(String(sec.lastTradeTimestamp || ""));
-          const secChg = _num(String(sec.netChange || "").replace(/\$/g, ""));
-          const secPct = _num(String(sec.percentageChange || "").replace(/%/g, ""));
-          nsqExt[tg.s] = {
-            price: secP,
-            change: !isNaN(secChg) ? secChg : !isNaN(priP) && priP > 0 ? +(secP - priP).toFixed(2) : NaN,
-            pct: !isNaN(secPct) ? secPct : NaN,
-            label: isPreN ? "盤前" : "盤後"
-          };
-        }
-      } else if (tg.t === "US_GF") {
-        const mGf = txt.match(/(After\s*hours|Pre-market|Overnight|盤後|盤前|夜盤)[\s\S]{0,350}?\$([\d,]+\.\d{2})/i);
-        if (mGf) {
-          const isPreG = /pre|盤前/i.test(mGf[1]);
-          const isOvG = /overnight|夜盤/i.test(mGf[1]);
-          const gp = _num(mGf[2]);
-          if (!isNaN(gp) && gp > 0) gfExt[tg.s] = { price: gp, label: isOvG ? "夜盤" : (isPreG ? "盤前" : "盤後") };
-        }
-
       }
     } catch (_) {}
   }
 
-  // 台指期單一高速主來源：優先採用鉅亨網 TWF:TXF:FUTURES（約 150ms 秒回、零卡頓），僅在鉅亨網無值時才退回期交所或短暫快取
-  const prevTxf = _memGet("txf_last");
-  let chosenTxf = null, txfIsFresh = false;
-  if (txfParsed[3]) {
-    chosenTxf = txfParsed[3];
-    txfIsFresh = true;
-  } else if (txfParsed[1]) {
-    chosenTxf = txfParsed[1];
-    txfIsFresh = true;
-  } else if (mf.isTxfOpen && us.includes("TXF") && Date.now() >= _taifexSkipUntil) {
-    // 鉅亨網真的無值時才動態補查一次期交所（不拖慢平時 5 秒輪詢）
+  // 合併鉅亨網結果（僅填入尚未有富果價的項目）
+  Object.keys(cnyesQ).forEach((sym) => {
+    if (!q[sym] && cnyesQ[sym] && cnyesQ[sym].price > 0) q[sym] = cnyesQ[sym];
+  });
+
+  // 富果單次補查備援：若富果某檔（含 ^TWII 或 TXF1!）逾時、429 或無期權權限，僅對缺漏標的補查一次鉅亨網
+  const fbCnyesSyms = [];
+  fugleStockKeys.forEach((k) => {
+    if (!q[k]) fbCnyesSyms.push(k === "^TWII" ? "TWS:TSE01:INDEX" : "TWS:" + k + ":STOCK");
+  });
+  if (needFugleTxf.length && !txfParsed[0] && !txfParsed[3]) {
+    fbCnyesSyms.push("TWF:TXF:FUTURES");
+  }
+  if (fbCnyesSyms.length) {
+    try {
+      const fbC = await _fetchSafe("https://ws.api.cnyes.com/ws/api/v1/quote/quotes/" + fbCnyesSyms.join(",") + "?_=" + Date.now(), { headers: CNYES_HEADERS }, 2200);
+      usedSubreqs++;
+      if (fbC.ok && fbC.text) {
+        (JSON.parse(fbC.text).data || []).forEach((cData, idx) => {
+          if (!cData || typeof cData !== "object") return;
+          const rawId = String(cData["0"] || fbCnyesSyms[idx] || cData["200010"] || "").trim().toUpperCase();
+          const cp = _num(cData["6"]);
+          if (isNaN(cp) || cp <= 0) return;
+          const prevC = _num(cData["21"]);
+          let cc = _num(cData["11"]), cpct = _num(cData["56"]);
+          if (isNaN(cc) && !isNaN(prevC) && prevC > 0) cc = cp - prevC;
+          if (isNaN(cpct) && !isNaN(cc) && !isNaN(prevC) && prevC > 0) cpct = (cc / prevC) * 100;
+          const hi = _num(cData["12"]) || cp, lo = _num(cData["13"]) || cp;
+          const rawTs = _num(cData["200007"]);
+          const mktTs = (!isNaN(rawTs) && rawTs > 1500000000) ? Math.floor(rawTs) : 0;
+          if (rawId === "TWF:TXF:FUTURES" || rawId.includes(":TXF:")) {
+            if (!txfParsed[0]) txfParsed[3] = { price: Math.round(cp), change: isNaN(cc) ? 0 : Math.round(cc), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: Math.round(hi), low: Math.round(lo), sessionTag: mf.isTxfNight ? "夜盤" : "日盤", txfSrc: "cnyes", mktTs, fetchedAt: Date.now() };
+          } else if (rawId === "TWS:TSE01:INDEX" || rawId.includes(":TSE01:")) {
+            if (!q["^TWII"]) q["^TWII"] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes", mktTs, fetchedAt: Date.now() };
+          } else {
+            const mSym = rawId.match(/^TWS:([0-9A-Z]{2,8}):/);
+            if (mSym && !q[mSym[1]]) q[mSym[1]] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes", mktTs, fetchedAt: Date.now() };
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  // 台指期最終選定：富果 TXF1! > 鉅亨網 > 期交所
+  let chosenTxf = txfParsed[0] || txfParsed[3] || txfParsed[1] || null;
+  if (!chosenTxf && (lane === "market" || lane === "") && mf.isTxfOpen && us.includes("TXF") && Date.now() >= _taifexSkipUntil) {
     try {
       const fbRes = await _fetchSafe("https://mis.taifex.com.tw/futures/api/getQuoteList", {
         method: "POST",
         headers: TAIFEX_HEADERS,
         body: JSON.stringify({ MarketType: mf.isTxfNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
       }, 2000);
+      usedSubreqs++;
       if (fbRes.ok && fbRes.text) {
         const tlist = ((JSON.parse(fbRes.text).RtData || {}).QuoteList) || [];
         const txfCands = tlist.filter((r) => /^TXF[A-Z]\d(?:-[FM])?$/.test(String(r.SymbolID || "").trim()) && (_num(r.CLastPrice) > 0 || _num(r.CRefPrice) > 0));
@@ -1314,7 +1321,6 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           if (isNaN(tpct) && !isNaN(refP) && refP > 0) tpct = (tc / refP) * 100;
           if (!isNaN(tp) && tp > 0) {
             chosenTxf = { price: Math.round(tp), change: isNaN(tc) ? 0 : Math.round(tc), pct: isNaN(tpct) ? 0 : +tpct.toFixed(2), high: Math.round(_num(near.CHighPrice) || tp), low: Math.round(_num(near.CLowPrice) || tp), sessionTag: mf.isTxfNight ? "夜盤" : "日盤", txfSrc: "taifex", fetchedAt: Date.now() };
-            txfIsFresh = true;
           }
         }
       } else {
@@ -1322,133 +1328,77 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       }
     } catch (_) {}
   }
-  if (!chosenTxf && prevTxf && (Date.now() - prevTxf.savedAt) < 30000 && prevTxf.sessionTag === (mf.isTxfNight ? "夜盤" : "日盤")) {
-    chosenTxf = { price: prevTxf.price, change: prevTxf.change, pct: prevTxf.pct, high: prevTxf.high, low: prevTxf.low, sessionTag: prevTxf.sessionTag, txfSrc: prevTxf.txfSrc, fetchedAt: prevTxf.fetchedAt || prevTxf.savedAt || 0 };
-  }
-  if (chosenTxf) {
-    q["TXF"] = chosenTxf;
-    if (txfIsFresh) _memSet("txf_last", Object.assign({ savedAt: Date.now() }, chosenTxf), 60);
-  }
+  if (chosenTxf) q["TXF"] = chosenTxf;
 
-  // 台股與加權指數單一主來源鎖定（防跨源覆蓋跳價）：
-  // 優先順序：1. 富果官方即時 (fugle) -> 2. 鉅亨網高速批次 (cnyes) -> 3. 證交所真實成交價 (twse) -> 4. 證交所委買賣備援
-  // 若富果在 25 秒內剛提供有效報價且未觸發 429 限流，單次逾時先保留富果價不跳回延遲備援源
-  const twAllSyms = new Set([...Object.keys(fugleQ), ...Object.keys(cnyesQ), ...Object.keys(twseQ), ...Object.keys(twseFallbackQ)]);
-  twAllSyms.forEach((sym) => {
-    const prevTw = _memGet("tw_last:" + sym);
-    const prevFugleFresh = prevTw && prevTw.twSrc === "fugle" && (Date.now() - prevTw.savedAt) < 25000 && Date.now() >= _fugleSkipUntil;
-    let chosen = null;
-    if (fugleQ[sym] && fugleQ[sym].price > 0) {
-      chosen = fugleQ[sym];
-    } else if (prevFugleFresh) {
-      chosen = {
-        price: prevTw.price, change: prevTw.change, pct: prevTw.pct,
-        high: prevTw.high, low: prevTw.low, vol: prevTw.vol, twSrc: "fugle", fetchedAt: prevTw.fetchedAt || prevTw.savedAt || 0
-      };
-    } else if (cnyesQ[sym] && cnyesQ[sym].price > 0) {
-      chosen = cnyesQ[sym];
-    } else if (twseQ[sym] && twseQ[sym].price > 0) {
-      chosen = twseQ[sym];
-    } else if (twseFallbackQ[sym] && twseFallbackQ[sym].price > 0) {
-      chosen = twseFallbackQ[sym];
-    }
-    if (chosen) {
-      q[sym] = chosen;
-      const isFreshTw = !(prevFugleFresh && !(fugleQ[sym] && fugleQ[sym].price > 0));
-      if (isFreshTw) _memSet("tw_last:" + sym, Object.assign({ savedAt: Date.now() }, chosen), 60);
-    }
-  });
-
-  Object.keys(nsqPri).forEach((sym) => {
-    if (!q[sym] && nsqPri[sym] && nsqPri[sym].price > 0) q[sym] = nsqPri[sym];
-  });
-
-  Object.keys(fhQ).forEach((sym) => {
-    if (!q[sym] && fhQ[sym] && fhQ[sym].price > 0) q[sym] = Object.assign({}, fhQ[sym]);
-    else if (liveFlags.usSession === "regular" && fhQ[sym] && fhQ[sym].price > 0 && q[sym]) {
-      q[sym].price = fhQ[sym].price;
-      q[sym].change = fhQ[sym].change;
-      q[sym].pct = fhQ[sym].pct;
-      if (fhQ[sym].fetchedAt) q[sym].fetchedAt = fhQ[sym].fetchedAt;
-    }
-  });
-
-  Object.keys(q).forEach((sym) => {
-    const curSess = liveFlags.usSession;
-    const isExtAllowed = (src) => {
-      if (!src || !(src.price > 0)) return false;
-      if (curSess === "pre") return src.label === "盤前";
-      if (curSess === "post") return src.label === "盤後";
-      if (curSess === "overnight") return src.label === "夜盤" || src.label === "盤後";
-      return false;
-    };
-    if (q[sym] && q[sym].price > 0 && curSess !== "regular") {
-      // 單一主來源鎖定（防止不同資料源互相覆蓋跳價）：
-      // 盤前／盤後統一以 Yahoo Consolidated Tape（涵蓋 NYSE 與 NASDAQ 全市場）為單一主來源，僅在 Yahoo 無值時才退回 Nasdaq API；
-      // 24h 夜盤（overnight）優先取 Google Finance 夜盤，無值再退回 Yahoo／Nasdaq 收盤後最後價。
-      const yahooExt = (q[sym].extPrice > 0)
-        ? { price: q[sym].extPrice, label: q[sym].extLabel || (curSess === "pre" ? "盤前" : "盤後"), ts: q[sym].extTs || 0, src: "yahoo" }
-        : null;
-      const nsqCand = nsqExt[sym] ? Object.assign({ ts: 0, src: "nsq" }, nsqExt[sym]) : null;
-      const gfCand = gfExt[sym] ? Object.assign({ ts: 0, src: "gf" }, gfExt[sym]) : null;
-      let bestExt = null;
-      if (curSess === "overnight") {
-        // 夜盤時段（09:00-17:00 台北時間）：優先取即時夜盤（Yahoo overnightMarketPrice 或 Google Finance 夜盤），皆無時才顯示 09:00 收盤之盤後價
-        bestExt =
-          (yahooExt && yahooExt.label === "夜盤" && yahooExt) ||
-          (gfCand && gfCand.label === "夜盤" && gfCand) ||
-          (isExtAllowed(yahooExt) && yahooExt) ||
-          (isExtAllowed(gfCand) && gfCand) ||
-          (isExtAllowed(nsqCand) && nsqCand) ||
-          null;
-      } else {
-        bestExt =
-          (isExtAllowed(yahooExt) && yahooExt) ||
-          (isExtAllowed(nsqCand) && nsqCand) ||
-          null;
-      }
-      // 單調時間戳與主來源鎖定保護：僅在真的取得新報價時才刷新 savedAt，絕不永久鎖死舊價
-      const prevExt = _memGet("usq_ext:" + sym);
-      let usedCachedExt = false;
-      if (bestExt && prevExt && prevExt.label === bestExt.label) {
-        const prevFresh = (Date.now() - prevExt.savedAt) < 25000;
-        if (bestExt.ts > 0 && prevExt.ts > 0 && bestExt.ts < prevExt.ts) {
-          bestExt = prevExt;
-          usedCachedExt = true;
-        } else if (prevExt.src === "yahoo" && bestExt.src !== "yahoo" && prevFresh) {
-          bestExt = prevExt;
-          usedCachedExt = true;
+  // 台股冷門代號最後備援（僅在富果與鉅亨網皆無值時才補查證交所 MIS）
+  if (mf.isTwOpen && (lane === "watchlist" || lane === "etf" || lane === "")) {
+    const missingTwCh = [];
+    if (lane === "" && us.includes("^TWII") && !q["^TWII"]) missingTwCh.push("tse_t00.tw");
+    tw.forEach((s) => {
+      if (!q[s]) missingTwCh.push("tse_" + s + ".tw", "otc_" + s + ".tw");
+    });
+    if (missingTwCh.length) {
+      try {
+        const fbTw = await _fetchSafe("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + encodeURIComponent(missingTwCh.join("|")) + "&json=1&delay=0&_=" + Date.now(), { headers: BASE_HEADERS }, 1800);
+        usedSubreqs++;
+        if (fbTw.ok && fbTw.text) {
+          (JSON.parse(fbTw.text).msgArray || []).forEach((it) => {
+            const c0 = (it.c || "").toUpperCase();
+            const key = c0 === "T00" ? "^TWII" : c0;
+            if (!key || q[key]) return;
+            const pv = _num(it.y);
+            const tradeP = _num(it.z);
+            let pr = !isNaN(tradeP) && tradeP > 0 ? tradeP : NaN;
+            if ((isNaN(pr) || pr <= 0) && it.b) pr = _num(String(it.b).split("_")[0]);
+            if ((isNaN(pr) || pr <= 0) && it.a) pr = _num(String(it.a).split("_")[0]);
+            if ((isNaN(pr) || pr <= 0) && !isNaN(pv) && pv > 0) pr = pv;
+            if (!isNaN(pr) && pr > 0) {
+              const chg = !isNaN(pv) ? +(pr - pv).toFixed(2) : 0;
+              q[key] = {
+                price: +pr.toFixed(2),
+                change: chg,
+                pct: !isNaN(pv) && pv > 0 ? +((chg / pv) * 100).toFixed(2) : 0,
+                high: _num(it.h) || pr,
+                low: _num(it.l) || pr,
+                twSrc: "twse",
+                fetchedAt: Date.now()
+              };
+            }
+          });
         }
-      } else if (!bestExt && prevExt && isExtAllowed(prevExt) && (Date.now() - prevExt.savedAt) < 25000) {
-        bestExt = prevExt;
-        usedCachedExt = true;
-      }
-      if (bestExt) {
-        const ep = bestExt.price;
-        const ec = +(ep - q[sym].price).toFixed(2);
-        const epct = +((ec / q[sym].price) * 100).toFixed(2);
-        q[sym].extPrice = +ep.toFixed(2);
-        q[sym].extChange = ec;
-        q[sym].extPct = epct;
-        q[sym].extLabel = bestExt.label;
-        q[sym].extTs = bestExt.ts || 0;
-        q[sym].extSrc = bestExt.src || "";
-        if (!usedCachedExt) {
-          _memSet("usq_ext:" + sym, {
-            price: q[sym].extPrice,
-            label: q[sym].extLabel,
-            ts: q[sym].extTs,
-            src: q[sym].extSrc,
-            savedAt: Date.now()
-          }, 120);
+      } catch (_) {}
+    }
+  }
+
+  // 美股備援：僅在 Yahoo 失敗時才動態補查 Nasdaq
+  const missingUs = usEquitySyms.filter((s) => !q[s] || !(q[s].price > 0));
+  if (missingUs.length) {
+    const fbUsList = await Promise.all(
+      missingUs.map((s) => _fetchSafe("https://api.nasdaq.com/api/quote/" + encodeURIComponent(s) + "/info?assetclass=stocks&_=" + Date.now(), { headers: NSQ_HEADERS }, 2500))
+    );
+    usedSubreqs += missingUs.length;
+    fbUsList.forEach((r, idx) => {
+      try {
+        if (!r.ok || !r.text) return;
+        const sym = missingUs[idx];
+        const nd = (JSON.parse(r.text) || {}).data || {};
+        const pri = nd.primaryData || {};
+        const priP = _num(String(pri.lastSalePrice || "").replace(/\$/g, ""));
+        if (!isNaN(priP) && priP > 0) {
+          const priChg = _num(String(pri.netChange || "").replace(/\$/g, ""));
+          const priPct = _num(String(pri.percentageChange || "").replace(/%/g, ""));
+          q[sym] = {
+            price: +priP.toFixed(2),
+            change: !isNaN(priChg) ? +priChg.toFixed(2) : 0,
+            pct: !isNaN(priPct) ? +priPct.toFixed(2) : 0,
+            high: +priP.toFixed(2),
+            low: +priP.toFixed(2),
+            fetchedAt: Date.now()
+          };
         }
-      }
-    }
-    if (q[sym] && q[sym].price > 0 && us.includes(sym) && sym !== "^TWII" && sym !== "^KS11" && sym !== "TXF" && sym !== "TWD=X" && sym !== "^TNX" && sym !== "^VIX") {
-      const isLiveUs = liveFlags.isUsExtOpen;
-      _memSet("usq:" + sym, q[sym], isLiveUs ? 4 : 60);
-    }
-  });
+      } catch (_) {}
+    });
+  }
 
   // 2. Mode: full -> 三大法人＋融資＋期貨未平倉＋多空情緒＋Google News＋技術指標
   if (mode === "full") {
@@ -1946,7 +1896,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.1",
+      service: "每日股市&ETF Cloudflare Worker v4.3",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

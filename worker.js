@@ -874,7 +874,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   const fugleStockKeys = [], needFugleTxf = [];
   const usEquitySyms = [];
 
-  // v4.6 方案 B 三專線極速分流（含富果期貨夜盤 session=afterhours）（零跨源打架、零單節點快取、交易所成交時間 mktTs 保護）：
+  // v4.7 方案 B 三專線極速分流（含 Nasdaq 美股盤後備援）（含富果期貨夜盤 session=afterhours）（零跨源打架、零單節點快取、交易所成交時間 mktTs 保護）：
   // 專線 1 (lane=market): 台灣加權(^TWII) + 台指期(TXF1!) 純走富果 (5s)，韓股走 Naver，總經走 Yahoo
   // 專線 2 (lane=watchlist): 台股自選純走鉅亨網批次 (5s 極速，0 耗富果額度)，美股自選純走 Yahoo
   // 專線 3 (lane=etf): ETF 圖鑑純走鉅亨網批次 (0 消耗富果額度)
@@ -1234,7 +1234,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               item.extLabel = extLabel;
               item.extTs = extTs;
               item.extSrc = "yahoo";
-            } else {
+            } else if (curSess === "regular") {
               item.extPrice = 0;
               item.extLabel = "";
               item.extTs = 0;
@@ -1251,6 +1251,57 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   Object.keys(cnyesQ).forEach((sym) => {
     if (!q[sym] && cnyesQ[sym] && cnyesQ[sym].price > 0) q[sym] = cnyesQ[sym];
   });
+
+  // v4.7：美股盤前／盤後 Nasdaq 官方 API 備援（當 Yahoo 未回傳 extPrice 時自動補齊）
+  if (liveFlags.usSession !== "regular" && usEquitySyms.length) {
+    const needNasdaq = usEquitySyms.filter((s) => q[s] && (!q[s].extPrice || q[s].extPrice <= 0)).slice(0, 6);
+    if (needNasdaq.length) {
+      const nasdaqHeaders = {
+        "User-Agent": BASE_HEADERS["User-Agent"],
+        Accept: "application/json, text/plain, */*",
+        Origin: "https://www.nasdaq.com",
+        Referer: "https://www.nasdaq.com/"
+      };
+      const nResList = await Promise.all(
+        needNasdaq.map((s) =>
+          _fetchSafe("https://api.nasdaq.com/api/quote/" + encodeURIComponent(s) + "/info?assetclass=stocks", { headers: nasdaqHeaders }, 2500)
+        )
+      );
+      usedSubreqs += needNasdaq.length;
+      nResList.forEach((nRes, idx) => {
+        if (!nRes || !nRes.ok || !nRes.text) return;
+        try {
+          const sym = needNasdaq[idx];
+          const nd = JSON.parse(nRes.text).data;
+          if (!nd || typeof nd !== "object") return;
+          const ms = String(nd.marketStatus || "");
+          let extObj = null, extLbl = liveFlags.usSession === "pre" ? "盤前" : "盤後";
+          if (/pre/i.test(ms) && nd.primaryData && nd.primaryData.lastSalePrice) {
+            extObj = nd.primaryData;
+            extLbl = "盤前";
+          } else if (/after/i.test(ms) && nd.primaryData && nd.primaryData.lastSalePrice) {
+            extObj = nd.primaryData;
+            extLbl = "盤後";
+          } else if (nd.secondaryData && nd.secondaryData.lastSalePrice) {
+            extObj = nd.secondaryData;
+            extLbl = /pre/i.test(String(nd.secondaryData.lastTradeTimestamp || "")) ? "盤前" : "盤後";
+          }
+          if (!extObj) return;
+          const np = _num(String(extObj.lastSalePrice || "").replace(/[$,]/g, ""));
+          if (isNaN(np) || np <= 0) return;
+          const baseP = q[sym] && q[sym].price > 0 ? q[sym].price : 0;
+          const ec = baseP > 0 ? +(np - baseP).toFixed(2) : (_num(String(extObj.netChange || "").replace(/[+$,]/g, "")) || 0);
+          const ep = baseP > 0 ? +((ec / baseP) * 100).toFixed(2) : (_num(String(extObj.percentageChange || "").replace(/[+%,]/g, "")) || 0);
+          q[sym].extPrice = +np.toFixed(2);
+          q[sym].extChange = ec;
+          q[sym].extPct = ep;
+          q[sym].extLabel = extLbl;
+          q[sym].extTs = Math.floor(Date.now() / 1000);
+          q[sym].extSrc = "nasdaq";
+        } catch (_) {}
+      });
+    }
+  }
 
   // 富果單次補查備援：若富果某檔（含 ^TWII 或 TXF1!）逾時、429 或無期權權限，僅對缺漏標的補查一次鉅亨網
   const fbCnyesSyms = [];
@@ -1413,7 +1464,11 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ["opop", { url: "https://opop.tw/margin-maintenance-ratio/", opts: { headers: BASE_HEADERS } }],
         ["blave", { url: "https://blave.org/studio/twstock/zh/market/margin", opts: { headers: BASE_HEADERS } }],
         ["socialRss", { url: "https://news.google.com/rss/search?q=" + encodeURIComponent("台股 (Threads OR Dcard OR PTT OR 網友 OR 熱議) when:2d") + "&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", opts: { headers: BASE_HEADERS } }],
-        ["cnyesNews", { url: "https://api.cnyes.com/media/api/v1/newslist/category/headline?page=1&limit=15", opts: { headers: BASE_HEADERS } }]
+        ["cnyesNews", { url: "https://api.cnyes.com/media/api/v1/newslist/category/headline?page=1&limit=15", opts: { headers: BASE_HEADERS } }],
+        ["wgMicroRetail", { url: "https://www.wantgoo.com/futures/retail-indicator/wtm&", opts: { headers: BASE_HEADERS } }],
+        ["stNvda", { url: "https://api.stocktwits.com/api/2/streams/symbol/NVDA.json", opts: { headers: BASE_HEADERS } }],
+        ["stTsm", { url: "https://api.stocktwits.com/api/2/streams/symbol/TSM.json", opts: { headers: BASE_HEADERS } }],
+        ["apeReddit", { url: "https://apewisdom.io/api/v1.0/filter/all-stocks/page/1", opts: { headers: BASE_HEADERS } }]
       ];
       const fArr = await Promise.all(fullReqEntries.map(([, r]) => _fetchSafe(r.url, r.opts, 6500)));
       const fMap = Object.fromEntries(fullReqEntries.map(([k], idx) => [k, fArr[idx]]));
@@ -1679,6 +1734,27 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             if (oiGross > 0) sentiment.retailRatio = +((-netSum / (oiGross * 0.65)) * 100).toFixed(2);
           }
         }
+        // v4.8：微台指（TMF）散戶多空比（玩股網主源 + 期交所微型臺指備援）
+        try {
+          const wgMicroHtml = (fMap.wgMicroRetail && fMap.wgMicroRetail.text) || "";
+          const wgMM = wgMicroHtml.match(/20\d{2}\/\d{1,2}\/\d{1,2}[\s\S]{0,400}?(-?\d{1,2}\.\d{1,2})\s*%/);
+          if (wgMM) {
+            const mr = parseFloat(wgMM[1]);
+            if (!isNaN(mr) && mr >= -100 && mr <= 100) sentiment.microRetailRatio = +mr.toFixed(2);
+          }
+        } catch (_) {}
+        if (typeof sentiment.microRetailRatio !== "number") {
+          const tmfM = tfHtml.match(/微型臺指期貨[\s\S]{0,4500}/i);
+          if (tmfM) {
+            const instRows = tmfM[0].match(/(?:自營商|投信|外資)[\s\S]{0,800}?<\/tr>/gi) || [];
+            let netSum = 0, oiGross = 0;
+            instRows.slice(0, 3).forEach((rw) => {
+              const ns = (rw.replace(/<[^>]+>/g, " ").match(/-?\d[\d,]*/g) || []).map((x) => parseInt(x.replace(/,/g, ""), 10));
+              if (ns.length >= 12) { netSum += ns[10]; oiGross += Math.abs(ns[6]) + Math.abs(ns[8]); }
+            });
+            if (oiGross > 0) sentiment.microRetailRatio = +((-netSum / (oiGross * 0.65)) * 100).toFixed(2);
+          }
+        }
       } catch (_) {}
 
       // (D) 選擇權 P/C Ratio
@@ -1752,6 +1828,42 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         sentiment.bearPct = 100 - sentiment.bullPct;
         sentiment.sampleCount = sampleCount;
         sentiment.hotTopics = Object.keys(topicMap).sort((a, b) => topicMap[b] - topicMap[a]).slice(0, 5);
+
+        // v4.8：Stocktwits 美股散戶多空比（NVDA / TSM）
+        try {
+          const stOut = [];
+          [["NVDA", fMap.stNvda], ["TSM", fMap.stTsm]].forEach(([sym, res]) => {
+            if (!res || !res.ok || !res.text) return;
+            const sj = JSON.parse(res.text);
+            const msgs = Array.isArray(sj.messages) ? sj.messages : [];
+            let bull = 0, bear = 0;
+            msgs.forEach((m) => {
+              const b = m && m.entities && m.entities.sentiment && m.entities.sentiment.basic;
+              if (b === "Bullish") bull++;
+              else if (b === "Bearish") bear++;
+            });
+            const labeled = bull + bear;
+            if (labeled > 0) {
+              stOut.push({ sym, bullPct: Math.round((bull / labeled) * 100), bull, bear, total: msgs.length });
+            }
+          });
+          if (stOut.length) sentiment.stocktwits = stOut;
+        } catch (_) {}
+
+        // v4.8：Reddit 美股散戶熱議排行（ApeWisdom）
+        try {
+          const apeTxt = (fMap.apeReddit && fMap.apeReddit.ok && fMap.apeReddit.text) || "";
+          if (apeTxt) {
+            const aj = JSON.parse(apeTxt);
+            const rows = Array.isArray(aj.results) ? aj.results : [];
+            const top5 = rows.slice(0, 5).map((r) => ({
+              rank: parseInt(r.rank, 10) || 0,
+              ticker: String(r.ticker || "").trim(),
+              mentions: parseInt(r.mentions, 10) || 0
+            })).filter((r) => r.ticker);
+            if (top5.length) sentiment.redditTop = top5;
+          }
+        } catch (_) {}
       } catch (_) {}
 
       // (F) CNN 恐懼貪婪指數
@@ -1897,7 +2009,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.6",
+      service: "每日股市&ETF Cloudflare Worker v4.8",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

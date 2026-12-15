@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.6 · 三大法人日期核對版">v18.6</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.8 · 台美散戶聲量升級版">v18.8</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1656,10 +1656,11 @@
           </div>
         </div>
         ${(() => {
-          const st = getCurrentDay().sentiment || { bullPct: null, bearPct: null, sampleCount: 0, hotTopics: [], cnnScore: 24, cnnLabel: "恐懼", retailRatio: -9.94, pcRatio: 55.75, updatedAt: "12/11–12/12 基準" };
+          const st = getCurrentDay().sentiment || { bullPct: null, bearPct: null, sampleCount: 0, hotTopics: [], cnnScore: 24, cnnLabel: "恐懼", retailRatio: -9.94, microRetailRatio: null, pcRatio: 55.75, stocktwits: [], redditTop: [], updatedAt: "12/11–12/12 基準" };
           const hasBuzz = typeof st.bullPct === "number" && typeof st.bearPct === "number";
           const cnnCls = st.cnnScore <= 25 ? "text-emerald-600 dark:text-emerald-400" : st.cnnScore >= 75 ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400";
           const retailCls = typeof st.retailRatio === "number" ? dirColor(st.retailRatio) : "text-slate-500";
+          const microCls = typeof st.microRetailRatio === "number" ? dirColor(st.microRetailRatio) : "text-slate-400";
           const pcCls = typeof st.pcRatio === "number" ? (st.pcRatio >= 100 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400") : "text-slate-500";
           const buzzBar = hasBuzz
             ? `<div class="mt-1.5">
@@ -1674,6 +1675,14 @@
                 ${Array.isArray(st.hotTopics) && st.hotTopics.length ? `<div class="mt-1.5 flex flex-wrap gap-1">${st.hotTopics.slice(0, 5).map(t => `<span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-[10px] font-semibold text-slate-700 dark:text-slate-200">#${escapeHtml(t)}</span>`).join("")}</div>` : ""}
               </div>`
             : `<div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-900/60 rounded-lg px-2.5 py-1.5">PTT 股版聲量多空比：連線後端 API 後將於 06/15/18/22 點或點「全部更新」自動分析</div>`;
+          const stList = Array.isArray(st.stocktwits) ? st.stocktwits : [];
+          const rdList = Array.isArray(st.redditTop) ? st.redditTop : [];
+          const usRetailHtml = (stList.length || rdList.length)
+            ? `<div class="mt-2.5 pt-2.5 border-t border-indigo-200/60 dark:border-indigo-900/40 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs tabular-nums">
+                ${stList.length ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500 font-semibold">Stocktwits 散戶多空</span>${stList.map((s) => `<span class="px-1.5 py-0.5 rounded font-bold ${s.bullPct >= 55 ? "bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300" : s.bullPct <= 45 ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300" : "bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300"}">${escapeHtml(s.sym)} 偏多 ${s.bullPct}%</span>`).join("")}</div>` : ""}
+                ${rdList.length ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500 font-semibold">Reddit 熱議</span>${rdList.slice(0, 5).map((r) => `<span class="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200">#${r.rank} ${escapeHtml(r.ticker)}<span class="text-slate-400 font-normal ml-0.5">(${r.mentions})</span></span>`).join("")}</div>` : ""}
+              </div>`
+            : "";
           return `
         <div class="sm:col-span-2 rounded-xl border border-indigo-200/70 dark:border-indigo-900/50 bg-indigo-50/30 dark:bg-indigo-950/15 p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -1681,11 +1690,15 @@
             <span class="text-[10px] text-slate-400 tabular-nums">${escapeHtml(st.updatedAt || "06/15/18/22 點同步")}</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3 mt-2 items-center">
-            <div class="md:col-span-6">${buzzBar}</div>
-            <div class="md:col-span-6 grid grid-cols-3 gap-2 text-center tabular-nums">
+            <div class="md:col-span-5">${buzzBar}</div>
+            <div class="md:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center tabular-nums">
               <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-2">
                 <div class="text-xs text-slate-500">小台散戶多空比</div>
                 <div class="text-base font-extrabold ${retailCls}">${typeof st.retailRatio === "number" ? (st.retailRatio > 0 ? "+" : "") + st.retailRatio.toFixed(2) + "%" : "--"}</div>
+              </div>
+              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-2">
+                <div class="text-xs text-slate-500">微台散戶多空比</div>
+                <div class="text-base font-extrabold ${microCls}">${typeof st.microRetailRatio === "number" ? (st.microRetailRatio > 0 ? "+" : "") + st.microRetailRatio.toFixed(2) + "%" : "--"}</div>
               </div>
               <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-2">
                 <div class="text-xs text-slate-500">選擇權 P/C Ratio</div>
@@ -1697,6 +1710,7 @@
               </div>
             </div>
           </div>
+          ${usRetailHtml}
         </div>`;
         })()}
       `;
@@ -2548,7 +2562,7 @@
               stk.extSrc = nextSrc;
               stk._extSavedAt = Date.now();
             }
-          } else if (q.extPrice === 0) {
+          } else if (q.extPrice === 0 && getActiveMarketFlags().usRegularOpen) {
             stk.extPrice = 0;
             stk.extChange = 0;
             stk.extPct = 0;
@@ -2833,7 +2847,10 @@
             if (typeof ps.sampleCount === "number" && ps.sampleCount > 0) curS.sampleCount = ps.sampleCount;
             if (Array.isArray(ps.hotTopics) && ps.hotTopics.length) curS.hotTopics = ps.hotTopics;
             if (typeof ps.retailRatio === "number" && !isNaN(ps.retailRatio)) curS.retailRatio = ps.retailRatio;
+            if (typeof ps.microRetailRatio === "number" && !isNaN(ps.microRetailRatio)) curS.microRetailRatio = ps.microRetailRatio;
             if (typeof ps.pcRatio === "number" && !isNaN(ps.pcRatio)) curS.pcRatio = ps.pcRatio;
+            if (Array.isArray(ps.stocktwits) && ps.stocktwits.length) curS.stocktwits = ps.stocktwits;
+            if (Array.isArray(ps.redditTop) && ps.redditTop.length) curS.redditTop = ps.redditTop;
             if (typeof ps.cnnScore === "number" && !isNaN(ps.cnnScore)) {
               curS.cnnScore = ps.cnnScore;
               if (ps.cnnLabel) curS.cnnLabel = ps.cnnLabel;

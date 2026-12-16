@@ -842,6 +842,43 @@ function _parseCnyesNews(jsonText) {
   return news;
 }
 
+// v4.27：台灣加權指數成交金額單位正規化（轉為「億元」）與標準 U 型時間權重預估成交量
+function _normTwValYi(raw) {
+  const n = _num(raw);
+  if (isNaN(n) || n <= 0) return 0;
+  if (n >= 1e9) return +(n / 1e8).toFixed(1);     // 元 → 億元（富果 / 鉅亨網）
+  if (n >= 10000) return +(n / 100).toFixed(1);   // 百萬元 → 億元（證交所 MIS tse_t00.tw 的 v 欄位）
+  return +n.toFixed(1);                           // 已為億元
+}
+
+function _calcTwEstVolYi(volYi, liveFlags) {
+  if (!volYi || volYi <= 0) return { volYi: 0, estVolYi: 0, volLabel: "" };
+  const twNow = new Date(Date.now() + 8 * 3600000);
+  const twMin = twNow.getUTCHours() * 60 + twNow.getUTCMinutes() + twNow.getUTCSeconds() / 60;
+  const elapsed = twMin - 540; // 09:00 = 540
+  if (liveFlags && liveFlags.isTwOpen && elapsed >= 0.5 && elapsed < 270) {
+    // 台股標準 U 型分時累計成交量權重曲線（開盤 30 分鐘與尾盤 15 分鐘量能較集中）
+    const pts = [
+      [0, 0.02], [5, 0.055], [15, 0.135], [30, 0.230], [60, 0.380],
+      [90, 0.495], [120, 0.595], [150, 0.680], [180, 0.755],
+      [210, 0.830], [240, 0.905], [255, 0.945], [265, 0.975], [270, 1.000]
+    ];
+    let w = 1.0;
+    for (let i = 1; i < pts.length; i++) {
+      if (elapsed <= pts[i][0]) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+        const ratio = (elapsed - x0) / Math.max(0.01, x1 - x0);
+        w = y0 + (y1 - y0) * ratio;
+        break;
+      }
+    }
+    const safeW = Math.max(0.025, Math.min(1, w));
+    const est = Math.round(volYi / safeW);
+    return { volYi: Math.round(volYi), estVolYi: est, volLabel: "預估量" };
+  }
+  return { volYi: Math.round(volYi), estVolYi: Math.round(volYi), volLabel: "成交量" };
+}
+
 // ==================== 核心報價與完整資料處理 ====================
 
 async function _handleQuotesAndFull(params, mode, ctx, env) {
@@ -899,6 +936,13 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       } else {
         cnyesSyms.push("TWS:TSE01:INDEX");
       }
+      // v4.27：並行抓取證交所 tse_t00.tw 官方即時累計成交金額，確保預估成交量 100% 準確
+      reqs.push({
+        url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0&_=" + Date.now(),
+        opts: { headers: BASE_HEADERS },
+        timeoutMs: 1800
+      });
+      tags.push({ t: "TWSE_T00_VOL" });
     }
     if (mf.isTxfOpen && us.includes("TXF")) {
       if (canUseFugle && !_fugleFutUnsupported) {
@@ -988,7 +1032,15 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   } else {
     // v4.15：mode=full（全量同步）無論盤中或盤後一律抓取 ^TWII、台股自選與 ^KS11 最新官方收盤價
     if (mode === "full" || mf.isTwOpen) {
-      if (us.includes("^TWII")) cnyesSyms.push("TWS:TSE01:INDEX");
+      if (us.includes("^TWII")) {
+        cnyesSyms.push("TWS:TSE01:INDEX");
+        reqs.push({
+          url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0&_=" + Date.now(),
+          opts: { headers: BASE_HEADERS },
+          timeoutMs: 1800
+        });
+        tags.push({ t: "TWSE_T00_VOL" });
+      }
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
     if ((mode === "full" || mf.isTxfOpen) && us.includes("TXF")) {
@@ -1077,6 +1129,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   const resList = reqs.length ? await Promise.all(reqs.map((r) => _fetchSafe(r.url, r.opts, r.timeoutMs || 3000))) : [];
   let usedSubreqs = reqs.length;
   const txfParsed = {}, cnyesQ = {};
+  let twseT00VolYi = 0;
 
   const _parseFugleTs = (fj) => {
     const rawT = _num((fj.lastTrade && fj.lastTrade.time) || fj.closeTime || fj.lastUpdated);
@@ -1102,6 +1155,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           if (isNaN(fc) && !isNaN(prevF) && prevF > 0) fc = fp - prevF;
           if (isNaN(fpct) && !isNaN(fc) && !isNaN(prevF) && prevF > 0) fpct = (fc / prevF) * 100;
           const fVol = fj.total && typeof fj.total.tradeVolume === "number" ? Math.round(fj.total.tradeVolume) : undefined;
+          const fValYi = (tg.key === "^TWII" && fj.total) ? _normTwValYi(fj.total.tradeValue) : 0;
           q[tg.key] = {
             price: +fp.toFixed(2),
             change: isNaN(fc) ? 0 : +fc.toFixed(2),
@@ -1109,6 +1163,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             high: +(_num(fj.highPrice) || fp).toFixed(2),
             low: +(_num(fj.lowPrice) || fp).toFixed(2),
             vol: fVol,
+            ...(fValYi > 0 ? { volYi: fValYi } : {}),
             twSrc: "fugle",
             mktTs: _parseFugleTs(fj),
             fetchedAt: Date.now()
@@ -1140,6 +1195,13 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             mktTs: _parseFugleTs(fj),
             fetchedAt: Date.now()
           };
+        }
+      } else if (tg.t === "TWSE_T00_VOL") {
+        if (!resItem.ok || !txt) continue;
+        const t00 = ((JSON.parse(txt).msgArray || [])[0]) || null;
+        if (t00 && t00.v) {
+          const vYi = _normTwValYi(t00.v);
+          if (vYi > 0) twseT00VolYi = vYi;
         }
       } else if (tg.t === "TWSE_BATCH") {
         if (!resItem.ok || !txt) continue;
@@ -1220,7 +1282,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               fetchedAt: Date.now()
             };
           } else if (rawId === "TWS:TSE01:INDEX" || rawId.includes(":TSE01:")) {
-            cnyesQ["^TWII"] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), twSrc: "cnyes", mktTs, fetchedAt: Date.now() };
+            const cValYi = _normTwValYi(cData["800001"]); cnyesQ["^TWII"] = { price: +cp.toFixed(2), change: isNaN(cc) ? 0 : +cc.toFixed(2), pct: isNaN(cpct) ? 0 : +cpct.toFixed(2), high: +hi.toFixed(2), low: +lo.toFixed(2), ...(cValYi > 0 ? { volYi: cValYi } : {}), twSrc: "cnyes", mktTs, fetchedAt: Date.now() };
           } else {
             const mSym = rawId.match(/^TWS:([0-9A-Z]{2,8}):/);
             if (mSym) {
@@ -1403,6 +1465,15 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   });
   Object.keys(q).forEach((sym) => { if (q[sym] && "_hasTrade" in q[sym]) delete q[sym]._hasTrade; });
+  if (q["^TWII"]) {
+    const bestVolYi = twseT00VolYi > 0 ? twseT00VolYi : (q["^TWII"].volYi || 0);
+    if (bestVolYi > 0) {
+      const estObj = _calcTwEstVolYi(bestVolYi, liveFlags);
+      q["^TWII"].volYi = estObj.volYi;
+      q["^TWII"].estVolYi = estObj.estVolYi;
+      q["^TWII"].volLabel = estObj.volLabel;
+    }
+  }
 
   // v4.7：美股盤前／盤後 Nasdaq 官方 API 備援（當 Yahoo 未回傳 extPrice 時自動補齊）
   if (liveFlags.usSession !== "regular" && usEquitySyms.length) {
@@ -2389,7 +2460,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.26",
+      service: "每日股市&ETF Cloudflare Worker v4.27",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

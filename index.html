@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.30</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.31</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1444,6 +1444,10 @@
               <span class="text-[32px] leading-none font-extrabold tracking-tight ${priceCls}">${priceFmt}</span>
               <span class="inline-flex items-center px-2.5 py-1 rounded-lg border text-lg leading-tight font-extrabold whitespace-nowrap ${badgeCls}">${arrow} ${chgFmt} (${sign}${Number(idx.pct).toFixed(2)}%)</span>
             </div>
+            ${idx.id === "twii" && Number(idx.estVolYi) > 0 ? `<div class="px-3 py-1.5 bg-slate-50/90 dark:bg-slate-900/80 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs tabular-nums">
+              <span class="font-bold text-amber-600 dark:text-amber-400">${escapeHtml(idx.volLabel || "預估量")} ${Number(idx.estVolYi).toLocaleString("en-US")} 億</span>
+              ${idx.volLabel === "預估量" && Number(idx.volYi) > 0 ? `<span class="text-slate-500 dark:text-slate-400">目前 ${Number(idx.volYi).toLocaleString("en-US")} 億</span>` : ""}
+            </div>` : ""}
           </div>`;
 
         const desktopCard = `
@@ -1459,9 +1463,10 @@
               <span class="text-[22px] xl:text-2xl leading-none font-extrabold tracking-tight tabular-nums whitespace-nowrap ${tone}">${priceFmt}</span>
               <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] xl:text-xs font-bold border tabular-nums whitespace-nowrap shrink-0 ${badgeCls}">${arrow} ${chgFmt} (${sign}${Number(idx.pct).toFixed(2)}%)</span>
             </div>
-            <div class="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
-              <span>高 ${hasVal ? `${hiLoPfx}${Math.round(idx.high || idx.price).toLocaleString("en-US")}` : "--"}</span>
-              <span>低 ${hasVal ? `${hiLoPfx}${Math.round(idx.low || idx.price).toLocaleString("en-US")}` : "--"}</span>
+            <div class="mt-2 flex items-center justify-between gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
+              ${idx.id === "twii" && Number(idx.estVolYi) > 0
+                ? `<span class="truncate">高 ${hasVal ? Math.round(idx.high || idx.price).toLocaleString("en-US") : "--"}・低 ${hasVal ? Math.round(idx.low || idx.price).toLocaleString("en-US") : "--"}</span><span class="font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap shrink-0" title="${idx.volLabel === "預估量" && Number(idx.volYi) > 0 ? `目前累計成交量 ${Number(idx.volYi).toLocaleString("en-US")} 億` : ""}">${idx.volLabel === "預估量" ? "預估" : "量"} ${Number(idx.estVolYi).toLocaleString("en-US")}億</span>`
+                : `<span>高 ${hasVal ? `${hiLoPfx}${Math.round(idx.high || idx.price).toLocaleString("en-US")}` : "--"}</span><span>低 ${hasVal ? `${hiLoPfx}${Math.round(idx.low || idx.price).toLocaleString("en-US")}` : "--"}</span>`}
             </div>
           </div>`;
 
@@ -2791,6 +2796,9 @@
           else if (np > (idx.high || 0)) idx.high = np;
           if (typeof q.low === "number" && q.low > 0) idx.low = Number(q.low.toFixed(2));
           else if (!idx.low || np < idx.low) idx.low = np;
+          if (typeof q.volYi === "number" && q.volYi > 0) idx.volYi = Math.round(q.volYi);
+          if (typeof q.estVolYi === "number" && q.estVolYi > 0) idx.estVolYi = Math.round(q.estVolYi);
+          if (q.volLabel) idx.volLabel = q.volLabel;
           if (typeof q.fetchedAt === "number" && q.fetchedAt > 0) idx._fetchedAt = q.fetchedAt;
           idx.updatedAt = q.sessionTag ? `${q.sessionTag} ${timeStamp}` : timeStamp;
           count++;

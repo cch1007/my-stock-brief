@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.27</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.28</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -757,15 +757,22 @@
           <div id="health-check-result" class="text-xs text-slate-500 dark:text-slate-400">點選「開始健檢」可立即檢測證交所、富果、期交所、Nasdaq、Finnhub、Yahoo、Blave、鉅亨網、CNN 與玩股網連線狀態與耗時。</div>
         </div>
 
-        <!-- v11 跨裝置雲端同步 -->
+        <!-- v18.28 跨裝置自動雙向雲端同步 -->
         <div class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-2.5">
-          <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300">☁️ 跨裝置雲端同步（手機 ↔ 電腦共用自選與持股）</div>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">輸入 4 字以上自訂同步金鑰（手機與電腦填相同金鑰），即可透過 Cloudflare Worker 安全同步自選股、持股成本、到價提醒與 ETF 自選清單。</p>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300">☁️ 跨裝置自動雙向同步（手機 ↔ 電腦共用自選與持股）</div>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer select-none">
+              <input id="auto-cloud-sync-toggle" type="checkbox" class="rounded border-indigo-400 text-indigo-600 focus:ring-indigo-500 cursor-pointer" checked />
+              <span>開啟自動雙向同步</span>
+            </label>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">輸入 4 字以上自訂同步金鑰（手機與電腦填相同金鑰）。開啟自動雙向同步後，增刪改自選股、目標價、ETF 自選或切回分頁時，系統會自動無衝突雙向合併（保留最新異動與刪除紀錄）。</p>
           <div class="flex flex-col sm:flex-row gap-2">
             <input id="sync-key-input" type="password" autocomplete="off" placeholder="自訂同步金鑰（至少 4 字元）" class="flex-1 px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <div class="flex gap-2 shrink-0">
-              <button id="btn-cloud-push" type="button" class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">⬆️ 上傳到雲端</button>
-              <button id="btn-cloud-pull" type="button" class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-bold bg-slate-700 hover:bg-slate-600 text-white transition">⬇️ 從雲端還原</button>
+            <div class="flex flex-wrap gap-2 shrink-0">
+              <button id="btn-cloud-merge" type="button" class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition">🔄 雙向合併</button>
+              <button id="btn-cloud-push" type="button" class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">⬆️ 強制上傳</button>
+              <button id="btn-cloud-pull" type="button" class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-bold bg-slate-700 hover:bg-slate-600 text-white transition">⬇️ 強制還原</button>
             </div>
           </div>
           <div id="cloud-sync-msg" class="text-[11px] text-slate-500 dark:text-slate-400">尚未執行雲端同步</div>
@@ -1056,6 +1063,10 @@
       registerBriefCloudApi: (api) => { window.__appHub._briefCloudApi = api; },
       exportBriefStocks: () => (window.__appHub._briefCloudApi ? window.__appHub._briefCloudApi.getStocks() : []),
       applyBriefStocks: (arr) => { if (window.__appHub._briefCloudApi) window.__appHub._briefCloudApi.setStocks(arr); },
+      exportBriefCloudState: () => (window.__appHub._briefCloudApi && window.__appHub._briefCloudApi.exportState ? window.__appHub._briefCloudApi.exportState() : { stocks: [], customCalendar: [], deletedSymbols: {}, deletedCalIds: {} }),
+      applyBriefCloudState: (st) => { if (window.__appHub._briefCloudApi && window.__appHub._briefCloudApi.applyState) window.__appHub._briefCloudApi.applyState(st); },
+      registerAutoCloudSync: (fn) => { window.__appHub._autoCloudSyncFn = fn; },
+      triggerAutoCloudSync: (reason = 'edit') => { if (typeof window.__appHub._autoCloudSyncFn === 'function') window.__appHub._autoCloudSyncFn(reason); },
       refreshAllNow: async () => {
         if (briefRefreshFn) await briefRefreshFn(true);
         if (etfRefreshFn) await etfRefreshFn(true);
@@ -1075,8 +1086,14 @@
       calendar: "daily_market_brief_v220_calendar",
       gasUrl: "daily_market_brief_gas_url", // 與舊版共用，升級免重貼
       theme: "daily_market_brief_theme",
-      lastFullSlot: "daily_market_brief_v200_last_full_slot"
+      lastFullSlot: "daily_market_brief_v200_last_full_slot",
+      deletedSymbols: "daily_market_brief_v200_del_syms",
+      deletedCalIds: "daily_market_brief_v200_del_cals"
     };
+    let deletedSymbolsMap = {};
+    let deletedCalIdsMap = {};
+    try { deletedSymbolsMap = JSON.parse(localStorage.getItem(STORAGE_KEYS.deletedSymbols) || "{}") || {}; } catch (_) {}
+    try { deletedCalIdsMap = JSON.parse(localStorage.getItem(STORAGE_KEYS.deletedCalIds) || "{}") || {}; } catch (_) {}
 
     function getTaiwanNow() {
       const now = new Date();
@@ -1960,6 +1977,7 @@
                 <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
                   <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${impCls}">${isMajor ? "★★★ 極重要" : "★★ 重要"}</span>
                   <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${tagCls}">${tag}</span>
+                  ${ev.autoSource ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300">自動同步</span>` : ""}
                   <span class="text-[11px] text-slate-400 tabular-nums">${ev.date.slice(5).replace("-", "/")}（${wd}）${ev.time || ""}</span>
                 </div>
                 <div class="text-xs font-bold text-slate-900 dark:text-white leading-snug">${escapeHtml(ev.title)}</div>
@@ -3074,6 +3092,79 @@
             dayRec.items = [...manualOrStarred, ...freshAuto];
           }
 
+          // v18.28：自動合併 Worker 抓取的全球財經行事曆（Forex Factory 本週＋下週高影響力美國數據），不重複且不降級既有完整分項
+          if (Array.isArray(payload.calendar) && payload.calendar.length > 0) {
+            const _detectCalFam = (ev) => {
+              if (!ev) return "";
+              if (ev.family) return String(ev.family).toLowerCase();
+              const t = `${ev.id || ""} ${ev.title || ""}`.toLowerCase();
+              if (/cpi/.test(t)) return "cpi";
+              if (/ppi/.test(t)) return "ppi";
+              if (/pce/.test(t)) return "pce";
+              if (/nfp|非農|失業率/.test(t)) return "nfp";
+              if (/fomc|利率決議/.test(t) && !/紀要|minutes/.test(t)) return "fomc";
+              if (/紀要|minutes/.test(t)) return "fomc_min";
+              if (/gdp/.test(t)) return "gdp";
+              if (/retail|零售/.test(t)) return "retail";
+              if (/ism.*製造|ism_mfg/.test(t)) return "ism_mfg";
+              if (/ism.*服務|ism_svc/.test(t)) return "ism_svc";
+              if (/adp|小非農/.test(t)) return "adp";
+              if (/初領|claims/.test(t)) return "claims";
+              if (/jolts|職位空缺/.test(t)) return "jolts";
+              if (/powell|鮑爾/.test(t)) return "powell";
+              return "";
+            };
+            const _countActuals = (ev) => {
+              if (!ev) return 0;
+              if (Array.isArray(ev.metrics) && ev.metrics.length) {
+                return ev.metrics.filter((m) => m && String(m.actual || "").trim() !== "").length;
+              }
+              return String(ev.actual || "").trim() ? 1 : 0;
+            };
+            let calChanged = false;
+            payload.calendar.forEach((inc) => {
+              if (!inc || !inc.date || !inc.title) return;
+              if (deletedCalIdsMap[inc.id]) return;
+              const incFam = _detectCalFam(inc);
+              const existing = calendarEvents.find((ev) => {
+                if (ev.id === inc.id) return true;
+                if (ev.date !== inc.date) return false;
+                if (incFam && _detectCalFam(ev) === incFam) return true;
+                return String(ev.title || "").trim() === String(inc.title || "").trim();
+              });
+              if (existing) {
+                const exAct = _countActuals(existing);
+                const incAct = _countActuals(inc);
+                if (incAct > exAct) {
+                  existing.actual = inc.actual || existing.actual;
+                  existing.forecast = inc.forecast || existing.forecast;
+                  existing.prev = inc.prev || existing.prev;
+                  if (Array.isArray(inc.metrics) && inc.metrics.length) {
+                    existing.metrics = inc.metrics.map((m) => ({ ...m }));
+                  }
+                  existing.autoSource = inc.autoSource || "ForexFactory";
+                  calChanged = true;
+                } else if (exAct === 0 && incAct === 0) {
+                  if (inc.time && !existing.time) existing.time = inc.time;
+                  if (inc.forecast && inc.forecast !== existing.forecast) { existing.forecast = inc.forecast; calChanged = true; }
+                  if (inc.prev && inc.prev !== existing.prev) { existing.prev = inc.prev; calChanged = true; }
+                  if (Array.isArray(inc.metrics) && inc.metrics.length && (!Array.isArray(existing.metrics) || existing.metrics.length < inc.metrics.length)) {
+                    existing.metrics = inc.metrics.map((m) => ({ ...m }));
+                    calChanged = true;
+                  }
+                  if (!existing.autoSource) { existing.autoSource = inc.autoSource || "ForexFactory"; calChanged = true; }
+                }
+              } else {
+                calendarEvents.push({
+                  ...inc,
+                  metrics: Array.isArray(inc.metrics) ? inc.metrics.map((m) => ({ ...m })) : undefined
+                });
+                calChanged = true;
+              }
+            });
+            if (calChanged) safeSave(STORAGE_KEYS.calendar, calendarEvents);
+          }
+
           try { localStorage.setItem(STORAGE_KEYS.lastFullSlot, syncSlot); } catch (e) {}
           safeSave(STORAGE_KEYS.archive, archive);
           safeSave(STORAGE_KEYS.stocks, stocks);
@@ -3203,10 +3294,15 @@
         stopPrice: parseFloat(document.getElementById("stock-stop-input").value) || "",
         shares: parseFloat(document.getElementById("stock-shares-input").value) || 0,
         avgCost: parseFloat(document.getElementById("stock-cost-input").value) || 0,
+        _cfgUpdatedAt: Date.now(),
         updatedAt: "待更新"
       });
+      if (deletedSymbolsMap[sym]) { delete deletedSymbolsMap[sym]; safeSave(STORAGE_KEYS.deletedSymbols, deletedSymbolsMap); }
       safeSave(STORAGE_KEYS.stocks, stocks);
-      if (window.__appHub) window.__appHub.notifyBriefStockAdded(sym);
+      if (window.__appHub) {
+        window.__appHub.notifyBriefStockAdded(sym);
+        window.__appHub.triggerAutoCloudSync("stock_add");
+      }
       e.target.reset();
       document.getElementById("stock-form").classList.add("hidden");
       renderStocks(true); refreshIcons();
@@ -3241,10 +3337,12 @@
               if (Number.isFinite(num) && num >= 0) stk[k] = num;
             }
           });
+          stk._cfgUpdatedAt = Date.now();
           editingStockId = null;
           safeSave(STORAGE_KEYS.stocks, stocks);
           renderStocks(true); refreshIcons();
           showToast(`已儲存 ${stk.symbol} 目標價與停損設定`);
+          if (window.__appHub) window.__appHub.triggerAutoCloudSync("stock_edit");
         }
         return;
       }
@@ -3254,9 +3352,16 @@
         const removed = stocks.find((s) => s.id === delId);
         if (editingStockId === delId) editingStockId = null;
         stocks = stocks.filter((s) => s.id !== delId);
+        if (removed && removed.symbol) {
+          deletedSymbolsMap[String(removed.symbol).trim().toUpperCase()] = Date.now();
+          safeSave(STORAGE_KEYS.deletedSymbols, deletedSymbolsMap);
+        }
         safeSave(STORAGE_KEYS.stocks, stocks);
         renderStocks(true); refreshIcons();
-        if (removed && window.__appHub) window.__appHub.notifyBriefStockRemoved(removed.symbol);
+        if (removed && window.__appHub) {
+          window.__appHub.notifyBriefStockRemoved(removed.symbol);
+          window.__appHub.triggerAutoCloudSync("stock_del");
+        }
       }
     });
 
@@ -3369,14 +3474,26 @@
       const title = document.getElementById("cal-title-input").value.trim();
       const date = document.getElementById("cal-date-input").value;
       if (!title || !date) return showToast("請填寫名稱與日期");
-      calendarEvents.push({ id: `cal-${Date.now()}`, title, date, time: document.getElementById("cal-time-input").value, importance: document.getElementById("cal-imp-input").value || "極重要" });
+      const newCalId = `cal-usr-${Date.now()}`;
+      calendarEvents.push({ id: newCalId, title, date, time: document.getElementById("cal-time-input").value, importance: document.getElementById("cal-imp-input").value || "極重要", isCustom: true });
       safeSave(STORAGE_KEYS.calendar, calendarEvents);
       e.target.reset(); document.getElementById("cal-form").classList.add("hidden");
       renderCalendar(); refreshIcons();
+      if (window.__appHub) window.__appHub.triggerAutoCloudSync("cal_add");
     });
     document.getElementById("calendar-list").addEventListener("click", (e) => {
       const dl = e.target.closest("[data-del-cal]");
-      if (dl) { calendarEvents = calendarEvents.filter((x) => x.id !== dl.getAttribute("data-del-cal")); safeSave(STORAGE_KEYS.calendar, calendarEvents); renderCalendar(); refreshIcons(); }
+      if (dl) {
+        const delCalId = dl.getAttribute("data-del-cal");
+        calendarEvents = calendarEvents.filter((x) => x.id !== delCalId);
+        if (delCalId) {
+          deletedCalIdsMap[delCalId] = Date.now();
+          safeSave(STORAGE_KEYS.deletedCalIds, deletedCalIdsMap);
+        }
+        safeSave(STORAGE_KEYS.calendar, calendarEvents);
+        renderCalendar(); refreshIcons();
+        if (window.__appHub) window.__appHub.triggerAutoCloudSync("cal_del");
+      }
     });
 
 
@@ -3481,10 +3598,57 @@
       window.__appHub.registerBriefCloudApi({
         getStocks: () => stocks.map((s) => ({ ...s })),
         setStocks: (arr) => {
-          if (!Array.isArray(arr) || !arr.length) return;
+          if (!Array.isArray(arr)) return;
           stocks = arr.filter((s) => s && s.symbol).slice(0, 60);
           safeSave(STORAGE_KEYS.stocks, stocks);
           renderStocks();
+          refreshIcons();
+        },
+        exportState: () => ({
+          stocks: stocks.map((s) => ({ ...s })),
+          customCalendar: calendarEvents.filter((ev) => ev && (ev.isCustom || String(ev.id || "").startsWith("cal-usr-"))).slice(0, 80),
+          deletedSymbols: { ...deletedSymbolsMap },
+          deletedCalIds: { ...deletedCalIdsMap }
+        }),
+        applyState: (st) => {
+          if (!st || typeof st !== "object") return;
+          if (st.deletedSymbols && typeof st.deletedSymbols === "object") {
+            deletedSymbolsMap = { ...st.deletedSymbols };
+            safeSave(STORAGE_KEYS.deletedSymbols, deletedSymbolsMap);
+          }
+          if (st.deletedCalIds && typeof st.deletedCalIds === "object") {
+            deletedCalIdsMap = { ...st.deletedCalIds };
+            safeSave(STORAGE_KEYS.deletedCalIds, deletedCalIdsMap);
+          }
+          if (Array.isArray(st.stocks)) {
+            const liveBySym = new Map(stocks.map((s) => [String(s.symbol).toUpperCase(), s]));
+            stocks = st.stocks.filter((s) => s && s.symbol).slice(0, 60).map((s) => {
+              const cur = liveBySym.get(String(s.symbol).toUpperCase());
+              if (cur && Number(cur.price) > 0) {
+                return { ...cur, ...s, price: cur.price, change: cur.change, pct: cur.pct, updatedAt: cur.updatedAt, preMarket: cur.preMarket, postMarket: cur.postMarket, isExt: cur.isExt, regPrice: cur.regPrice, regChange: cur.regChange, regPct: cur.regPct };
+              }
+              return { ...s };
+            });
+            safeSave(STORAGE_KEYS.stocks, stocks);
+            renderStocks();
+          }
+          if (Array.isArray(st.customCalendar)) {
+            let calDirty = false;
+            const kept = calendarEvents.filter((ev) => !deletedCalIdsMap[ev.id]);
+            if (kept.length !== calendarEvents.length) { calendarEvents = kept; calDirty = true; }
+            const byId = new Map(calendarEvents.map((ev) => [ev.id, ev]));
+            st.customCalendar.forEach((ev) => {
+              if (!ev || !ev.id || !ev.date || !ev.title || deletedCalIdsMap[ev.id]) return;
+              if (!byId.has(ev.id)) {
+                calendarEvents.push({ ...ev, isCustom: true });
+                calDirty = true;
+              }
+            });
+            if (calDirty) {
+              safeSave(STORAGE_KEYS.calendar, calendarEvents);
+              renderCalendar();
+            }
+          }
           refreshIcons();
         }
       });
@@ -3521,8 +3685,10 @@
             rsi14: 52,
             k9: 55,
             d9: 52,
+            _cfgUpdatedAt: Date.now(),
             updatedAt: etfObj.lastLiveTime ? `即時 ${etfObj.lastLiveTime}` : "ETF 圖鑑同步"
           });
+          if (deletedSymbolsMap[sym]) { delete deletedSymbolsMap[sym]; safeSave(STORAGE_KEYS.deletedSymbols, deletedSymbolsMap); }
           safeSave(STORAGE_KEYS.stocks, stocks);
           renderStocks();
           refreshIcons();
@@ -3535,6 +3701,8 @@
           const before = stocks.length;
           stocks = stocks.filter((st) => String(st.symbol).toUpperCase() !== sym);
           if (stocks.length !== before) {
+            deletedSymbolsMap[sym] = Date.now();
+            safeSave(STORAGE_KEYS.deletedSymbols, deletedSymbolsMap);
             safeSave(STORAGE_KEYS.stocks, stocks);
             renderStocks();
             refreshIcons();
@@ -4279,6 +4447,8 @@
   // 4. APPLICATION STATE & PERSISTENCE
   // =========================================================================
   const LS_WATCH_KEY = 'tw_etf_watchlist_v1';
+  const LS_WATCH_DEL_KEY = 'tw_etf_deleted_v1';
+  const LS_WATCH_ADD_KEY = 'tw_etf_added_at_v1';
   const LS_GAS_KEY = 'tw_etf_gas_url_v1';
   const LS_THEME_KEY = 'tw_etf_theme_v1';
 
@@ -4385,18 +4555,28 @@
   function toggleWatch(code, ev) {
     if (ev) ev.stopPropagation();
     const etfObj = state.etfs.find(e => e.code === code);
+    const _delEtfs = loadStorage(LS_WATCH_DEL_KEY, {});
+    const _addEtfs = loadStorage(LS_WATCH_ADD_KEY, {});
+    const _nowTs = Date.now();
     if (state.watchlist.has(code)) {
       state.watchlist.delete(code);
+      _delEtfs[code] = _nowTs;
+      saveStorage(LS_WATCH_DEL_KEY, _delEtfs);
       if (window.__appHub) window.__appHub.removeEtfFromBriefWatchlist(code);
       showToast(`已將 ${code} 移出自選股並從報價面板移除`);
     } else {
       state.watchlist.add(code);
+      _addEtfs[code] = _nowTs;
+      delete _delEtfs[code];
+      saveStorage(LS_WATCH_ADD_KEY, _addEtfs);
+      saveStorage(LS_WATCH_DEL_KEY, _delEtfs);
       if (window.__appHub && etfObj) {
         window.__appHub.addEtfToBriefWatchlist({ ...etfObj, lastLiveTime: state.lastLiveTime });
       }
       showToast(`已將 ${code} 加入自選股並顯示於「自選股報價」面板`, 'success');
     }
     saveStorage(LS_WATCH_KEY, [...state.watchlist]);
+    if (window.__appHub) window.__appHub.triggerAutoCloudSync('etf_toggle');
     updateWatchBadges();
     if (state.view === 'watchlist') renderWatchlistPage();
     if (state.view === 'category') renderCategoryGrid();
@@ -5697,9 +5877,31 @@
       });
     }
 
+    const AUTO_SYNC_LS = 'stock_hub_auto_sync_v18';
+    const autoSyncToggle = document.getElementById('auto-cloud-sync-toggle');
+    const btnMerge = document.getElementById('btn-cloud-merge');
     const btnPush = document.getElementById('btn-cloud-push');
     const btnPull = document.getElementById('btn-cloud-pull');
     const syncMsg = document.getElementById('cloud-sync-msg');
+    let autoCloudSyncEnabled = true;
+    try {
+      const savedAuto = localStorage.getItem(AUTO_SYNC_LS);
+      if (savedAuto === '0' || savedAuto === 'false') autoCloudSyncEnabled = false;
+    } catch (_) {}
+    if (autoSyncToggle) {
+      autoSyncToggle.checked = autoCloudSyncEnabled;
+      autoSyncToggle.addEventListener('change', () => {
+        autoCloudSyncEnabled = !!autoSyncToggle.checked;
+        try { localStorage.setItem(AUTO_SYNC_LS, autoCloudSyncEnabled ? '1' : '0'); } catch (_) {}
+        if (autoCloudSyncEnabled) {
+          showToast('已開啟跨裝置自動雙向同步', 'success');
+          runCloudMerge({ silent: true, reason: 'toggle_on' });
+        } else {
+          showToast('已暫停自動雙向同步（仍可手動合併）');
+        }
+      });
+    }
+
     async function postToGas(payload) {
       const res = await fetch(state.gasUrl, {
         method: 'POST',
@@ -5709,21 +5911,118 @@
       return await res.json();
     }
 
+    function buildLocalCloudPayload() {
+      const briefSt = window.__appHub ? window.__appHub.exportBriefCloudState() : { stocks: [], customCalendar: [], deletedSymbols: {}, deletedCalIds: {} };
+      return {
+        stocks: briefSt.stocks || [],
+        customCalendar: briefSt.customCalendar || [],
+        deletedSymbols: briefSt.deletedSymbols || {},
+        deletedCalIds: briefSt.deletedCalIds || {},
+        etfWatchlist: [...state.watchlist],
+        deletedEtfs: loadStorage(LS_WATCH_DEL_KEY, {}),
+        etfAddedAt: loadStorage(LS_WATCH_ADD_KEY, {}),
+        darkMode: window.__appHub ? window.__appHub.isDark() : false,
+        darkModeUpdatedAt: Date.now()
+      };
+    }
+
+    function applyMergedCloudPayload(data) {
+      if (!data || typeof data !== 'object') return;
+      if (window.__appHub) window.__appHub.applyBriefCloudState(data);
+      if (Array.isArray(data.etfWatchlist)) {
+        state.watchlist = new Set(data.etfWatchlist);
+        saveStorage(LS_WATCH_KEY, [...state.watchlist]);
+        if (data.deletedEtfs && typeof data.deletedEtfs === 'object') saveStorage(LS_WATCH_DEL_KEY, data.deletedEtfs);
+        if (data.etfAddedAt && typeof data.etfAddedAt === 'object') saveStorage(LS_WATCH_ADD_KEY, data.etfAddedAt);
+        updateWatchBadges();
+        if (state.view === 'watchlist') renderWatchlistPage();
+        if (state.view === 'category') renderCategoryGrid();
+      }
+    }
+
+    let isCloudMerging = false;
+    let lastCloudMergeMs = 0;
+    let autoMergeTimer = null;
+
+    async function runCloudMerge({ silent = true, reason = 'auto' } = {}) {
+      if (isCloudMerging) return false;
+      const sk = (keyInput ? keyInput.value : (localStorage.getItem(SYNC_KEY_LS) || '')).trim();
+      if (!state.gasUrl || sk.length < 4) {
+        if (!silent) showToast(sk.length < 4 ? '請先輸入至少 4 字元的同步金鑰' : '請先儲存 Worker 端點網址', 'warn');
+        return false;
+      }
+      isCloudMerging = true;
+      if (btnMerge && !silent) btnMerge.disabled = true;
+      if (syncMsg && !silent) syncMsg.textContent = '正在雙向合併雲端資料...';
+      try {
+        const dataObj = buildLocalCloudPayload();
+        const resp = await postToGas({ mode: 'sync_merge', syncKey: sk, data: dataObj });
+        if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '合併失敗');
+        if (resp.data) applyMergedCloudPayload(resp.data);
+        lastCloudMergeMs = Date.now();
+        if (syncMsg) {
+          const modeTxt = silent ? '自動雙向同步' : '雙向合併完成';
+          syncMsg.textContent = `✅ ${modeTxt}：${resp.stocksCount ?? 0} 檔自選股・${resp.etfCount ?? 0} 檔 ETF（${new Date().toLocaleTimeString('zh-TW')}）`;
+        }
+        if (!silent) showToast('跨裝置雙向合併完成', 'success');
+        return true;
+      } catch (err) {
+        if (syncMsg) {
+          syncMsg.textContent = `同步失敗：${err.message === 'invalid_sync_key' ? '同步金鑰不符' : err.message}`;
+        }
+        if (!silent) showToast('雲端雙向合併失敗，請確認金鑰與 Worker 已更新至 v4.23', 'warn');
+        return false;
+      } finally {
+        isCloudMerging = false;
+        if (btnMerge) btnMerge.disabled = false;
+      }
+    }
+
+    if (window.__appHub) {
+      window.__appHub.registerAutoCloudSync((reason) => {
+        if (!autoCloudSyncEnabled) return;
+        const sk = (keyInput ? keyInput.value : '').trim();
+        if (!state.gasUrl || sk.length < 4) return;
+        if (autoMergeTimer) clearTimeout(autoMergeTimer);
+        autoMergeTimer = setTimeout(() => {
+          runCloudMerge({ silent: true, reason });
+        }, 1500);
+      });
+    }
+
+    // 啟動後 2.2 秒與切回分頁（間隔 >= 45 秒）時自動執行無衝突雙向同步
+    setTimeout(() => {
+      if (autoCloudSyncEnabled) runCloudMerge({ silent: true, reason: 'startup' });
+    }, 2200);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && autoCloudSyncEnabled && (Date.now() - lastCloudMergeMs >= 45000)) {
+        runCloudMerge({ silent: true, reason: 'resume' });
+      }
+    });
+    if (keyInput) {
+      keyInput.addEventListener('blur', () => {
+        if (autoCloudSyncEnabled && keyInput.value.trim().length >= 4) {
+          runCloudMerge({ silent: true, reason: 'key_set' });
+        }
+      });
+    }
+
+    if (btnMerge) {
+      btnMerge.addEventListener('click', () => runCloudMerge({ silent: false, reason: 'manual' }));
+    }
+
     if (btnPush && syncMsg) {
       btnPush.addEventListener('click', async () => {
         const sk = (keyInput ? keyInput.value : '').trim();
         if (!state.gasUrl) { showToast('請先儲存 GAS 端點網址', 'warn'); return; }
         if (sk.length < 4) { showToast('請先輸入至少 4 字元的同步金鑰', 'warn'); return; }
         btnPush.disabled = true;
-        syncMsg.textContent = '正在上傳設定到雲端...';
+        syncMsg.textContent = '正在強制上傳設定到雲端...';
         try {
-          const dataObj = {
-            stocks: window.__appHub ? window.__appHub.exportBriefStocks() : [],
-            etfWatchlist: [...state.watchlist],
-            darkMode: window.__appHub ? window.__appHub.isDark() : false
-          };
+          const dataObj = buildLocalCloudPayload();
           const resp = await postToGas({ mode: 'sync_set', syncKey: sk, data: dataObj });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '上傳失敗');
+          lastCloudMergeMs = Date.now();
           syncMsg.textContent = `已上傳 ${resp.stocksCount} 檔自選股與 ${resp.etfCount} 檔自選 ETF（${new Date().toLocaleTimeString('zh-TW')}）`;
           showToast('已成功上傳設定至雲端', 'success');
         } catch (err) {
@@ -5754,18 +6053,11 @@
             syncMsg.textContent = '雲端尚無資料，請先在另一台裝置按「上傳到雲端」。';
             return;
           }
-          if (Array.isArray(resp.data.stocks) && window.__appHub) {
-            window.__appHub.applyBriefStocks(resp.data.stocks);
-          }
-          if (Array.isArray(resp.data.etfWatchlist)) {
-            state.watchlist = new Set(resp.data.etfWatchlist);
-            saveStorage('tw_etf_watchlist_v1', [...state.watchlist]);
-            updateWatchlistBadge();
-            if (state.view === 'watchlist') renderWatchlistPage();
-          }
+          applyMergedCloudPayload(resp.data);
           if (typeof resp.data.darkMode === 'boolean' && window.__appHub) {
             window.__appHub.setTheme(resp.data.darkMode, 'cloud');
           }
+          lastCloudMergeMs = Date.now();
           syncMsg.textContent = `已從雲端還原完成（雲端更新於 ${resp.updatedAt ? new Date(resp.updatedAt).toLocaleString('zh-TW') : '剛剛'}）`;
           showToast('已從雲端同步自選與設定', 'success');
         } catch (err) {

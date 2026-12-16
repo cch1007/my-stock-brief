@@ -871,6 +871,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
 
   const q = {}, chips = {}, tech = {}, sentiment = {};
   let news = [];
+  let calendar = [];
 
   const lane = String(params.get("lane") || "").trim().toLowerCase(); // "market" | "watchlist" | "etf" | ""
   const fugleKey = env && env.FUGLE_API_KEY ? String(env.FUGLE_API_KEY).trim() : "";
@@ -1573,7 +1574,9 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ["wgMicroRetail", { url: "https://www.wantgoo.com/futures/retail-indicator/wtm&", opts: { headers: BASE_HEADERS } }],
         ["stNvda", { url: "https://api.stocktwits.com/api/2/streams/symbol/NVDA.json", opts: { headers: BASE_HEADERS } }],
         ["stTsm", { url: "https://api.stocktwits.com/api/2/streams/symbol/TSM.json", opts: { headers: BASE_HEADERS } }],
-        ["apeReddit", { url: "https://apewisdom.io/api/v1.0/filter/all-stocks/page/1", opts: { headers: BASE_HEADERS } }]
+        ["apeReddit", { url: "https://apewisdom.io/api/v1.0/filter/all-stocks/page/1", opts: { headers: BASE_HEADERS } }],
+        ["ffCalThis", { url: "https://nfs.faireconomy.media/ff_calendar_thisweek.json", opts: { headers: BASE_HEADERS } }],
+        ["ffCalNext", { url: "https://nfs.faireconomy.media/ff_calendar_nextweek.json", opts: { headers: BASE_HEADERS } }]
       ];
       const fArr = await Promise.all(fullReqEntries.map(([, r]) => _fetchSafe(r.url, r.opts, 6500)));
       const fMap = Object.fromEntries(fullReqEntries.map(([k], idx) => [k, fArr[idx]]));
@@ -2299,10 +2302,23 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           } catch (_) {}
         }
       }
+      // (J) v4.23：重要經濟數據行事曆自動抓取（Forex Factory 本週＋下週高影響力美國經濟指標）
+      try {
+        const rawCal = [];
+        if (fMap.ffCalThis && fMap.ffCalThis.ok && fMap.ffCalThis.text) {
+          const a1 = JSON.parse(fMap.ffCalThis.text);
+          if (Array.isArray(a1)) rawCal.push(...a1);
+        }
+        if (fMap.ffCalNext && fMap.ffCalNext.ok && fMap.ffCalNext.text) {
+          const a2 = JSON.parse(fMap.ffCalNext.text);
+          if (Array.isArray(a2)) rawCal.push(...a2);
+        }
+        if (rawCal.length) calendar = _parseEconomicCalendar(rawCal);
+      } catch (_) {}
     } catch (_) {}
   }
 
-  const outMain = JSON.stringify({ quotes: q, chips, tech, news, sentiment });
+  const outMain = JSON.stringify({ quotes: q, chips, tech, news, sentiment, calendar });
   if (Object.keys(q).length > 0 || Object.keys(chips).length > 0) {
     if (mode === "full") _edgeCachePut(ckMain, outMain, 180, ctx);
   }
@@ -2321,7 +2337,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.22",
+      service: "每日股市&ETF Cloudflare Worker v4.23",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -2542,6 +2558,232 @@ async function _handleGet(request, env, ctx) {
 
 // ==================== POST 路由：跨裝置雲端儲存 ＆ 推播設定 ====================
 
+// v4.23：自動解析 Forex Factory 公開經濟行事曆 JSON（僅篩選美國高影響力重要數據並轉為台灣時間與中文分項）
+function _parseEconomicCalendar(rawArr) {
+  if (!Array.isArray(rawArr) || !rawArr.length) return [];
+  const FAMILY_RULES = [
+    { match: /core cpi m\/m/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "核心 CPI 月增", imp: "極重要", ord: 4 },
+    { match: /core cpi y\/y/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "核心 CPI 年增", imp: "極重要", ord: 3 },
+    { match: /^cpi y\/y/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "整體 CPI 年增", imp: "極重要", ord: 1 },
+    { match: /^cpi m\/m/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "整體 CPI 月增", imp: "極重要", ord: 2 },
+    { match: /core ppi m\/m/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "核心 PPI 月增", imp: "極重要", ord: 4 },
+    { match: /core ppi y\/y/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "核心 PPI 年增", imp: "極重要", ord: 3 },
+    { match: /^ppi y\/y/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "整體 PPI 年增", imp: "極重要", ord: 1 },
+    { match: /^ppi m\/m/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "整體 PPI 月增", imp: "極重要", ord: 2 },
+    { match: /core pce price index m\/m/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "核心 PCE 月增", imp: "極重要", ord: 2 },
+    { match: /core pce price index y\/y/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "核心 PCE 年增", imp: "極重要", ord: 1 },
+    { match: /pce price index y\/y/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "整體 PCE 年增", imp: "極重要", ord: 3 },
+    { match: /pce price index m\/m/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "整體 PCE 月增", imp: "極重要", ord: 4 },
+    { match: /non-farm employment change/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "非農新增就業", imp: "極重要", ord: 1 },
+    { match: /^unemployment rate$/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "失業率", imp: "極重要", ord: 2 },
+    { match: /average hourly earnings m\/m/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "平均時薪月增", imp: "極重要", ord: 3 },
+    { match: /federal funds rate/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "聯邦基準利率", imp: "極重要", ord: 1 },
+    { match: /fomc economic projections/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "經濟預測與點陣圖", imp: "極重要", ord: 2 },
+    { match: /fomc statement/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "利率決議聲明", imp: "極重要", ord: 3 },
+    { match: /fomc press conference/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "主席會後記者會", imp: "極重要", ord: 4 },
+    { match: /fomc meeting minutes/i, family: "fomc_min", title: "聯準會 FOMC 會議紀要", label: "會議紀要公布", imp: "重要", ord: 1 },
+    { match: /(advance|prelim|final) gdp q\/q/i, family: "gdp", title: "美國 GDP 季增年率", label: "實質 GDP 季增年率", imp: "極重要", ord: 1 },
+    { match: /core retail sales m\/m/i, family: "retail", title: "美國零售銷售數據", label: "核心零售銷售月增", imp: "極重要", ord: 2 },
+    { match: /^retail sales m\/m/i, family: "retail", title: "美國零售銷售數據", label: "整體零售銷售月增", imp: "極重要", ord: 1 },
+    { match: /ism manufacturing pmi/i, family: "ism_mfg", title: "美國 ISM 製造業 PMI", label: "ISM 製造業 PMI", imp: "極重要", ord: 1 },
+    { match: /ism services pmi/i, family: "ism_svc", title: "美國 ISM 服務業 PMI", label: "ISM 服務業 PMI", imp: "極重要", ord: 1 },
+    { match: /adp non-farm employment/i, family: "adp", title: "美國 ADP 小非農就業", label: "ADP 就業變動", imp: "重要", ord: 1 },
+    { match: /unemployment claims/i, family: "claims", title: "美國初領失業金人數", label: "初領失業金人數", imp: "重要", ord: 1 },
+    { match: /jolts job openings/i, family: "jolts", title: "美國 JOLTS 職位空缺數", label: "JOLTS 職位空缺", imp: "重要", ord: 1 },
+    { match: /fed chair powell speaks/i, family: "powell", title: "聯準會主席鮑爾公開談話", label: "主席談話", imp: "極重要", ord: 1 }
+  ];
+
+  const groups = new Map();
+  for (const item of rawArr) {
+    if (!item || typeof item !== "object") continue;
+    const country = String(item.country || "").toUpperCase();
+    const impact = String(item.impact || "");
+    if (country !== "USD") continue;
+    const rawTitle = String(item.title || "").trim();
+    if (!rawTitle) continue;
+    let rule = null;
+    for (const r of FAMILY_RULES) {
+      if (r.match.test(rawTitle)) { rule = r; break; }
+    }
+    if (!rule && impact !== "High") continue;
+
+    const ms = Date.parse(item.date);
+    if (!Number.isFinite(ms)) continue;
+    const tw = new Date(ms + 8 * 3600000);
+    const yyyy = tw.getUTCFullYear();
+    const mm = String(tw.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(tw.getUTCDate()).padStart(2, "0");
+    const hh = String(tw.getUTCHours()).padStart(2, "0");
+    const mi = String(tw.getUTCMinutes()).padStart(2, "0");
+    const dateStr = `${yyyy}-${mm}-${dd}`;
+    const timeStr = `${hh}:${mi}`;
+
+    const fam = rule ? rule.family : ("usd_" + rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 24));
+    const gKey = `${dateStr}::${fam}`;
+    if (!groups.has(gKey)) {
+      groups.set(gKey, {
+        id: `ff-${fam}-${dateStr}`,
+        family: fam,
+        date: dateStr,
+        time: timeStr,
+        importance: rule ? rule.imp : "重要",
+        title: rule ? rule.title : `美國 ${rawTitle}`,
+        metrics: [],
+        autoSource: "ForexFactory",
+        note: "自動同步自全球財經行事曆（台灣時間）"
+      });
+    }
+    const g = groups.get(gKey);
+    if (timeStr < g.time) g.time = timeStr;
+    const act = String(item.actual || "").trim();
+    const fc = String(item.forecast || "").trim();
+    const pv = String(item.previous || "").trim();
+    const lbl = rule ? rule.label : rawTitle;
+    if (!g.metrics.some((m) => m.label === lbl)) {
+      g.metrics.push({ label: lbl, actual: act, forecast: fc, prev: pv, _ord: rule ? rule.ord : 99 });
+    }
+  }
+
+  const out = [];
+  for (const g of groups.values()) {
+    g.metrics.sort((a, b) => a._ord - b._ord);
+    const cleanMetrics = g.metrics.map(({ label, actual, forecast, prev }) => ({ label, actual, forecast, prev }));
+    const hasAnyActual = cleanMetrics.some((m) => m.actual);
+    const hasAnyValue = cleanMetrics.some((m) => m.actual || m.forecast || m.prev);
+    const primary = cleanMetrics[0] || {};
+    const actualSummary = hasAnyActual
+      ? cleanMetrics.filter((m) => m.actual).slice(0, 2).map((m) => `${m.label} ${m.actual}`).join("｜")
+      : "";
+    const forecastSummary = cleanMetrics.filter((m) => m.forecast).slice(0, 2).map((m) => m.forecast).join("｜");
+    const prevSummary = cleanMetrics.filter((m) => m.prev).slice(0, 2).map((m) => m.prev).join("｜");
+    out.push({
+      id: g.id,
+      family: g.family,
+      date: g.date,
+      time: g.time,
+      importance: g.importance,
+      title: g.title,
+      actual: actualSummary,
+      forecast: forecastSummary || primary.forecast || "",
+      prev: prevSummary || primary.prev || "",
+      metrics: hasAnyValue ? cleanMetrics : undefined,
+      autoSource: g.autoSource,
+      note: g.note
+    });
+  }
+  return out.sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`));
+}
+
+// v4.23：跨裝置無衝突雙向合併（依 _cfgUpdatedAt 保留較新設定，並以 30 天刪除墓碑同步移除動作）
+function _mergeCloudState(cloudObj, incomingObj) {
+  const now = Date.now();
+  const TOMBSTONE_TTL = 30 * 86400000;
+  const c = (cloudObj && typeof cloudObj === "object") ? cloudObj : {};
+  const inc = (incomingObj && typeof incomingObj === "object") ? incomingObj : {};
+
+  const mergeMapTs = (m1, m2) => {
+    const out = {};
+    for (const srcMap of [m1, m2]) {
+      if (!srcMap || typeof srcMap !== "object") continue;
+      for (const [k, v] of Object.entries(srcMap)) {
+        const key = String(k || "").trim().toUpperCase();
+        const ts = Number(v) || 0;
+        if (!key || ts <= 0 || now - ts > TOMBSTONE_TTL) continue;
+        if (!out[key] || ts > out[key]) out[key] = ts;
+      }
+    }
+    return out;
+  };
+
+  const deletedSymbols = mergeMapTs(c.deletedSymbols, inc.deletedSymbols);
+  const deletedEtfs = mergeMapTs(c.deletedEtfs, inc.deletedEtfs);
+  const etfAddedAt = mergeMapTs(c.etfAddedAt, inc.etfAddedAt);
+
+  // 1. 自選股依代號合併
+  const stockMap = new Map();
+  const ingestStock = (s, isIncoming) => {
+    if (!s || !s.symbol) return;
+    const sym = String(s.symbol).trim().toUpperCase();
+    if (!sym) return;
+    const ts = Number(s._cfgUpdatedAt) || 0;
+    const prev = stockMap.get(sym);
+    if (!prev) {
+      stockMap.set(sym, { ...s, symbol: sym, _cfgUpdatedAt: ts });
+      return;
+    }
+    const prevTs = Number(prev._cfgUpdatedAt) || 0;
+    if (ts > prevTs || (ts === prevTs && isIncoming)) {
+      stockMap.set(sym, {
+        ...prev,
+        ...s,
+        symbol: sym,
+        price: (Number(s.price) > 0) ? s.price : prev.price,
+        _cfgUpdatedAt: ts
+      });
+    }
+  };
+  (Array.isArray(c.stocks) ? c.stocks : []).forEach((s) => ingestStock(s, false));
+  (Array.isArray(inc.stocks) ? inc.stocks : []).forEach((s) => ingestStock(s, true));
+
+  const mergedStocks = [];
+  for (const [sym, stk] of stockMap.entries()) {
+    const delTs = deletedSymbols[sym] || 0;
+    const cfgTs = Number(stk._cfgUpdatedAt) || 0;
+    if (delTs > 0 && delTs > cfgTs) continue;
+    if (delTs > 0 && cfgTs >= delTs) delete deletedSymbols[sym];
+    mergedStocks.push(stk);
+  }
+
+  // 2. ETF 自選清單合併
+  const etfSet = new Set();
+  for (const code of [...(Array.isArray(c.etfWatchlist) ? c.etfWatchlist : []), ...(Array.isArray(inc.etfWatchlist) ? inc.etfWatchlist : [])]) {
+    const k = String(code || "").trim().toUpperCase();
+    if (!k) continue;
+    const delTs = deletedEtfs[k] || 0;
+    const addTs = etfAddedAt[k] || 0;
+    if (delTs > 0 && delTs > addTs) continue;
+    if (delTs > 0 && addTs >= delTs) delete deletedEtfs[k];
+    etfSet.add(k);
+  }
+
+  // 3. 使用者自訂經濟行事曆事件合併
+  const deletedCalIds = {};
+  for (const srcMap of [c.deletedCalIds, inc.deletedCalIds]) {
+    if (!srcMap || typeof srcMap !== "object") continue;
+    for (const [k, v] of Object.entries(srcMap)) {
+      const ts = Number(v) || 0;
+      if (k && ts > 0 && now - ts <= TOMBSTONE_TTL) {
+        if (!deletedCalIds[k] || ts > deletedCalIds[k]) deletedCalIds[k] = ts;
+      }
+    }
+  }
+  const calMap = new Map();
+  for (const ev of [...(Array.isArray(c.customCalendar) ? c.customCalendar : []), ...(Array.isArray(inc.customCalendar) ? inc.customCalendar : [])]) {
+    if (!ev || !ev.id || !ev.date || !ev.title) continue;
+    if (deletedCalIds[ev.id]) continue;
+    calMap.set(ev.id, ev);
+  }
+
+  const cDmTs = Number(c.darkModeUpdatedAt) || 0;
+  const incDmTs = Number(inc.darkModeUpdatedAt) || 0;
+  const darkMode = incDmTs >= cDmTs && typeof inc.darkMode === "boolean"
+    ? inc.darkMode
+    : (typeof c.darkMode === "boolean" ? c.darkMode : Boolean(inc.darkMode));
+  const darkModeUpdatedAt = Math.max(cDmTs, incDmTs);
+
+  return {
+    stocks: mergedStocks.slice(0, 60),
+    etfWatchlist: [...etfSet].slice(0, 120),
+    customCalendar: [...calMap.values()].slice(0, 80),
+    deletedSymbols,
+    deletedEtfs,
+    etfAddedAt,
+    deletedCalIds,
+    darkMode,
+    darkModeUpdatedAt
+  };
+}
+
 async function _handlePost(request, env, ctx) {
   try {
     const rawBody = await request.text();
@@ -2564,12 +2806,40 @@ async function _handlePost(request, env, ctx) {
       const clean = {
         stocks: Array.isArray(dataObj.stocks) ? dataObj.stocks.slice(0, 60) : [],
         etfWatchlist: Array.isArray(dataObj.etfWatchlist) ? dataObj.etfWatchlist.slice(0, 120) : [],
-        darkMode: Boolean(dataObj.darkMode)
+        customCalendar: Array.isArray(dataObj.customCalendar) ? dataObj.customCalendar.slice(0, 80) : [],
+        deletedSymbols: (dataObj.deletedSymbols && typeof dataObj.deletedSymbols === "object") ? dataObj.deletedSymbols : {},
+        deletedEtfs: (dataObj.deletedEtfs && typeof dataObj.deletedEtfs === "object") ? dataObj.deletedEtfs : {},
+        etfAddedAt: (dataObj.etfAddedAt && typeof dataObj.etfAddedAt === "object") ? dataObj.etfAddedAt : {},
+        deletedCalIds: (dataObj.deletedCalIds && typeof dataObj.deletedCalIds === "object") ? dataObj.deletedCalIds : {},
+        darkMode: Boolean(dataObj.darkMode),
+        darkModeUpdatedAt: Number(dataObj.darkModeUpdatedAt) || Date.now()
       };
       const nowIso = new Date().toISOString();
       await env.STOCK_KV.put("v11_cloud_state", JSON.stringify(clean));
       await env.STOCK_KV.put("v11_cloud_state_at", nowIso);
       return _jsonResponse({ ok: true, updatedAt: nowIso, stocksCount: clean.stocks.length, etfCount: clean.etfWatchlist.length });
+    }
+
+    if (mode === "sync_merge") {
+      const dataObj = body.data;
+      if (!dataObj || typeof dataObj !== "object") return _jsonResponse({ ok: false, error: "invalid_data" });
+      let existing = null;
+      try {
+        const rawSync = await env.STOCK_KV.get("v11_cloud_state");
+        if (rawSync) existing = JSON.parse(rawSync);
+      } catch (_) {}
+      const merged = _mergeCloudState(existing, dataObj);
+      const nowIso = new Date().toISOString();
+      await env.STOCK_KV.put("v11_cloud_state", JSON.stringify(merged));
+      await env.STOCK_KV.put("v11_cloud_state_at", nowIso);
+      return _jsonResponse({
+        ok: true,
+        data: merged,
+        updatedAt: nowIso,
+        stocksCount: merged.stocks.length,
+        etfCount: merged.etfWatchlist.length,
+        customCalCount: merged.customCalendar.length
+      });
     }
 
     if (mode === "alert_config") {

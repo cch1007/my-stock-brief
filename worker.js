@@ -2736,6 +2736,211 @@ async function _handleGet(request, env, ctx) {
     return _jsonResponse(scanOut);
   }
 
+  // Lane: etf_detail -> 真實 ETF 詳情資料（Yahoo 2年歷史K線/配息 + 證交所 all_etf.txt + 證交所 T86 / 櫃買中心三大法人近10日，0 耗富果、0 KV 寫入）
+  if (lane === "etf_detail" && params.get("code")) {
+    const dCode = String(params.get("code") || "").trim().toUpperCase();
+    const dMkt = String(params.get("market") || "").trim();
+    if (!/^[A-Z0-9]{4,8}$/.test(dCode)) return _jsonResponse({ ok: false, error: "invalid_code" });
+    const isOtc = dMkt === "上櫃" || dMkt.toUpperCase() === "OTC" || /B$/.test(dCode);
+    const ckDet = "v12:etf_detail:" + dCode + ":" + (isOtc ? "OTC" : "TSE");
+    const hitDet = await _edgeCacheGet(ckDet, bypassCache);
+    if (hitDet) return _jsonResponse(hitDet);
+
+    // 1. Yahoo Finance 2 年日線 + 真實配息紀錄
+    const yCands = isOtc ? [dCode + ".TWO", dCode + ".TW"] : [dCode + ".TW", dCode + ".TWO"];
+    let yJson = null;
+    for (const yc of yCands) {
+      const yRes = await _fetchSafe(
+        "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yc) + "?range=2y&interval=1d&events=div&_=" + Date.now(),
+        { headers: BASE_HEADERS },
+        5000
+      );
+      if (yRes.ok && yRes.text) {
+        try {
+          const pj = JSON.parse(yRes.text);
+          if (pj && pj.chart && pj.chart.result && pj.chart.result[0] && (pj.chart.result[0].timestamp || []).length > 0) {
+            yJson = pj.chart.result[0];
+            break;
+          }
+        } catch (_) {}
+      }
+    }
+
+    const priceHistory = [];
+    let m1 = null, m3 = null, y1 = null, latestClose = 0;
+    const dividends = [];
+    let trailing12mCash = 0, realYieldPct = null;
+    if (yJson) {
+      const tsArr = yJson.timestamp || [];
+      const clsArr = ((yJson.indicators || {}).quote || [{}])[0].close || [];
+      const bars = [];
+      for (let i = 0; i < tsArr.length; i++) {
+        const c = Number(clsArr[i]);
+        if (c > 0 && Number.isFinite(c)) {
+          const dt = new Date(tsArr[i] * 1000 + 8 * 3600000);
+          const ds = dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0") + "-" + String(dt.getUTCDate()).padStart(2, "0");
+          bars.push({ date: ds, close: +c.toFixed(2) });
+        }
+      }
+      if (bars.length) {
+        latestClose = bars[bars.length - 1].close;
+        bars.slice(-30).forEach((b) => priceHistory.push(b));
+        const pctDiff = (daysBack) => {
+          if (bars.length <= daysBack) return null;
+          const prev = bars[bars.length - 1 - daysBack].close;
+          return prev > 0 ? +(((latestClose - prev) / prev) * 100).toFixed(2) : null;
+        };
+        m1 = pctDiff(21);
+        m3 = pctDiff(63);
+        y1 = pctDiff(Math.min(250, bars.length - 1));
+      }
+      const divObj = ((yJson.events || {}).dividends) || {};
+      const nowSec = Math.floor(Date.now() / 1000);
+      const oneYrAgo = nowSec - 366 * 86400;
+      Object.values(divObj).sort((a, b) => (b.date || 0) - (a.date || 0)).forEach((dv) => {
+        const amt = Number(dv.amount);
+        const dtSec = Number(dv.date);
+        if (!(amt > 0) || !(dtSec > 0)) return;
+        const dt = new Date(dtSec * 1000 + 8 * 3600000);
+        const exDate = dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0") + "-" + String(dt.getUTCDate()).padStart(2, "0");
+        if (dtSec >= oneYrAgo) trailing12mCash += amt;
+        dividends.push({
+          exDate,
+          payDate: "-",
+          cash: +amt.toFixed(4),
+          singleYield: latestClose > 0 ? +((amt / latestClose) * 100).toFixed(2) : 0,
+          fillDays: "-"
+        });
+      });
+      trailing12mCash = +trailing12mCash.toFixed(4);
+      if (latestClose > 0 && trailing12mCash > 0) {
+        realYieldPct = +((trailing12mCash / latestClose) * 100).toFixed(2);
+      }
+    }
+
+    // 2. 證交所 all_etf.txt 官方最新淨值與發行規模
+    let iopvMap = _memGet("twse:etf_iopv");
+    if (!iopvMap && Date.now() >= _twseSkipUntil) {
+      const rIopv = await _fetchSafe("https://mis.twse.com.tw/stock/data/all_etf.txt?_=" + Date.now(), { headers: TWSE_HEADERS }, 2500);
+      if (rIopv.ok && rIopv.text) {
+        try {
+          const jIopv = JSON.parse(rIopv.text);
+          const m = {};
+          (jIopv.a1 || []).forEach((grp) => {
+            (grp.msgArray || []).forEach((it) => {
+              const c = String(it.a || "").trim().toUpperCase();
+              const fN = _num(it.f), hN = _num(it.h);
+              const nav = (!isNaN(fN) && fN > 0) ? fN : (!isNaN(hN) && hN > 0 ? hN : NaN);
+              const gP = _num(it.g);
+              const units = _num(it.i);
+              if (c && !isNaN(nav) && nav > 0) {
+                const aumYi = (!isNaN(units) && units > 0) ? +((nav * units) / 1e8).toFixed(1) : null;
+                m[c] = { estNav: +nav.toFixed(2), premPct: isNaN(gP) ? 0 : +gP.toFixed(2), aumYi };
+              }
+            });
+          });
+          if (Object.keys(m).length) { iopvMap = m; _memSet("twse:etf_iopv", m, 300); }
+        } catch (_) {}
+      }
+    }
+    const etfInfo = (iopvMap && iopvMap[dCode]) ? iopvMap[dCode] : null;
+
+    // 3. 近 10 個交易日三大法人真實買賣超（上市：TWSE T86 selectType=0099P；上櫃：TPEx dailyTrade sect=EE）
+    const twNow = new Date(Date.now() + 8 * 3600000);
+    const candDates = [];
+    for (let off = 0; off < 18 && candDates.length < 12; off++) {
+      const d = new Date(twNow.getTime() - off * 86400000);
+      const dow = d.getUTCDay();
+      if (dow === 0 || dow === 6) continue;
+      if (off === 0 && twNow.getUTCHours() < 15) continue;
+      const yyyy = d.getUTCFullYear();
+      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(d.getUTCDate()).padStart(2, "0");
+      candDates.push({ ymd: yyyy + mm + dd, tpexDate: yyyy + "/" + mm + "/" + dd, label: mm + "-" + dd });
+    }
+
+    const instResults = await Promise.all(candDates.map(async (dt) => {
+      const cacheKey = (isOtc ? "tpex_etf:" : "t86_etf:") + dt.ymd;
+      let dayMap = _memGet(cacheKey);
+      if (!dayMap) {
+        if (isOtc) {
+          const r = await _fetchSafe("https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EE&date=" + encodeURIComponent(dt.tpexDate) + "&response=json", { headers: TWSE_HEADERS }, 3500);
+          if (r.ok && r.text) {
+            try {
+              const j = JSON.parse(r.text);
+              const rows = (j.tables && j.tables[0] && Array.isArray(j.tables[0].data)) ? j.tables[0].data : (Array.isArray(j.aaData) ? j.aaData : []);
+              if (rows.length) {
+                const dm = {};
+                rows.forEach((row) => {
+                  const sym = String(row[0] || "").trim().toUpperCase();
+                  if (!sym) return;
+                  const f1 = _num(row[4]) || 0, f2 = _num(row[7]) || 0;
+                  const tr = _num(row[10]) || 0;
+                  const dl = _num(row[11]) || 0;
+                  const tot = _num(row[18]);
+                  const foreign = Math.round((f1 + f2) / 1000);
+                  const trust = Math.round(tr / 1000);
+                  const dealer = Math.round(dl / 1000);
+                  const total = !isNaN(tot) ? Math.round(tot / 1000) : (foreign + trust + dealer);
+                  dm[sym] = { foreign, trust, dealer, total };
+                });
+                dayMap = dm;
+                _memSet(cacheKey, dm, 3600);
+              }
+            } catch (_) {}
+          }
+        } else {
+          const r = await _fetchSafe("https://www.twse.com.tw/rwd/zh/fund/T86?date=" + dt.ymd + "&selectType=0099P&response=json", { headers: TWSE_HEADERS }, 3500);
+          if (r.ok && r.text) {
+            try {
+              const j = JSON.parse(r.text);
+              if (j.stat === "OK" && Array.isArray(j.data) && j.data.length) {
+                const dm = {};
+                j.data.forEach((row) => {
+                  const sym = String(row[0] || "").trim().toUpperCase();
+                  if (!sym) return;
+                  const f1 = _num(row[4]) || 0, f2 = _num(row[7]) || 0;
+                  const tr = _num(row[10]) || 0;
+                  const dl = _num(row[11]) || 0;
+                  const tot = _num(row[18]);
+                  const foreign = Math.round((f1 + f2) / 1000);
+                  const trust = Math.round(tr / 1000);
+                  const dealer = Math.round(dl / 1000);
+                  const total = !isNaN(tot) ? Math.round(tot / 1000) : (foreign + trust + dealer);
+                  dm[sym] = { foreign, trust, dealer, total };
+                });
+                dayMap = dm;
+                _memSet(cacheKey, dm, 3600);
+              }
+            } catch (_) {}
+          }
+        }
+      }
+      if (!dayMap) return null;
+      const item = dayMap[dCode] || { foreign: 0, trust: 0, dealer: 0, total: 0 };
+      return { date: dt.label, ...item };
+    }));
+
+    const chips = instResults.filter(Boolean).slice(0, 10).reverse();
+    const outDet = {
+      ok: true,
+      code: dCode,
+      price: latestClose || null,
+      estNav: etfInfo ? etfInfo.estNav : null,
+      premPct: etfInfo ? etfInfo.premPct : null,
+      aumYi: etfInfo ? etfInfo.aumYi : null,
+      m1, m3, y1,
+      priceHistory,
+      chips,
+      dividends: dividends.slice(0, 24),
+      trailing12mCash,
+      yieldPct: realYieldPct,
+      fetchedAt: Date.now()
+    };
+    await _edgeCachePut(ckDet, outDet, 900, ctx);
+    return _jsonResponse(outDet);
+  }
+
   // Mode: kline -> 專業 K 線完整 OHLCV
   if (mode === "kline" && params.get("sym")) {
     const kSym = String(params.get("sym") || "").trim().toUpperCase();

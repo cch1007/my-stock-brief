@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.39</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.41</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -3905,8 +3905,17 @@
   // =========================================================================
   // 1. COMPREHENSIVE TAIWAN ETF DATABASE (160+ REAL TWSE / TPEx ETFs, 2026-12)
   // =========================================================================
-  // Reference Date: 2026-12-12
-  const REF_DATE = new Date('2026-12-12T00:00:00+08:00');
+  // Dynamic Reference Date (Asia/Taipei)
+  const REF_DATE = new Date();
+  function getLatestTwTradingDate(nowInput) {
+    const src = nowInput ? new Date(nowInput) : new Date();
+    const twNow = new Date(src.toLocaleString('en-US', { timeZone: 'Asia/Taipei' }));
+    const d = new Date(twNow.getFullYear(), twNow.getMonth(), twNow.getDate());
+    const mins = twNow.getHours() * 60 + twNow.getMinutes();
+    if (d.getDay() >= 1 && d.getDay() <= 5 && mins < 540) d.setDate(d.getDate() - 1);
+    while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);
+    return d;
+  }
 
   // Compact tuple schema:
   // [code, name, market('上市'|'上櫃'), issuer, listDate('YYYY-MM-DD'), price, chgPct, nav, aum(億), fee(%), freq, yieldPct, vol(張), m1, m3, y1, risk, tsmcPct, top10Pct, indexName, managerOrNote, bondMeta]
@@ -4542,7 +4551,7 @@
     const navHistory = [];
     let curNav = e.nav;
     let curPrice = e.price;
-    const baseDate = new Date('2026-12-11T00:00:00+08:00');
+    const baseDate = getLatestTwTradingDate();
     let dayOffset = 0;
     for (let i = 0; i < 30; i++) {
       const d = new Date(baseDate.getTime() - dayOffset * 86400000);
@@ -4603,7 +4612,30 @@
     }
     const trailing12mCash = +(dividends.slice(0, e.freq === '月配' ? 12 : e.freq === '雙月配' ? 6 : e.freq === '季配' ? 4 : e.freq === '半年配' ? 2 : 1).reduce((s, d) => s + d.cash, 0)).toFixed(3);
 
-    return { holdings, rebalances, sectors, navHistory, chips, holders, dividends, trailing12mCash };
+    let navIsRealPrice = false, chipsIsReal = false, divIsReal = false;
+    let finalNavHist = navHistory;
+    if (Array.isArray(e._realPriceHistory) && e._realPriceHistory.length) {
+      navIsRealPrice = true;
+      finalNavHist = e._realPriceHistory.map((pt, idx, arr) => {
+        const isLast = idx === arr.length - 1;
+        const navVal = isLast && e.nav > 0 ? e.nav : pt.close;
+        const prem = isLast && navVal > 0 ? +(((pt.close - navVal) / navVal) * 100).toFixed(2) : 0;
+        return { date: pt.date, nav: navVal, price: pt.close, prem };
+      });
+    }
+    let finalChips = chips;
+    if (Array.isArray(e._realChips) && e._realChips.length) {
+      chipsIsReal = true;
+      finalChips = e._realChips;
+    }
+    let finalDivs = dividends;
+    let finalTrailing12m = trailing12mCash;
+    if (Array.isArray(e._realDividends) && e._realDividends.length) {
+      divIsReal = true;
+      finalDivs = e._realDividends;
+      finalTrailing12m = e._realTrailing12mCash || finalDivs.slice(0, 12).reduce((s, d) => s + d.cash, 0);
+    }
+    return { holdings, rebalances, sectors, navHistory: finalNavHist, chips: finalChips, holders, dividends: finalDivs, trailing12mCash: +Number(finalTrailing12m).toFixed(3), navIsRealPrice, chipsIsReal, divIsReal };
   }
 
   // =========================================================================
@@ -4782,6 +4814,50 @@
     }
   }
 
+  const etfRealDetailCache = new Map();
+  async function fetchRealEtfDetail(etfObj) {
+    if (!state.gasUrl || !etfObj || !etfObj.code) return;
+    const cached = etfRealDetailCache.get(etfObj.code);
+    if (cached && (Date.now() - cached.ts) < 600000) return;
+    try {
+      const sep = state.gasUrl.includes('?') ? '&' : '?';
+      const url = `${state.gasUrl}${sep}lane=etf_detail&code=${encodeURIComponent(etfObj.code)}&market=${encodeURIComponent(etfObj.market)}&_=${Date.now()}`;
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 12000);
+      const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(tm);
+      if (!res.ok) return;
+      const d = await res.json();
+      if (!d || !d.ok) return;
+      etfRealDetailCache.set(etfObj.code, { ts: Date.now(), data: d });
+      if (typeof d.estNav === 'number' && d.estNav > 0) {
+        etfObj.nav = Number(d.estNav.toFixed(2));
+        etfObj._liveNavUpdated = true;
+        etfObj._navStale = false;
+        if (etfObj.price > 0) {
+          etfObj.premiumPct = +(((etfObj.price - etfObj.nav) / etfObj.nav) * 100).toFixed(2);
+        }
+      }
+      if (typeof d.aumYi === 'number' && d.aumYi > 0) etfObj.aum = d.aumYi;
+      if (typeof d.m1 === 'number') etfObj.m1 = d.m1;
+      if (typeof d.m3 === 'number') etfObj.m3 = d.m3;
+      if (typeof d.y1 === 'number') etfObj.y1 = d.y1;
+      if (typeof d.yieldPct === 'number' && d.yieldPct > 0 && etfObj.freq !== '不配息') etfObj.yieldPct = d.yieldPct;
+      if (Array.isArray(d.priceHistory) && d.priceHistory.length) etfObj._realPriceHistory = d.priceHistory;
+      if (Array.isArray(d.chips) && d.chips.length) etfObj._realChips = d.chips;
+      if (Array.isArray(d.dividends) && d.dividends.length) {
+        etfObj._realDividends = d.dividends;
+        etfObj._realTrailing12mCash = Number(d.trailing12mCash) || 0;
+      }
+      etfObj._realDetailLoaded = true;
+      if (state.view === 'detail' && state.currentDetailCode === etfObj.code) {
+        const keepTab = state.currentDetailTab || 'overview';
+        renderDetailPage(etfObj.code);
+        switchDetailTab(keepTab);
+      }
+    } catch (_) {}
+  }
+
   function openDetailPage(code, fromView) {
     if (fromView === 'category') {
       state.savedCategoryScroll = window.scrollY;
@@ -4794,6 +4870,10 @@
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (state.gasUrl && !state.liveUpdatedCodes.has(code)) {
       fetchLiveQuotesFromGAS(false, false, [code]);
+    }
+    const etfObj = state.etfs.find(x => x.code === code);
+    if (state.gasUrl && etfObj) {
+      fetchRealEtfDetail(etfObj);
     }
   }
 
@@ -5321,7 +5401,10 @@
         `).join('')}
       </div>
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
-        <h3 class="text-base sm:text-sm font-bold">三大法人每日買賣超趨勢（張）</h3>
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-base sm:text-sm font-bold">三大法人每日買賣超趨勢（張）</h3>
+          <span class="text-[11px] ${details.chipsIsReal ? 'text-emerald-500 font-semibold' : 'text-slate-400'}">${details.chipsIsReal ? '證交所 / 櫃買中心官方實測數據' : '依最新成交量推估之參考趨勢（同步中）'}</span>
+        </div>
         <div class="relative h-72">
           <canvas id="chart-chips"></canvas>
         </div>
@@ -6193,7 +6276,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.39',
+          version: 'v18.41',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

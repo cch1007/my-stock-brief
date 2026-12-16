@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.35</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.36</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -775,6 +775,11 @@
               <button id="btn-cloud-pull" type="button" class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-bold bg-slate-700 hover:bg-slate-600 text-white transition">⬇️ 強制還原</button>
             </div>
           </div>
+          <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-indigo-500/15">
+            <button id="btn-export-backup" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10 transition">📤 匯出完整備份 (JSON)</button>
+            <button id="btn-import-backup" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-500/10 transition">📥 匯入還原備份</button>
+            <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden" />
+          </div>
           <div id="cloud-sync-msg" class="text-[11px] text-slate-500 dark:text-slate-400">尚未執行雲端同步</div>
         </div>
 
@@ -815,6 +820,23 @@
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                 <input id="alert-daily-report-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
                 <span>台美股收盤損益日報</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-econ-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <span>經濟數據預告與結果</span>
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-quiet-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
+                <span>夜間靜音</span>
+              </label>
+              <input id="alert-quiet-start" type="time" value="00:30" class="px-2 py-1 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+              <span>～</span>
+              <input id="alert-quiet-end" type="time" value="07:30" class="px-2 py-1 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+              <label class="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+                <input id="alert-quiet-allow-stop" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-500 rounded" />
+                <span>停損仍通知</span>
               </label>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -1576,6 +1598,8 @@
                 <div><label class="block text-[10px] text-emerald-600">停損價</label><input type="number" inputmode="decimal" step="any" data-ef="stopPrice" value="${stk.stopPrice || ""}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
                 <div><label class="block text-[10px] text-indigo-600">持股(股)</label><input type="number" inputmode="decimal" step="any" data-ef="shares" value="${stk.shares || ""}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
                 <div><label class="block text-[10px] text-indigo-600">均價成本</label><input type="number" inputmode="decimal" step="any" data-ef="avgCost" value="${stk.avgCost || ""}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
+                <div><label class="block text-[10px] text-amber-600">移動停利(%)</label><input type="number" inputmode="decimal" step="0.5" min="0" max="50" placeholder="例如 5" data-ef="trailPct" value="${stk.trailPct || ""}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
+                <div><label class="block text-[10px] text-slate-500">操作紀律備忘</label><input type="text" maxlength="60" placeholder="如：季線之上續抱" data-ef="note" value="${escapeHtml(stk.note || "")}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
               </div>
               <button type="button" data-save-stk="${escapeHtml(stk.id)}" class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 cursor-pointer">儲存設定</button>
             </div>
@@ -1604,6 +1628,13 @@
           return `<div class="mt-2 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 px-2.5 py-1.5 flex items-center justify-between text-sm tabular-nums"><span class="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-semibold"><i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-400"></i>${escapeHtml(stk.extLabel || "盤後")}</span><span class="font-bold ${dirColor(ec)}">$${Number(stk.extPrice).toFixed(2)} ${ea} ${es}${ec.toFixed(2)} (${es}${ep.toFixed(2)}%)</span></div>`;
         })() : "";
 
+        const iopvHtml = (stk.market === "TW" && /^00/.test(stk.symbol) && Number(stk.estNav) > 0) ? (() => {
+          const prm = Number(stk.premPct) || 0;
+          const prmCls = prm >= 1.0 ? "bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700" : prm <= -1.0 ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700";
+          const warnTag = prm >= 1.0 ? "・溢價偏高" : prm <= -1.0 ? "・大幅折價" : "";
+          return `<div class="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border tabular-nums ${prmCls}">淨值 ${Number(stk.estNav).toFixed(2)}｜${prm >= 0 ? "溢" : "折"}${Math.abs(prm).toFixed(2)}%${warnTag}</div>`;
+        })() : "";
+        const noteHtml = stk.note ? `<div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">📝 ${escapeHtml(stk.note)}</div>` : "";
         const holdHtml = (Number(stk.shares) > 0 && Number(stk.avgCost) > 0) ? (() => {
           const pnl = (price - stk.avgCost) * stk.shares, roi = ((price - stk.avgCost) / stk.avgCost) * 100, ps = pnl > 0 ? "+" : "", dec = stk.market === "US" ? 2 : 0;
           return `<div class="mt-2 rounded-lg bg-white/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700 px-2.5 py-1 flex items-center justify-between text-xs tabular-nums"><span class="text-slate-500">${Number(stk.shares).toLocaleString("en-US")}股・均 ${cur}${Number(stk.avgCost).toFixed(2)}</span><span class="font-bold ${dirColor(pnl)}">${ps}${cur}${pnl.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec })} (${ps}${roi.toFixed(2)}%)</span></div>`;
@@ -1668,8 +1699,10 @@
                 <span class="px-2 py-0.5 rounded-md text-xs font-bold border ${sig.l.cls}">${sig.l.text}</span>
                 <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 cursor-pointer"><i data-lucide="line-chart" class="w-3.5 h-3.5"></i>KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</button>
               </div>
+              ${iopvHtml}
               ${holdHtml}
-              ${(stk.targetPrice || stk.stopPrice) ? `<div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums"><span>${stk.targetPrice ? `🎯${cur}${stk.targetPrice}` : ""} ${stk.stopPrice ? `🛡️${cur}${stk.stopPrice}` : ""}</span></div>` : ""}
+              ${(stk.targetPrice || stk.stopPrice || stk.trailPct) ? `<div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums"><span>${stk.targetPrice ? `🎯${cur}${stk.targetPrice}` : ""} ${stk.stopPrice ? `🛡️${cur}${stk.stopPrice}` : ""} ${stk.trailPct ? `🔻移動停利-${stk.trailPct}%` : ""}</span></div>` : ""}
+              ${noteHtml}
             </div>
           </div>
         `;
@@ -2761,6 +2794,9 @@
           stk.price = Number(q.price.toFixed(2));
           stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
           stk.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
+          if (typeof q.estNav === "number" && q.estNav > 0) stk.estNav = Number(q.estNav.toFixed(2));
+          if (typeof q.premPct === "number") stk.premPct = Number(q.premPct.toFixed(2));
+          if (Number(stk.trailPct) > 0 && stk.price > (Number(stk.trailPeak) || 0)) stk.trailPeak = stk.price;
           if (typeof q.extPrice === "number" && q.extPrice > 0) {
             const nextLabel = q.extLabel || "盤後";
             const nextTs = typeof q.extTs === "number" ? q.extTs : 0;
@@ -2798,7 +2834,7 @@
           if (idx.symbol === "TXF" && q.sessionTag && idx._txfSess && idx._txfSess !== q.sessionTag) {
             idx._mktTs = 0;
           }
-          // v18.35 智慧時間鎖：20 秒內且同來源才攔截亂序舊包，避免切換備援源或節點時鐘微差造成大盤/期貨卡價
+          // v18.36 智慧時間鎖：20 秒內且同來源才攔截亂序舊包，避免切換備援源或節點時鐘微差造成大盤/期貨卡價
           const nowIdxMs = Date.now();
           const idxLockFresh = typeof idx._localAppliedAt === "number" && (nowIdxMs - idx._localAppliedAt) < 20000;
           const idxSrc = q.twSrc || q.txfSrc || "";
@@ -3394,13 +3430,20 @@
           box.querySelectorAll("[data-ef]").forEach((inp) => {
             const k = inp.getAttribute("data-ef");
             const raw = String(inp.value || "").trim();
-            if (raw === "") {
+            if (k === "note") {
+              stk.note = raw.slice(0, 60);
+            } else if (raw === "") {
               stk[k] = (k === "shares" || k === "avgCost") ? 0 : "";
             } else {
               const num = Number(raw);
               if (Number.isFinite(num) && num >= 0) stk[k] = num;
             }
           });
+          if (Number(stk.trailPct) > 0 && Number(stk.price) > 0) {
+            stk.trailPeak = Math.max(Number(stk.trailPeak) || 0, Number(stk.price));
+          } else if (!stk.trailPct) {
+            stk.trailPeak = 0;
+          }
           stk._cfgUpdatedAt = Date.now();
           editingStockId = null;
           safeSave(STORAGE_KEYS.stocks, stocks);
@@ -6115,6 +6158,46 @@
       });
     }
 
+    const btnExportBk = document.getElementById('btn-export-backup');
+    const btnImportBk = document.getElementById('btn-import-backup');
+    const inpImportBk = document.getElementById('input-import-backup');
+    if (btnExportBk) {
+      btnExportBk.addEventListener('click', () => {
+        const bk = {
+          version: 'v18.36',
+          exportedAt: new Date().toISOString(),
+          cloudPayload: buildLocalCloudPayload()
+        };
+        const blob = new Blob([JSON.stringify(bk, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `stock-brief-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('已匯出完整 JSON 備份檔案', 'success');
+      });
+    }
+    if (btnImportBk && inpImportBk) {
+      btnImportBk.addEventListener('click', () => inpImportBk.click());
+      inpImportBk.addEventListener('change', async (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          const payload = parsed && parsed.cloudPayload ? parsed.cloudPayload : parsed;
+          if (!payload || !Array.isArray(payload.stocks)) throw new Error('格式不符');
+          applyMergedCloudPayload(payload);
+          showToast(`已成功還原 ${payload.stocks.length} 檔自選股與設定`, 'success');
+          if (autoCloudSyncEnabled) runCloudMerge({ silent: true, reason: 'backup_import' });
+        } catch (err) {
+          showToast('備份檔案格式無效：' + err.message, 'warn');
+        } finally {
+          inpImportBk.value = '';
+        }
+      });
+    }
+
     if (btnMerge) {
       btnMerge.addEventListener('click', () => runCloudMerge({ silent: false, reason: 'manual' }));
     }
@@ -6185,6 +6268,11 @@
     const alertCooldownSel = document.getElementById('alert-cooldown-select');
     const alertSurgeSel = document.getElementById('alert-surge-select');
     const alertDailyToggle = document.getElementById('alert-daily-report-toggle');
+    const alertEconToggle = document.getElementById('alert-econ-toggle');
+    const alertQuietToggle = document.getElementById('alert-quiet-toggle');
+    const alertQuietStart = document.getElementById('alert-quiet-start');
+    const alertQuietEnd = document.getElementById('alert-quiet-end');
+    const alertQuietAllowStop = document.getElementById('alert-quiet-allow-stop');
     const alertMsg = document.getElementById('alert-cfg-msg');
 
     async function refreshAlertCronStatus({ silent = false } = {}) {
@@ -6206,9 +6294,12 @@
           const sVal = String(resp.surgePct);
           if ([...alertSurgeSel.options].some((o) => o.value === sVal)) alertSurgeSel.value = sVal;
         }
-        if (alertDailyToggle && resp.dailyReport !== undefined) {
-          alertDailyToggle.checked = Boolean(resp.dailyReport);
-        }
+        if (alertDailyToggle && resp.dailyReport !== undefined) alertDailyToggle.checked = Boolean(resp.dailyReport);
+        if (alertEconToggle && resp.econAlert !== undefined) alertEconToggle.checked = Boolean(resp.econAlert);
+        if (alertQuietToggle && resp.quietEnabled !== undefined) alertQuietToggle.checked = Boolean(resp.quietEnabled);
+        if (alertQuietStart && resp.quietStart) alertQuietStart.value = resp.quietStart;
+        if (alertQuietEnd && resp.quietEnd) alertQuietEnd.value = resp.quietEnd;
+        if (alertQuietAllowStop && resp.quietAllowStop !== undefined) alertQuietAllowStop.checked = Boolean(resp.quietAllowStop);
         const tgBadge = resp.hasTelegram
           ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold">Telegram 已綁定${resp.maskedChatId ? ' (' + escEtf(resp.maskedChatId) + ')' : ''}</span>`
           : '<span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-500">Telegram 未綁定</span>';
@@ -6255,10 +6346,19 @@
         const cdMin = Number(alertCooldownSel ? alertCooldownSel.value : 60) || 60;
         const surgePctVal = alertSurgeSel ? Number(alertSurgeSel.value) : 4;
         const dailyRepVal = alertDailyToggle ? Boolean(alertDailyToggle.checked) : true;
+        const econAlertVal = alertEconToggle ? Boolean(alertEconToggle.checked) : true;
+        const quietEnabledVal = alertQuietToggle ? Boolean(alertQuietToggle.checked) : false;
+        const quietStartVal = alertQuietStart ? alertQuietStart.value : '00:30';
+        const quietEndVal = alertQuietEnd ? alertQuietEnd.value : '07:30';
+        const quietAllowStopVal = alertQuietAllowStop ? Boolean(alertQuietAllowStop.checked) : true;
         btnSaveAlert.disabled = true;
         alertMsg.textContent = '正在儲存推播設定到雲端...';
         try {
-          const resp = await postToGas({ mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc, cooldownMin: cdMin, surgePct: surgePctVal, dailyReport: dailyRepVal });
+          const resp = await postToGas({
+            mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
+            cooldownMin: cdMin, surgePct: surgePctVal, dailyReport: dailyRepVal,
+            econAlert: econAlertVal, quietEnabled: quietEnabledVal, quietStart: quietStartVal, quietEnd: quietEndVal, quietAllowStop: quietAllowStopVal
+          });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');
           const chs = [resp.hasTelegram ? 'Telegram' : '', resp.hasDiscord ? 'Discord' : ''].filter(Boolean).join(' + ') || '尚未綁定';
           alertMsg.textContent = `推播設定已儲存於雲端（${chs}・冷卻 ${resp.cooldownMin || cdMin} 分鐘），離線關掉網頁也會每 5 分鐘自動巡檢！`;

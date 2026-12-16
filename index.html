@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.34</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.35</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -801,6 +801,21 @@
                 <option value="60" selected>冷卻 60 分鐘</option>
                 <option value="180">冷卻 3 小時</option>
               </select>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
+              <label class="inline-flex items-center gap-1.5">
+                <span>盤中急漲急跌預警：</span>
+                <select id="alert-surge-select" class="px-2 py-1 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                  <option value="0">關閉</option>
+                  <option value="3">±3% 提醒</option>
+                  <option value="4" selected>±4% 提醒</option>
+                  <option value="5">±5% 提醒</option>
+                </select>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-daily-report-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <span>台美股收盤損益日報</span>
+              </label>
             </div>
             <div class="flex flex-wrap gap-2">
               <button id="btn-save-alert-cfg" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white transition">💾 儲存推播設定</button>
@@ -1605,7 +1620,9 @@
                   ${extBadge}
                   ${mobAlertDot}
                 </div>
-                <div class="flex items-center gap-1 shrink-0">
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button type="button" data-pin-stk="${escapeHtml(stk.id)}" title="${stk.pinned ? '取消置頂' : '置頂'}" aria-label="置頂" class="p-1 rounded cursor-pointer ${stk.pinned ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'}"><i data-lucide="pin" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-up-stk="${escapeHtml(stk.id)}" title="上移" aria-label="上移" class="p-1 text-slate-400 hover:text-indigo-500 rounded cursor-pointer"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>
                   <button type="button" data-edit-stk="${escapeHtml(stk.id)}" aria-label="編輯" class="p-1 text-slate-500 hover:text-indigo-500 rounded cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                   <button type="button" data-del-stk="${escapeHtml(stk.id)}" aria-label="移除" class="p-1 text-slate-500 hover:text-red-500 rounded cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
                 </div>
@@ -1633,7 +1650,9 @@
                   </div>
                   <div class="text-sm text-slate-500 dark:text-slate-400 truncate">${escapeHtml(stk.name)}</div>
                 </div>
-                <div class="flex items-center gap-1 shrink-0">
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button type="button" data-pin-stk="${escapeHtml(stk.id)}" title="${stk.pinned ? '取消置頂' : '置頂'}" class="p-1.5 rounded-lg cursor-pointer ${stk.pinned ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-400 hover:text-amber-500'}"><i data-lucide="pin" class="w-4 h-4"></i></button>
+                  <button type="button" data-up-stk="${escapeHtml(stk.id)}" title="往前移動" class="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg cursor-pointer"><i data-lucide="arrow-up" class="w-4 h-4"></i></button>
                   <button type="button" data-edit-stk="${escapeHtml(stk.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 rounded-lg cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                   <button type="button" data-del-stk="${escapeHtml(stk.id)}" class="p-1.5 text-slate-400 hover:text-red-500 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
                 </div>
@@ -2779,7 +2798,7 @@
           if (idx.symbol === "TXF" && q.sessionTag && idx._txfSess && idx._txfSess !== q.sessionTag) {
             idx._mktTs = 0;
           }
-          // v18.34 智慧時間鎖：20 秒內且同來源才攔截亂序舊包，避免切換備援源或節點時鐘微差造成大盤/期貨卡價
+          // v18.35 智慧時間鎖：20 秒內且同來源才攔截亂序舊包，避免切換備援源或節點時鐘微差造成大盤/期貨卡價
           const nowIdxMs = Date.now();
           const idxLockFresh = typeof idx._localAppliedAt === "number" && (nowIdxMs - idx._localAppliedAt) < 20000;
           const idxSrc = q.twSrc || q.txfSrc || "";
@@ -3391,6 +3410,38 @@
         }
         return;
       }
+      const pinBtn = e.target.closest("[data-pin-stk]");
+      if (pinBtn) {
+        const pid = pinBtn.getAttribute("data-pin-stk");
+        const target = stocks.find((s) => s.id === pid);
+        if (target) {
+          target.pinned = !target.pinned;
+          target._cfgUpdatedAt = Date.now();
+          stocks.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+          stocks.forEach((s, i) => { s.sortOrder = i; });
+          safeSave(STORAGE_KEYS.stocks, stocks);
+          renderStocks(true); refreshIcons();
+          showToast(target.pinned ? `📌 已將 ${target.symbol} 置頂` : `已取消 ${target.symbol} 置頂`);
+          if (window.__appHub) window.__appHub.triggerAutoCloudSync("stock_pin");
+        }
+        return;
+      }
+      const upBtn = e.target.closest("[data-up-stk]");
+      if (upBtn) {
+        const uid = upBtn.getAttribute("data-up-stk");
+        const idx = stocks.findIndex((s) => s.id === uid);
+        if (idx > 0) {
+          const [item] = stocks.splice(idx, 1);
+          stocks.splice(idx - 1, 0, item);
+          if (stocks[idx] && stocks[idx].pinned && !item.pinned) item.pinned = true;
+          const nowOrd = Date.now();
+          stocks.forEach((s, i) => { s.sortOrder = i; s._cfgUpdatedAt = nowOrd; });
+          safeSave(STORAGE_KEYS.stocks, stocks);
+          renderStocks(true); refreshIcons();
+          if (window.__appHub) window.__appHub.triggerAutoCloudSync("stock_reorder");
+        }
+        return;
+      }
       const delBtn = e.target.closest("[data-del-stk]");
       if (delBtn) {
         const delId = delBtn.getAttribute("data-del-stk");
@@ -3679,6 +3730,11 @@
                 return { ...cur, ...safeS, price: cur.price, change: cur.change, pct: cur.pct, updatedAt: cur.updatedAt, preMarket: cur.preMarket, postMarket: cur.postMarket, isExt: cur.isExt, regPrice: cur.regPrice, regChange: cur.regChange, regPct: cur.regPct, _mktTs: cur._mktTs, _fetchedAt: cur._fetchedAt, _localAppliedAt: cur._localAppliedAt, _twSrc: cur._twSrc };
               }
               return { ...safeS };
+            });
+            stocks.sort((a, b) => {
+              const pDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+              if (pDiff !== 0) return pDiff;
+              return (typeof a.sortOrder === "number" ? a.sortOrder : 9999) - (typeof b.sortOrder === "number" ? b.sortOrder : 9999);
             });
             safeSave(STORAGE_KEYS.stocks, stocks);
             renderStocks();
@@ -6127,6 +6183,8 @@
     const btnRefreshAlertStatus = document.getElementById('btn-refresh-alert-status');
     const alertCronBox = document.getElementById('alert-cron-status');
     const alertCooldownSel = document.getElementById('alert-cooldown-select');
+    const alertSurgeSel = document.getElementById('alert-surge-select');
+    const alertDailyToggle = document.getElementById('alert-daily-report-toggle');
     const alertMsg = document.getElementById('alert-cfg-msg');
 
     async function refreshAlertCronStatus({ silent = false } = {}) {
@@ -6143,6 +6201,13 @@
         if (alertCooldownSel && resp.cooldownMin) {
           const optVal = String(resp.cooldownMin);
           if ([...alertCooldownSel.options].some((o) => o.value === optVal)) alertCooldownSel.value = optVal;
+        }
+        if (alertSurgeSel && resp.surgePct !== undefined) {
+          const sVal = String(resp.surgePct);
+          if ([...alertSurgeSel.options].some((o) => o.value === sVal)) alertSurgeSel.value = sVal;
+        }
+        if (alertDailyToggle && resp.dailyReport !== undefined) {
+          alertDailyToggle.checked = Boolean(resp.dailyReport);
         }
         const tgBadge = resp.hasTelegram
           ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold">Telegram 已綁定${resp.maskedChatId ? ' (' + escEtf(resp.maskedChatId) + ')' : ''}</span>`
@@ -6188,10 +6253,12 @@
         const tt = (document.getElementById('alert-tg-token-input')?.value || '').trim();
         const tc = (document.getElementById('alert-tg-chat-input')?.value || '').trim();
         const cdMin = Number(alertCooldownSel ? alertCooldownSel.value : 60) || 60;
+        const surgePctVal = alertSurgeSel ? Number(alertSurgeSel.value) : 4;
+        const dailyRepVal = alertDailyToggle ? Boolean(alertDailyToggle.checked) : true;
         btnSaveAlert.disabled = true;
         alertMsg.textContent = '正在儲存推播設定到雲端...';
         try {
-          const resp = await postToGas({ mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc, cooldownMin: cdMin });
+          const resp = await postToGas({ mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc, cooldownMin: cdMin, surgePct: surgePctVal, dailyReport: dailyRepVal });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');
           const chs = [resp.hasTelegram ? 'Telegram' : '', resp.hasDiscord ? 'Discord' : ''].filter(Boolean).join(' + ') || '尚未綁定';
           alertMsg.textContent = `推播設定已儲存於雲端（${chs}・冷卻 ${resp.cooldownMin || cdMin} 分鐘），離線關掉網頁也會每 5 分鐘自動巡檢！`;
@@ -6366,8 +6433,24 @@
     // PWA 註冊與一鍵安裝按鈕（僅在 https/localhost 環境啟用）
     (function initPWA() {
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let swReloaded = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController || swReloaded) return;
+          swReloaded = true;
+          try { if (typeof showToast === 'function') showToast('🔄 偵測到新版本，正在自動更新...', 'success'); } catch (_) {}
+          setTimeout(() => location.reload(), 1200);
+        });
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
+          navigator.serviceWorker.register('./sw.js').then((reg) => {
+            let lastSwCheck = Date.now();
+            document.addEventListener('visibilitychange', () => {
+              if (!document.hidden && Date.now() - lastSwCheck >= 600000) {
+                lastSwCheck = Date.now();
+                reg.update().catch(() => {});
+              }
+            });
+          }).catch(() => {});
         });
       }
       let deferredPrompt = null;

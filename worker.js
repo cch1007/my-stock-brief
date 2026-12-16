@@ -1013,16 +1013,15 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     });
   } else if (lane === "watchlist") {
     // 專線 2（v4.28 零延遲去鉅亨網版）：台股自選完全移除延遲嚴重的鉅亨網，改走「富果官方即時逐筆（9 秒微快取防 429）」＋「證交所官方即時 MIS（5 秒並行）」
+    if (tw.some((s) => /^00/.test(s)) && Date.now() >= _twseSkipUntil && !_memGet("twse:etf_iopv")) {
+      reqs.push({
+        url: "https://mis.twse.com.tw/stock/data/all_etf.txt?_=" + Date.now(),
+        opts: { headers: TWSE_HEADERS },
+        timeoutMs: 2200
+      });
+      tags.push({ t: "TWSE_ETF_IOPV" });
+    }
     if (mf.isTwOpen && tw.length) {
-      // v4.37：盤中抓取證交所官方即時 ETF 預估淨值 (all_etf.txt，12 秒記憶體快取，0 額外 KV 寫入)
-      if (tw.some((s) => /^00/.test(s)) && Date.now() >= _twseSkipUntil && !_memGet("twse:etf_iopv")) {
-        reqs.push({
-          url: "https://mis.twse.com.tw/stock/data/all_etf.txt?_=" + Date.now(),
-          opts: { headers: TWSE_HEADERS },
-          timeoutMs: 2200
-        });
-        tags.push({ t: "TWSE_ETF_IOPV" });
-      }
       if (Date.now() >= _twseSkipUntil) {
         const twCh = [];
         tw.forEach((s) => twCh.push("tse_" + s + ".tw", "otc_" + s + ".tw"));
@@ -1089,8 +1088,16 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tags.push({ t: "US", s, isM: false, wantExt: true });
     });
   } else if (lane === "etf") {
-    // 專線 3：ETF 圖鑑一律純走鉅亨網單一批次，0 消耗富果額度
-    if (mf.isTwOpen && tw.length) {
+    // 專線 3：ETF 圖鑑一律純走鉅亨網單一批次＋證交所 all_etf.txt 即時/收盤淨值，0 消耗富果額度
+    if ((mf.isTwOpen || forceAll) && tw.length) {
+      if (tw.some((s) => /^00/.test(s)) && Date.now() >= _twseSkipUntil && !_memGet("twse:etf_iopv")) {
+        reqs.push({
+          url: "https://mis.twse.com.tw/stock/data/all_etf.txt?_=" + Date.now(),
+          opts: { headers: TWSE_HEADERS },
+          timeoutMs: 2200
+        });
+        tags.push({ t: "TWSE_ETF_IOPV" });
+      }
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
   } else {
@@ -1104,6 +1111,14 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           timeoutMs: 1800
         });
         tags.push({ t: "TWSE_T00_VOL" });
+      }
+      if (tw.some((s) => /^00/.test(s)) && Date.now() >= _twseSkipUntil && !_memGet("twse:etf_iopv")) {
+        reqs.push({
+          url: "https://mis.twse.com.tw/stock/data/all_etf.txt?_=" + Date.now(),
+          opts: { headers: TWSE_HEADERS },
+          timeoutMs: 2200
+        });
+        tags.push({ t: "TWSE_ETF_IOPV" });
       }
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
@@ -1276,14 +1291,16 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           (jIopv.a1 || []).forEach((grp) => {
             (grp.msgArray || []).forEach((it) => {
               const code = String(it.a || "").trim().toUpperCase();
-              const nav = _num(it.f);
+              const fNav = _num(it.f);
+              const hNav = _num(it.h);
+              const nav = (!isNaN(fNav) && fNav > 0) ? fNav : (!isNaN(hNav) && hNav > 0 ? hNav : NaN);
               const gPrem = _num(it.g);
               if (code && !isNaN(nav) && nav > 0) {
                 iopvMap[code] = { estNav: +nav.toFixed(2), premPct: isNaN(gPrem) ? 0 : +gPrem.toFixed(2) };
               }
             });
           });
-          if (Object.keys(iopvMap).length) _memSet("twse:etf_iopv", iopvMap, 12);
+          if (Object.keys(iopvMap).length) _memSet("twse:etf_iopv", iopvMap, mf.isTwOpen ? 12 : 300);
         }
       } else if (tg.t === "TWSE_BATCH") {
         if (!resItem.ok || !txt) {
@@ -1781,8 +1798,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
-  // v4.37：將即時預估淨值 (IOPV) 與即時折溢價幅度附加到台股 ETF 報價上
-  if (mf.isTwOpen && lane === "watchlist") {
+  // v4.39：將即時/收盤預估淨值 (IOPV/NAV) 與折溢價幅度附加到台股 ETF 報價上（涵蓋自選、ETF 圖鑑與全量模式）
+  if ((lane === "watchlist" || lane === "etf" || mode === "full") && tw.some((s) => /^00/.test(s))) {
     const iopvMap = _memGet("twse:etf_iopv");
     if (iopvMap) {
       tw.forEach((s) => {
@@ -3625,7 +3642,10 @@ async function _checkEconAlerts(env, ctx) {
       _fetchSafe("https://nfs.faireconomy.media/ff_calendar_thisweek.json", { headers: BASE_HEADERS }, 2800),
       _fetchSafe("https://nfs.faireconomy.media/ff_calendar_nextweek.json", { headers: BASE_HEADERS }, 2800)
     ]);
-    events = _parseEconomicCalendar(r1.ok ? r1.text : "[]", r2.ok ? r2.text : "[]");
+    let rawArr1 = [], rawArr2 = [];
+    try { if (r1.ok && r1.text) rawArr1 = JSON.parse(r1.text) || []; } catch (_) {}
+    try { if (r2.ok && r2.text) rawArr2 = JSON.parse(r2.text) || []; } catch (_) {}
+    events = _parseEconomicCalendar([...(Array.isArray(rawArr1) ? rawArr1 : []), ...(Array.isArray(rawArr2) ? rawArr2 : [])]);
     if (events.length) _memSet("econ:cal:list", events, 600);
   }
   if (!events || !events.length) return;
@@ -3638,11 +3658,14 @@ async function _checkEconAlerts(env, ctx) {
     const diffMin = (evMs - nowMs) / 60000;
     const preKey = ev.id + ":PRE";
     const postKey = ev.id + ":POST";
+    const actTxt = String(ev.actualSummary || ev.actual || "").trim();
+    const fcTxt = String(ev.forecastSummary || ev.forecast || "").trim();
+    const pvTxt = String(ev.prevSummary || ev.prev || "").trim();
     if (diffMin >= 15 && diffMin <= 35 && !sentSet.has(preKey)) {
-      msgs.push(`⏰【經濟數據預告】${ev.time} 即將公布「${ev.title}」（預期：${ev.forecast || "—"}｜前值：${ev.prev || "—"}）`);
+      msgs.push(`⏰【經濟數據預告】${ev.time} 即將公布「${ev.title}」（預期：${fcTxt || "—"}｜前值：${pvTxt || "—"}）`);
       sentSet.add(preKey);
-    } else if (diffMin <= 0 && diffMin >= -45 && ev.actual && !sentSet.has(postKey)) {
-      msgs.push(`📢【經濟數據公布】「${ev.title}」實際：${ev.actual}｜預期：${ev.forecast || "—"}｜前值：${ev.prev || "—"}`);
+    } else if (diffMin <= 0 && diffMin >= -45 && actTxt && !sentSet.has(postKey)) {
+      msgs.push(`📢【經濟數據公布】「${ev.title}」實際：${actTxt}｜預期：${fcTxt || "—"}｜前值：${pvTxt || "—"}`);
       sentSet.add(postKey);
     }
   });

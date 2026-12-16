@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.36</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.39</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1587,12 +1587,15 @@
                 : "border-slate-300 dark:border-slate-700";
         const alertTag = hitTarget ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">達標</span>` : hitStop ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">觸損</span>` : "";
         const mobAlertDot = hitTarget ? `<span class="px-1 rounded text-[9px] font-bold bg-red-600 text-white shrink-0">達標</span>` : hitStop ? `<span class="px-1 rounded text-[9px] font-bold bg-emerald-600 text-white shrink-0">觸損</span>` : "";
+        const rawName = String(stk.name || "").trim();
+        const hasDistinctName = Boolean(rawName) && rawName.toUpperCase() !== String(stk.symbol || "").trim().toUpperCase();
+        const stkHeaderTitle = hasDistinctName ? `${stk.symbol} ${rawName}` : stk.symbol;
         const detailUrl = stk.market === "TW" ? `https://tw.stock.yahoo.com/quote/${encodeURIComponent(stk.symbol)}.TW` : `https://www.google.com/finance/quote/${encodeURIComponent(stk.symbol)}`;
 
         if (editingStockId === stk.id) {
           return `
             <div data-edit-card="${escapeHtml(stk.id)}" class="col-span-2 md:col-span-1 rounded-xl border-2 border-indigo-500 bg-indigo-50/30 dark:bg-slate-800 p-3.5 space-y-2">
-              <div class="flex items-center justify-between gap-2"><span class="text-sm font-bold truncate">${escapeHtml(stk.symbol)} ${escapeHtml(stk.name)}</span><div class="flex items-center gap-2 shrink-0"><span class="text-[10px] text-indigo-500 dark:text-indigo-300">編輯鎖定中</span><button type="button" data-cancel-stk="1" class="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">取消</button></div></div>
+              <div class="flex items-center justify-between gap-2"><span class="text-sm font-bold truncate">${escapeHtml(stkHeaderTitle)}</span><div class="flex items-center gap-2 shrink-0"><span class="text-[10px] text-indigo-500 dark:text-indigo-300">編輯鎖定中</span><button type="button" data-cancel-stk="1" class="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">取消</button></div></div>
               <div class="grid grid-cols-2 gap-2">
                 <div><label class="block text-[10px] text-red-600">目標價</label><input type="number" inputmode="decimal" step="any" data-ef="targetPrice" value="${stk.targetPrice || ""}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
                 <div><label class="block text-[10px] text-emerald-600">停損價</label><input type="number" inputmode="decimal" step="any" data-ef="stopPrice" value="${stk.stopPrice || ""}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
@@ -1628,10 +1631,12 @@
           return `<div class="mt-2 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 px-2.5 py-1.5 flex items-center justify-between text-sm tabular-nums"><span class="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-semibold"><i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-400"></i>${escapeHtml(stk.extLabel || "盤後")}</span><span class="font-bold ${dirColor(ec)}">$${Number(stk.extPrice).toFixed(2)} ${ea} ${es}${ec.toFixed(2)} (${es}${ep.toFixed(2)}%)</span></div>`;
         })() : "";
 
+        let mobIopvHtml = "";
         const iopvHtml = (stk.market === "TW" && /^00/.test(stk.symbol) && Number(stk.estNav) > 0) ? (() => {
           const prm = Number(stk.premPct) || 0;
           const prmCls = prm >= 1.0 ? "bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700" : prm <= -1.0 ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700";
           const warnTag = prm >= 1.0 ? "・溢價偏高" : prm <= -1.0 ? "・大幅折價" : "";
+          mobIopvHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold border tabular-nums shrink-0 ${prmCls}">${prm >= 0 ? "溢" : "折"}${Math.abs(prm).toFixed(2)}%</span>`;
           return `<div class="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border tabular-nums ${prmCls}">淨值 ${Number(stk.estNav).toFixed(2)}｜${prm >= 0 ? "溢" : "折"}${Math.abs(prm).toFixed(2)}%${warnTag}</div>`;
         })() : "";
         const noteHtml = stk.note ? `<div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">📝 ${escapeHtml(stk.note)}</div>` : "";
@@ -1646,8 +1651,9 @@
             <div class="md:hidden h-full rounded-xl border ${mobBorderCls} bg-white dark:bg-slate-950 overflow-hidden flex flex-col justify-between shadow-xs">
               <div class="px-3 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="text-base font-extrabold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(stk.name)}</span>
-                  <span class="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(stk.symbol)}</span>
+                  ${hasDistinctName
+                    ? `<span class="text-base font-extrabold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(rawName)}</span><span class="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(stk.symbol)}</span>`
+                    : `<span class="text-base font-extrabold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(stk.symbol)}</span>`}
                   ${extBadge}
                   ${mobAlertDot}
                 </div>
@@ -1666,6 +1672,7 @@
               </button>
               <div class="px-3 py-1.5 border-t border-slate-100 dark:border-slate-800/90 flex items-center justify-between gap-2">
                 <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="min-w-0 flex items-center cursor-pointer">${mobSubMeta}</button>
+                ${mobIopvHtml}
               </div>
             </div>
 
@@ -1679,7 +1686,7 @@
                     ${extBadge}
                     ${alertTag}
                   </div>
-                  <div class="text-sm text-slate-500 dark:text-slate-400 truncate">${escapeHtml(stk.name)}</div>
+                  ${hasDistinctName ? `<div class="text-sm text-slate-500 dark:text-slate-400 truncate">${escapeHtml(rawName)}</div>` : ""}
                 </div>
                 <div class="flex items-center gap-0.5 shrink-0">
                   <button type="button" data-pin-stk="${escapeHtml(stk.id)}" title="${stk.pinned ? '取消置頂' : '置頂'}" class="p-1.5 rounded-lg cursor-pointer ${stk.pinned ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-400 hover:text-amber-500'}"><i data-lucide="pin" class="w-4 h-4"></i></button>
@@ -2598,7 +2605,9 @@
       bindKlineControlsOnce();
       klineState.stockId = stk.id;
       klineState.activeStock = stk;
-      document.getElementById("kd-modal-title").textContent = `${stk.symbol} ${stk.name} 專業 K 線圖`;
+      const rawKdName = String(stk.name || "").trim();
+      const kdTitle = (rawKdName && rawKdName.toUpperCase() !== String(stk.symbol || "").trim().toUpperCase()) ? `${stk.symbol} ${rawKdName}` : stk.symbol;
+      document.getElementById("kd-modal-title").textContent = `${kdTitle} 專業 K 線圖`;
       document.getElementById("kd-modal-sub").textContent = `MA5 ${stk.ma5 || "-"}・MA20 ${stk.ma20 || "-"}・MA60 ${stk.ma60 || "-"}・RSI ${stk.rsi14 || "-"}・K9/D9 ${stk.k9 || "-"}/${stk.d9 || "-"}`;
       document.getElementById("kd-modal").classList.remove("hidden");
       requestAnimationFrame(() => loadAndRenderKline(stk));
@@ -4138,6 +4147,9 @@
       ageYears: +(Math.max(0.01, diffDays / 365.25)).toFixed(2),
       isNew,
       price,
+      _seedPrice: price,
+      _liveNavUpdated: false,
+      _navStale: false,
       chgPct: r[6],
       chgVal,
       nav,
@@ -5122,9 +5134,9 @@
             <div class="font-mono text-xs font-bold ${pctClass(e.chgPct)}">${e.chgVal >= 0 ? '+' : ''}${e.chgVal.toFixed(2)} (${fmtPct(e.chgPct)})</div>
           </div>
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-            <div class="text-xs text-slate-400">即時淨值 / 折溢價</div>
-            <div class="font-mono text-xl font-extrabold">${e.nav.toFixed(2)}</div>
-            <div class="font-mono text-xs font-bold ${e.premiumPct > 0.3 ? 'tw-up' : e.premiumPct < -0.3 ? 'tw-down' : 'text-slate-500'}">${fmtPct(e.premiumPct)}</div>
+            <div class="text-xs text-slate-400">${e._liveNavUpdated ? '即時/最新淨值 / 折溢價' : '參考淨值 / 折溢價'}</div>
+            <div class="font-mono text-xl font-extrabold">${e._navStale && !e._liveNavUpdated ? '--' : e.nav.toFixed(2)}</div>
+            <div class="font-mono text-xs font-bold ${e._navStale && !e._liveNavUpdated ? 'text-slate-400' : (e.premiumPct > 0.3 ? 'tw-up' : e.premiumPct < -0.3 ? 'tw-down' : 'text-slate-500')}">${e._navStale && !e._liveNavUpdated ? '淨值同步中' : fmtPct(e.premiumPct)}</div>
           </div>
           <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25">
             <div class="text-xs text-amber-700 dark:text-amber-300">整年配息殖利率</div>
@@ -5727,12 +5739,29 @@
             if (typeof q.change === 'number') target.chgVal = q.change;
             if (typeof q.pct === 'number') target.chgPct = q.pct;
             if (typeof q.vol === 'number' && q.vol > 0) target.vol = q.vol;
-            target.premiumPct = target.nav > 0 ? +(((target.price - target.nav) / target.nav) * 100).toFixed(2) : 0;
+            if (typeof q.estNav === 'number' && q.estNav > 0) {
+              target.nav = Number(q.estNav.toFixed(2));
+              target._liveNavUpdated = true;
+              target._navStale = false;
+              target.premiumPct = typeof q.premPct === 'number' ? Number(q.premPct.toFixed(2)) : +(((target.price - target.nav) / target.nav) * 100).toFixed(2);
+            } else if (target._liveNavUpdated) {
+              target.premiumPct = target.nav > 0 ? +(((target.price - target.nav) / target.nav) * 100).toFixed(2) : 0;
+            } else if (target._seedPrice > 0 && Math.abs(target.price - target._seedPrice) / target._seedPrice > 0.015) {
+              target._navStale = true;
+              target.premiumPct = 0;
+            }
             state.liveUpdatedCodes.add(code);
             if (window.__appHub && state.watchlist.has(code)) {
               const nowT = new Date();
               const ts = `${String(nowT.getHours()).padStart(2,'0')}:${String(nowT.getMinutes()).padStart(2,'0')}:${String(nowT.getSeconds()).padStart(2,'0')}`;
-              window.__appHub.syncLiveQuoteToBrief(code, { price: target.price, change: target.chgVal, pct: target.chgPct, time: ts });
+              window.__appHub.syncLiveQuoteToBrief(code, {
+                price: target.price,
+                change: target.chgVal,
+                pct: target.chgPct,
+                estNav: target._liveNavUpdated ? target.nav : undefined,
+                premPct: target._liveNavUpdated ? target.premiumPct : undefined,
+                time: ts
+              });
             }
             updatedCount++;
           }
@@ -6164,7 +6193,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.36',
+          version: 'v18.39',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.31</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.32</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2779,15 +2779,21 @@
           if (idx.symbol === "TXF" && q.sessionTag && idx._txfSess && idx._txfSess !== q.sessionTag) {
             idx._mktTs = 0;
           }
-          // 雙重單調時間鎖：優先比對交易所真實成交時間 (mktTs)，再比對抓取時間 (fetchedAt)，拒絕任何延遲舊價
-          if (typeof q.mktTs === "number" && q.mktTs > 0 && typeof idx._mktTs === "number" && q.mktTs < idx._mktTs) {
+          // v18.32 智慧時間鎖：20 秒內且同來源才攔截亂序舊包，避免切換備援源或節點時鐘微差造成大盤/期貨卡價
+          const nowIdxMs = Date.now();
+          const idxLockFresh = typeof idx._localAppliedAt === "number" && (nowIdxMs - idx._localAppliedAt) < 20000;
+          const idxSrc = q.twSrc || q.txfSrc || "";
+          const idxSameSrc = !idxSrc || !idx._src || idxSrc === idx._src;
+          if (idxLockFresh && idxSameSrc && typeof q.mktTs === "number" && q.mktTs > 0 && typeof idx._mktTs === "number" && q.mktTs < idx._mktTs) {
             return;
           }
-          if (typeof q.fetchedAt === "number" && q.fetchedAt > 0 && typeof idx._fetchedAt === "number" && q.fetchedAt < idx._fetchedAt) {
+          if (idxLockFresh && typeof q.fetchedAt === "number" && q.fetchedAt > 0 && typeof idx._fetchedAt === "number" && q.fetchedAt < idx._fetchedAt) {
             return;
           }
           if (idx.symbol === "TXF" && q.sessionTag) idx._txfSess = q.sessionTag;
           if (typeof q.mktTs === "number" && q.mktTs > 0) idx._mktTs = q.mktTs;
+          if (idxSrc) idx._src = idxSrc;
+          idx._localAppliedAt = nowIdxMs;
           const np = Number(q.price.toFixed(2));
           idx.price = np;
           idx.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
@@ -3569,6 +3575,7 @@
       });
       if (archiveMigrated) safeSave(STORAGE_KEYS.archive, archive);
     stocks = safeLoad(STORAGE_KEYS.stocks, SEED_STOCKS);
+      stocks.forEach((st) => { delete st._mktTs; delete st._fetchedAt; delete st._localAppliedAt; delete st._twSrc; });
       stocks.forEach((st) => {
         if (st.symbol === "00663L" && st.price === 76.7 && st.updatedAt === "12/04 收盤") {
           Object.assign(st, { price: 60.45, change: -8.95, pct: -12.90, ma5: 67.28, ma20: 71.78, ma60: 93.30, rsi14: 34.5, k9: 28.4, d9: 38.2, updatedAt: "12/11 收盤" });
@@ -3577,6 +3584,7 @@
         }
       });
     marketIndices = safeLoad(STORAGE_KEYS.indices, SEED_INDICES);
+      marketIndices.forEach((ix) => { delete ix._mktTs; delete ix._fetchedAt; delete ix._localAppliedAt; delete ix._src; });
       if (!marketIndices.some((ix) => ix.symbol === "BTC-USD")) {
         const btcSeed = SEED_INDICES.find((ix) => ix.symbol === "BTC-USD");
         if (btcSeed) { marketIndices.push({ ...btcSeed }); safeSave(STORAGE_KEYS.indices, marketIndices); }

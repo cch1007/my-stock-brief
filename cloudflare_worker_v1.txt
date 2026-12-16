@@ -1028,7 +1028,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         const fugleBatch = phase === 0 ? pool.slice(0, half) : pool.slice(half);
         fugleBatch.forEach((s) => {
           const cachedF = _memGet("fugle:wl:" + s);
-          if (cachedF && !bypassCache) {
+          if (cachedF && !bypassCache && !forceAll) {
             q[s] = { ...cachedF, fetchedAt: Date.now() };
           } else {
             reqs.push({
@@ -1196,7 +1196,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             mktTs: _parseFugleTs(fj),
             fetchedAt: Date.now()
           };
-          if (tg.isWatchlist) _memSet("fugle:wl:" + tg.key, q[tg.key], 9000);
+          if (tg.isWatchlist) _memSet("fugle:wl:" + tg.key, q[tg.key], 8);
         }
       } else if (tg.t === "FUGLE_TXF") {
         if (resItem.status === 429) { _fugleSkipUntil = Date.now() + 60000; continue; }
@@ -1243,7 +1243,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           let pr = hasTrade ? tradeP : NaN;
           if (!hasTrade && it.b) pr = _num(String(it.b).split("_")[0]);
           if ((isNaN(pr) || pr <= 0) && it.a) pr = _num(String(it.a).split("_")[0]);
-          if ((isNaN(pr) || pr <= 0) && !isNaN(pv) && pv > 0) pr = pv;
+          // v4.31：盤中若 z/b/a 皆空（空包或無委買賣），不退回昨收 pv，交由 Yahoo Finance 第 3 層備援補即時價
+          if ((isNaN(pr) || pr <= 0) && !mf.isTwOpen && !isNaN(pv) && pv > 0) pr = pv;
           if (!isNaN(pr) && pr > 0) {
             const chg = !isNaN(pv) && pv > 0 ? +(pr - pv).toFixed(2) : 0;
             const pct = !isNaN(pv) && pv > 0 ? +((chg / pv) * 100).toFixed(2) : 0;
@@ -1627,7 +1628,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   if (chosenTxf) q["TXF"] = chosenTxf;
 
   // 台股冷門代號最後備援（僅在富果與鉅亨網皆無值時才補查證交所 MIS）
-  if (mf.isTwOpen && (lane === "watchlist" || lane === "etf" || lane === "")) {
+  if (mf.isTwOpen && (lane === "etf" || lane === "")) {
     const missingTwCh = [];
     if (lane === "" && us.includes("^TWII") && !q["^TWII"]) missingTwCh.push("tse_t00.tw");
     tw.forEach((s) => {
@@ -1666,7 +1667,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
-  // v4.30 台股第 3 層備援（Yahoo Finance .TW / .TWO）：僅當富果與證交所 MIS 雙雙逾時或漏值時才動態觸發，平常 0 耗請求，且絕不回退鉅亨網
+  // v4.31 台股第 3 層備援（Yahoo Finance .TW / .TWO）：僅當富果與證交所 MIS 雙雙逾時或漏值時才動態觸發，平常 0 耗請求，且絕不回退鉅亨網
   if (mf.isTwOpen && lane === "watchlist" && tw.length) {
     const missingTwYahoo = tw.filter((s) => !q[s] || !(q[s].price > 0)).slice(0, 12);
     if (missingTwYahoo.length) {
@@ -2546,7 +2547,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.30",
+      service: "每日股市&ETF Cloudflare Worker v4.31",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

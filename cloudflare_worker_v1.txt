@@ -1020,7 +1020,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tags.push({ t: "TWSE_BATCH" });
 
       if (canUseFugle) {
-        // v4.33 精準分流：台股自選「ETF（00 開頭）」走富果極速報價，「個股」純走證交所 MIS（0 耗富果額度），漏值皆由 Yahoo Finance .TW/.TWO 備援
+        // v4.34 精準分流：台股自選「ETF（00 開頭）」走富果極速報價，「個股」純走證交所 MIS（0 耗富果額度），漏值皆由 Yahoo Finance .TW/.TWO 備援
         // 額度自適應保護：<=2 檔 ETF 每 5 秒直連（4s TTL）；3~4 檔 ETF 8 秒微快取（每 10 秒全數直連）；>=5 檔 ETF 前 8 檔對半輪流（8s TTL），全程守住 60 次/分上限
         const twEtfs = tw.filter((s) => /^00/.test(s));
         let fugleBatch = [];
@@ -1255,7 +1255,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           let pr = hasTrade ? tradeP : NaN;
           if (!hasTrade && it.b) pr = _num(String(it.b).split("_")[0]);
           if ((isNaN(pr) || pr <= 0) && it.a) pr = _num(String(it.a).split("_")[0]);
-          // v4.33：盤中若 z/b/a 皆空（空包或無委買賣），不退回昨收 pv，交由 Yahoo Finance 第 3 層備援補即時價
+          // v4.34：盤中若 z/b/a 皆空（空包或無委買賣），不退回昨收 pv，交由 Yahoo Finance 第 3 層備援補即時價
           if ((isNaN(pr) || pr <= 0) && !mf.isTwOpen && !isNaN(pv) && pv > 0) pr = pv;
           if (!isNaN(pr) && pr > 0) {
             const chg = !isNaN(pv) && pv > 0 ? +(pr - pv).toFixed(2) : 0;
@@ -1679,7 +1679,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
-  // v4.33 台股第 3 層備援（Yahoo Finance .TW / .TWO）：僅當富果與證交所 MIS 雙雙逾時或漏值時才動態觸發，平常 0 耗請求，且絕不回退鉅亨網
+  // v4.34 台股第 3 層備援（Yahoo Finance .TW / .TWO）：僅當富果與證交所 MIS 雙雙逾時或漏值時才動態觸發，平常 0 耗請求，且絕不回退鉅亨網
   if (mf.isTwOpen && lane === "watchlist" && tw.length) {
     const missingTwYahoo = tw.filter((s) => !q[s] || !(q[s].price > 0)).slice(0, 12);
     if (missingTwYahoo.length) {
@@ -2559,7 +2559,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.33",
+      service: "每日股市&ETF Cloudflare Worker v4.34",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -2949,7 +2949,7 @@ function _mergeCloudState(cloudObj, incomingObj) {
 
   const mergedStocks = [];
   for (const [sym, stk] of stockMap.entries()) {
-    // v4.33：雙向墓碑聯動，避免自選股與 ETF 收藏互相復活已刪除標的
+    // v4.34：雙向墓碑聯動，避免自選股與 ETF 收藏互相復活已刪除標的
     const delTs = Math.max(deletedSymbols[sym] || 0, deletedEtfs[sym] || 0);
     const cfgTs = Number(stk._cfgUpdatedAt) || 0;
     if (delTs > 0 && delTs > cfgTs) {
@@ -3031,8 +3031,9 @@ async function _handlePost(request, env, ctx) {
     if (mode === "sync_get") {
       const rawSync = await env.STOCK_KV.get("v11_cloud_state");
       if (!rawSync) return _jsonResponse({ ok: true, data: null, updatedAt: "" });
-      const updatedAt = (await env.STOCK_KV.get("v11_cloud_state_at")) || "";
-      return _jsonResponse({ ok: true, data: JSON.parse(rawSync), updatedAt });
+      const parsedSync = JSON.parse(rawSync);
+      const updatedAt = (parsedSync && parsedSync._updatedAt) || (await env.STOCK_KV.get("v11_cloud_state_at")) || "";
+      return _jsonResponse({ ok: true, data: parsedSync, updatedAt });
     }
 
     if (mode === "sync_set") {
@@ -3050,8 +3051,8 @@ async function _handlePost(request, env, ctx) {
         darkModeUpdatedAt: Number(dataObj.darkModeUpdatedAt) || Date.now()
       };
       const nowIso = new Date().toISOString();
+      clean._updatedAt = nowIso;
       await env.STOCK_KV.put("v11_cloud_state", JSON.stringify(clean));
-      await env.STOCK_KV.put("v11_cloud_state_at", nowIso);
       return _jsonResponse({ ok: true, updatedAt: nowIso, stocksCount: clean.stocks.length, etfCount: clean.etfWatchlist.length });
     }
 
@@ -3064,11 +3065,20 @@ async function _handlePost(request, env, ctx) {
         if (rawSync) existing = JSON.parse(rawSync);
       } catch (_) {}
       const merged = _mergeCloudState(existing, dataObj);
-      const nowIso = new Date().toISOString();
-      await env.STOCK_KV.put("v11_cloud_state", JSON.stringify(merged));
-      await env.STOCK_KV.put("v11_cloud_state_at", nowIso);
+      const _stripSyncMeta = (obj) => {
+        if (!obj || typeof obj !== "object") return "";
+        const { _updatedAt, darkModeUpdatedAt, ...rest } = obj;
+        return JSON.stringify(rest);
+      };
+      const isUnchanged = Boolean(existing) && _stripSyncMeta(existing) === _stripSyncMeta(merged);
+      const nowIso = isUnchanged && existing._updatedAt ? existing._updatedAt : new Date().toISOString();
+      if (!isUnchanged) {
+        merged._updatedAt = nowIso;
+        await env.STOCK_KV.put("v11_cloud_state", JSON.stringify(merged));
+      }
       return _jsonResponse({
         ok: true,
+        unchanged: isUnchanged,
         data: merged,
         updatedAt: nowIso,
         stocksCount: merged.stocks.length,
@@ -3203,7 +3213,18 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
       lastTriggeredAt: triggeredAlerts.length ? nowIso : (prevCron.lastTriggeredAt || ""),
       recentAlerts: nextRec
     };
-    try { await env.STOCK_KV.put("v11_cron_status", JSON.stringify(statusObj)); } catch (_) {}
+    const prevRunMs = prevCron.lastRunAt ? Date.parse(prevCron.lastRunAt) : 0;
+    const anyMarketOpen = Boolean(mf.isTwOpen || mf.isUsExtOpen);
+    const prevAnyOpen = Boolean(prevCron.twOpen || prevCron.usExtOpen);
+    const shouldPersistStatus =
+      triggeredAlerts.length > 0 ||
+      source === "manual" ||
+      !prevRunMs ||
+      anyMarketOpen !== prevAnyOpen ||
+      (anyMarketOpen && (Date.now() - prevRunMs) >= 30 * 60 * 1000);
+    if (shouldPersistStatus) {
+      try { await env.STOCK_KV.put("v11_cron_status", JSON.stringify(statusObj)); } catch (_) {}
+    }
     return statusObj;
   };
 

@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.44</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.45</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -826,8 +826,20 @@
                 <span>經濟數據預告與結果</span>
               </label>
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="alert-tech-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
-                <span>收盤技術異動(月季線/KD)</span>
+                <input id="alert-tech-kd60-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <span>60分KD交叉</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-tech-ma20-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <span>月線(20MA)</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-tech-ma60-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <span>季線(60MA)</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-tech-kd-daily-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <span>日KD交叉</span>
               </label>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
@@ -6289,7 +6301,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.44',
+          version: 'v18.45',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -6394,7 +6406,10 @@
     const alertSurgeSel = document.getElementById('alert-surge-select');
     const alertDailyToggle = document.getElementById('alert-daily-report-toggle');
     const alertEconToggle = document.getElementById('alert-econ-toggle');
-    const alertTechToggle = document.getElementById('alert-tech-toggle');
+    const alertTechKd60Toggle = document.getElementById('alert-tech-kd60-toggle');
+    const alertTechMa20Toggle = document.getElementById('alert-tech-ma20-toggle');
+    const alertTechMa60Toggle = document.getElementById('alert-tech-ma60-toggle');
+    const alertTechKdDailyToggle = document.getElementById('alert-tech-kd-daily-toggle');
     const alertQuietToggle = document.getElementById('alert-quiet-toggle');
     const alertQuietStart = document.getElementById('alert-quiet-start');
     const alertQuietEnd = document.getElementById('alert-quiet-end');
@@ -6422,7 +6437,10 @@
         }
         if (alertDailyToggle && resp.dailyReport !== undefined) alertDailyToggle.checked = Boolean(resp.dailyReport);
         if (alertEconToggle && resp.econAlert !== undefined) alertEconToggle.checked = Boolean(resp.econAlert);
-        if (alertTechToggle && resp.techAlert !== undefined) alertTechToggle.checked = Boolean(resp.techAlert);
+        if (alertTechKd60Toggle && resp.techKd60m !== undefined) alertTechKd60Toggle.checked = Boolean(resp.techKd60m);
+        if (alertTechMa20Toggle && resp.techMa20 !== undefined) alertTechMa20Toggle.checked = Boolean(resp.techMa20);
+        if (alertTechMa60Toggle && resp.techMa60 !== undefined) alertTechMa60Toggle.checked = Boolean(resp.techMa60);
+        if (alertTechKdDailyToggle && resp.techDailyKd !== undefined) alertTechKdDailyToggle.checked = Boolean(resp.techDailyKd);
         if (alertQuietToggle && resp.quietEnabled !== undefined) alertQuietToggle.checked = Boolean(resp.quietEnabled);
         if (alertQuietStart && resp.quietStart) alertQuietStart.value = resp.quietStart;
         if (alertQuietEnd && resp.quietEnd) alertQuietEnd.value = resp.quietEnd;
@@ -6474,7 +6492,10 @@
         const surgePctVal = alertSurgeSel ? Number(alertSurgeSel.value) : 4;
         const dailyRepVal = alertDailyToggle ? Boolean(alertDailyToggle.checked) : true;
         const econAlertVal = alertEconToggle ? Boolean(alertEconToggle.checked) : true;
-        const techAlertVal = alertTechToggle ? Boolean(alertTechToggle.checked) : true;
+        const techKd60mVal = alertTechKd60Toggle ? Boolean(alertTechKd60Toggle.checked) : true;
+        const techMa20Val = alertTechMa20Toggle ? Boolean(alertTechMa20Toggle.checked) : true;
+        const techMa60Val = alertTechMa60Toggle ? Boolean(alertTechMa60Toggle.checked) : true;
+        const techDailyKdVal = alertTechKdDailyToggle ? Boolean(alertTechKdDailyToggle.checked) : true;
         const quietEnabledVal = alertQuietToggle ? Boolean(alertQuietToggle.checked) : false;
         const quietStartVal = alertQuietStart ? alertQuietStart.value : '00:30';
         const quietEndVal = alertQuietEnd ? alertQuietEnd.value : '07:30';
@@ -6485,7 +6506,7 @@
           const resp = await postToGas({
             mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
             cooldownMin: cdMin, surgePct: surgePctVal, dailyReport: dailyRepVal,
-            econAlert: econAlertVal, techAlert: techAlertVal, quietEnabled: quietEnabledVal, quietStart: quietStartVal, quietEnd: quietEndVal, quietAllowStop: quietAllowStopVal
+            econAlert: econAlertVal, techKd60m: techKd60mVal, techMa20: techMa20Val, techMa60: techMa60Val, techDailyKd: techDailyKdVal, quietEnabled: quietEnabledVal, quietStart: quietStartVal, quietEnd: quietEndVal, quietAllowStop: quietAllowStopVal
           });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');
           const chs = [resp.hasTelegram ? 'Telegram' : '', resp.hasDiscord ? 'Discord' : ''].filter(Boolean).join(' + ') || '尚未綁定';

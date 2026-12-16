@@ -2641,7 +2641,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.43",
+      service: "每日股市&ETF Cloudflare Worker v4.44",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3445,9 +3445,11 @@ async function _handlePost(request, env, ctx) {
       const econAlert = body.econAlert !== undefined
         ? Boolean(body.econAlert)
         : (existingCfg.econAlert !== undefined ? Boolean(existingCfg.econAlert) : true);
-      const techAlert = body.techAlert !== undefined
-        ? Boolean(body.techAlert)
-        : (existingCfg.techAlert !== undefined ? Boolean(existingCfg.techAlert) : true);
+      const legacyTech = existingCfg.techAlert !== undefined ? Boolean(existingCfg.techAlert) : true;
+      const techKd60m = body.techKd60m !== undefined ? Boolean(body.techKd60m) : (existingCfg.techKd60m !== undefined ? Boolean(existingCfg.techKd60m) : legacyTech);
+      const techMa20 = body.techMa20 !== undefined ? Boolean(body.techMa20) : (existingCfg.techMa20 !== undefined ? Boolean(existingCfg.techMa20) : legacyTech);
+      const techMa60 = body.techMa60 !== undefined ? Boolean(body.techMa60) : (existingCfg.techMa60 !== undefined ? Boolean(existingCfg.techMa60) : legacyTech);
+      const techDailyKd = body.techDailyKd !== undefined ? Boolean(body.techDailyKd) : (existingCfg.techDailyKd !== undefined ? Boolean(existingCfg.techDailyKd) : legacyTech);
       const quietEnabled = body.quietEnabled !== undefined
         ? Boolean(body.quietEnabled)
         : Boolean(existingCfg.quietEnabled);
@@ -3466,11 +3468,11 @@ async function _handlePost(request, env, ctx) {
       }
       await env.STOCK_KV.put("v11_alert_cfg", JSON.stringify({
         discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
-        cooldownMin, surgePct, dailyReport, econAlert, techAlert, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
       }));
       return _jsonResponse({
         ok: true, hasDiscord: !!dw, hasTelegram: !!(tt && tc),
-        cooldownMin, surgePct, dailyReport, econAlert, techAlert, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
       });
     }
 
@@ -3505,7 +3507,10 @@ async function _handlePost(request, env, ctx) {
         surgePct: cfg.surgePct !== undefined ? Number(cfg.surgePct) : 4,
         dailyReport: cfg.dailyReport !== undefined ? Boolean(cfg.dailyReport) : true,
         econAlert: cfg.econAlert !== undefined ? Boolean(cfg.econAlert) : true,
-        techAlert: cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true,
+        techKd60m: cfg.techKd60m !== undefined ? Boolean(cfg.techKd60m) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true),
+        techMa20: cfg.techMa20 !== undefined ? Boolean(cfg.techMa20) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true),
+        techMa60: cfg.techMa60 !== undefined ? Boolean(cfg.techMa60) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true),
+        techDailyKd: cfg.techDailyKd !== undefined ? Boolean(cfg.techDailyKd) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true),
         quietEnabled: Boolean(cfg.quietEnabled),
         quietStart: cfg.quietStart || "00:30",
         quietEnd: cfg.quietEnd || "07:30",
@@ -3787,7 +3792,7 @@ async function _checkChuBuySignals(env, ctx) {
 }
 
 
-async function _detectCloseTechSignals(sym, market) {
+async function _detectCloseTechSignals(sym, market, opts = {}) {
   const cands = market === "TW" && !/\.TWO?$/.test(sym) ? [sym + ".TW", sym + ".TWO"] : [sym];
   let bars = null;
   for (const cSym of cands) {
@@ -3845,19 +3850,24 @@ async function _detectCloseTechSignals(sym, market) {
   const k9 = +kVal.toFixed(1), d9 = +dVal.toFixed(1);
   const pk9 = +prevK.toFixed(1), pd9 = +prevD.toFixed(1);
 
+  const chkMa20 = opts.ma20 !== false;
+  const chkMa60 = opts.ma60 !== false;
+  const chkKd = opts.dailyKd !== false;
   const signals = [];
-  if (ma20 && prevMa20) {
+  if (chkMa20 && ma20 && prevMa20) {
     if (prevClose >= prevMa20 && close < ma20) signals.push(`⚠️ 跌破月線(20MA ${ma20})`);
     else if (prevClose <= prevMa20 && close > ma20) signals.push(`✅ 站回月線(20MA ${ma20})`);
   }
-  if (ma60 && prevMa60) {
+  if (chkMa60 && ma60 && prevMa60) {
     if (prevClose >= prevMa60 && close < ma60) signals.push(`🚨 跌破季線(60MA ${ma60})`);
     else if (prevClose <= prevMa60 && close > ma60) signals.push(`🚀 站回季線(60MA ${ma60})`);
   }
-  if (pk9 <= pd9 && k9 > d9) {
-    signals.push(k9 <= 35 ? `✨ KD低檔黃金交叉(${k9}/${d9})` : `📈 KD黃金交叉(${k9}/${d9})`);
-  } else if (pk9 >= pd9 && k9 < d9) {
-    signals.push(k9 >= 70 ? `🔻 KD高檔死亡交叉(${k9}/${d9})` : `📉 KD死亡交叉(${k9}/${d9})`);
+  if (chkKd) {
+    if (pk9 <= pd9 && k9 > d9) {
+      signals.push(k9 <= 35 ? `✨ 日KD低檔黃金交叉(${k9}/${d9})` : `📈 日KD黃金交叉(${k9}/${d9})`);
+    } else if (pk9 >= pd9 && k9 < d9) {
+      signals.push(k9 >= 70 ? `🔻 日KD高檔死亡交叉(${k9}/${d9})` : `📉 日KD死亡交叉(${k9}/${d9})`);
+    }
   }
   return signals;
 }
@@ -3898,7 +3908,11 @@ async function _checkDailyCloseReport(env, ctx) {
   let cfg = null, cloud = null;
   try { cfg = JSON.parse(cfgRaw); cloud = JSON.parse(stateRaw); } catch (_) { return; }
   const wantDaily = cfg && cfg.dailyReport !== false;
-  const wantTech = cfg && cfg.techAlert !== false;
+  const legacyT = cfg && cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true;
+  const wantMa20 = cfg && (cfg.techMa20 !== undefined ? Boolean(cfg.techMa20) : legacyT);
+  const wantMa60 = cfg && (cfg.techMa60 !== undefined ? Boolean(cfg.techMa60) : legacyT);
+  const wantDailyKd = cfg && (cfg.techDailyKd !== undefined ? Boolean(cfg.techDailyKd) : legacyT);
+  const wantTech = wantMa20 || wantMa60 || wantDailyKd;
   if (!cfg || (!wantDaily && !wantTech)) return;
   if (!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
 
@@ -3913,7 +3927,7 @@ async function _checkDailyCloseReport(env, ctx) {
     wantTech
       ? Promise.all(list.slice(0, 12).map(async (s) => {
           const sym = String(s.symbol).trim().toUpperCase();
-          const sigs = await _detectCloseTechSignals(sym, targetMkt);
+          const sigs = await _detectCloseTechSignals(sym, targetMkt, { ma20: wantMa20, ma60: wantMa60, dailyKd: wantDailyKd });
           return sigs.length ? `• ${s.name && s.name !== sym ? s.name + " (" + sym + ")" : sym}：${sigs.join("、")}` : null;
         }))
       : Promise.resolve([])
@@ -4036,6 +4050,149 @@ async function _checkEconAlerts(env, ctx) {
   }
 }
 
+async function _detect60mKdSignal(sym, market, nowMs) {
+  const cands = market === "TW" && !/\.TWO?$/.test(sym) ? [sym + ".TW", sym + ".TWO"] : [sym];
+  let bars = null;
+  for (const cSym of cands) {
+    const r = await _fetchSafe(
+      "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(cSym) + "?interval=60m&range=1mo&_t=" + nowMs,
+      { headers: BASE_HEADERS },
+      3500
+    );
+    if (!r.ok || !r.text) continue;
+    try {
+      const r0 = ((JSON.parse(r.text).chart || {}).result || [])[0];
+      if (!r0 || !Array.isArray(r0.timestamp)) continue;
+      const q0 = ((r0.indicators || {}).quote || [])[0] || {};
+      const tmp = [];
+      for (let i = 0; i < r0.timestamp.length; i++) {
+        const cl = q0.close && q0.close[i];
+        if (typeof cl === "number" && !isNaN(cl) && cl > 0) {
+          const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
+          tmp.push({
+            ts: r0.timestamp[i],
+            h: Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl),
+            l: Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl),
+            c: cl
+          });
+        }
+      }
+      if (tmp.length >= 12) { bars = tmp; break; }
+    } catch (_) {}
+  }
+  if (!bars || bars.length < 12) return null;
+
+  // 若最後一根 60 分 K 尚未收盤（開棒距今未滿 55 分鐘），改檢查剛收盤的前一根，避免盤中假交叉
+  let endIdx = bars.length - 1;
+  if ((nowMs / 1000 - bars[endIdx].ts) < 3300 && endIdx >= 11) {
+    endIdx = bars.length - 2;
+  }
+  const barTs = bars[endIdx].ts;
+  // 僅針對最近 3 小時內收盤的 60 分 K 發出即時通知，避免休市舊訊號
+  if ((nowMs / 1000 - barTs) > 10800) return null;
+
+  let kVal = 50, dVal = 50, prevK = 50, prevD = 50;
+  for (let ki = 0; ki <= endIdx; ki++) {
+    const st = Math.max(0, ki - 8);
+    let hi9 = -1e9, lo9 = 1e9;
+    for (let kj = st; kj <= ki; kj++) {
+      if (bars[kj].h > hi9) hi9 = bars[kj].h;
+      if (bars[kj].l < lo9) lo9 = bars[kj].l;
+    }
+    const rsv = hi9 > lo9 ? ((bars[ki].c - lo9) / (hi9 - lo9)) * 100 : 50;
+    if (ki === endIdx) { prevK = kVal; prevD = dVal; }
+    kVal = (2 / 3) * kVal + (1 / 3) * rsv;
+    dVal = (2 / 3) * dVal + (1 / 3) * kVal;
+  }
+  const k9 = +kVal.toFixed(1), d9 = +dVal.toFixed(1);
+  const pk9 = +prevK.toFixed(1), pd9 = +prevD.toFixed(1);
+  const price = +bars[endIdx].c.toFixed(2);
+
+  if (pk9 <= pd9 && k9 > d9) {
+    return { barTs, price, label: k9 <= 35 ? `✨ 60分KD低檔黃金交叉(${k9}/${d9})` : `📈 60分KD黃金交叉(${k9}/${d9})` };
+  }
+  if (pk9 >= pd9 && k9 < d9) {
+    return { barTs, price, label: k9 >= 70 ? `🔻 60分KD高檔死亡交叉(${k9}/${d9})` : `📉 60分KD死亡交叉(${k9}/${d9})` };
+  }
+  return null;
+}
+
+async function _checkKd60mAlerts(env, ctx) {
+  if (!env || !env.STOCK_KV) return;
+  const nowMs = Date.now();
+  const mf = _getMarketSessionFlags(false);
+  if (!mf.isTwOpen && !mf.isUsRegularOpen) return;
+
+  // 每 15 分鐘巡檢一次即可捕捉剛收盤的 60 分 K（節省免費子請求與 CPU）
+  const curMin = new Date(nowMs).getUTCMinutes();
+  if (curMin % 15 >= 5) return;
+
+  const [cfgRaw, stateRaw, alertedRaw] = await Promise.all([
+    env.STOCK_KV.get("v11_alert_cfg"),
+    env.STOCK_KV.get("v11_cloud_state"),
+    env.STOCK_KV.get("v11_kd60_alerted")
+  ]);
+  if (!cfgRaw || !stateRaw) return;
+  let cfg = null, cloud = null;
+  try { cfg = JSON.parse(cfgRaw); cloud = JSON.parse(stateRaw); } catch (_) { return; }
+  const wantKd60 = cfg && (cfg.techKd60m !== undefined ? Boolean(cfg.techKd60m) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true));
+  if (!wantKd60) return;
+  if (!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
+
+  // 夜間靜音時段跳過 60 分 KD 通知
+  if (cfg.quietEnabled) {
+    const twNow = new Date(nowMs + 8 * 3600000);
+    const cm = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+    const toM = (str, def) => { const m = String(str || "").match(/^(\d{2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : def; };
+    const sM = toM(cfg.quietStart, 30), eM = toM(cfg.quietEnd, 450);
+    const inQ = sM <= eM ? (cm >= sM && cm <= eM) : (cm >= sM || cm <= eM);
+    if (inQ) return;
+  }
+
+  const list = (Array.isArray(cloud.stocks) ? cloud.stocks : []).filter((s) => {
+    if (!s || !s.symbol) return false;
+    if (s.market === "TW") return mf.isTwOpen;
+    if (s.market === "US") return mf.isUsRegularOpen;
+    return false;
+  }).slice(0, 12);
+  if (!list.length) return;
+
+  let alertedMap = {};
+  try { if (alertedRaw) alertedMap = JSON.parse(alertedRaw) || {}; } catch (_) {}
+  const cutoff = Math.floor(nowMs / 1000) - 3 * 86400;
+  for (const k of Object.keys(alertedMap)) {
+    if (!(Number(alertedMap[k]) > cutoff)) delete alertedMap[k];
+  }
+
+  const hits = [];
+  const results = await Promise.all(list.map(async (s) => {
+    const sym = String(s.symbol).trim().toUpperCase();
+    const sig = await _detect60mKdSignal(sym, s.market, nowMs);
+    return sig ? { s, sym, sig } : null;
+  }));
+
+  let mapDirty = false;
+  for (const r of results) {
+    if (!r) continue;
+    const dedupKey = `${r.sym}:${r.sig.barTs}`;
+    if (alertedMap[dedupKey]) continue;
+    alertedMap[dedupKey] = r.sig.barTs;
+    mapDirty = true;
+    const cur = r.s.market === "US" ? "$" : "";
+    const nm = r.s.name && r.s.name !== r.sym ? `${r.s.name} (${r.sym})` : r.sym;
+    hits.push(`• ${nm} ${cur}${r.sig.price}｜${r.sig.label}`);
+  }
+  if (!hits.length) return;
+
+  const twNow = new Date(nowMs + 8 * 3600000);
+  const hhmm = String(twNow.getUTCHours()).padStart(2, "0") + ":" + String(twNow.getUTCMinutes()).padStart(2, "0");
+  const msg = `⏱️【60分K KD 交叉快訊 ${hhmm}】\n` + hits.join("\n");
+  const sent = await _sendPushNotification(cfg, msg);
+  if (sent.some((x) => x.ok) && mapDirty) {
+    await env.STOCK_KV.put("v11_kd60_alerted", JSON.stringify(alertedMap));
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     try {
@@ -4056,6 +4213,7 @@ export default {
       (async () => {
         await _checkPriceAlerts(env, ctx);
         await _checkEconAlerts(env, ctx);
+        await _checkKd60mAlerts(env, ctx);
         await _checkDailyCloseReport(env, ctx);
         await _checkChuBuySignals(env, ctx);
       })()

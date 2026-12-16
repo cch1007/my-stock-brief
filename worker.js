@@ -1396,9 +1396,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     if (!cur) {
       q[sym] = cq;
     } else if (cur.twSrc === "twse") {
-      // 若證交所 MIS 該瞬間無成交價 z（僅委買委賣），或鉅亨網成交時間明確更新（>15 秒），才用鉅亨網；否則保留證交所官方即時成交價
+      // v4.26 防閃崩回跳鎖：證交所 MIS 瞬間無成交價 z（僅委買委賣）時，僅在鉅亨網同樣新鮮（落後 <= 15 秒）才補位；若鉅亨網已延遲卡舊價，絕不覆蓋證交所即時委買委賣
       const cnyesMuchNewer = cq.mktTs > 0 && cur.mktTs > 0 && (cq.mktTs - cur.mktTs) > 15;
-      if (!cur._hasTrade || cnyesMuchNewer) q[sym] = cq;
+      const cnyesNotStale = !(cq.mktTs > 0 && cur.mktTs > 0 && (cur.mktTs - cq.mktTs) > 15);
+      if ((!cur._hasTrade && cnyesNotStale) || cnyesMuchNewer) q[sym] = cq;
     }
   });
   Object.keys(q).forEach((sym) => { if (q[sym] && "_hasTrade" in q[sym]) delete q[sym]._hasTrade; });
@@ -2388,7 +2389,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.25",
+      service: "每日股市&ETF Cloudflare Worker v4.26",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

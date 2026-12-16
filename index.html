@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.29</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.30</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2720,15 +2720,20 @@
       stocks.forEach((stk) => {
         const q = quotes[stk.symbol] || quotes[`${stk.symbol}.TW`];
         if (q && typeof q.price === "number" && q.price > 0) {
-          // 雙重單調時間鎖：優先比對交易所真實成交時間 (mktTs)，再比對抓取時間 (fetchedAt)，徹底杜絕延遲舊價覆蓋
-          if (typeof q.mktTs === "number" && q.mktTs > 0 && typeof stk._mktTs === "number" && q.mktTs < stk._mktTs) {
+          // v18.30 智慧時間鎖：僅在 20 秒內且同來源時攔截亂序舊包，避免切換報價源或跨裝置同步後鎖死卡價
+          const nowApplyMs = Date.now();
+          const lockFresh = typeof stk._localAppliedAt === "number" && (nowApplyMs - stk._localAppliedAt) < 20000;
+          const sameSrc = !q.twSrc || !stk._twSrc || q.twSrc === stk._twSrc;
+          if (lockFresh && sameSrc && typeof q.mktTs === "number" && q.mktTs > 0 && typeof stk._mktTs === "number" && q.mktTs < stk._mktTs) {
             return;
           }
-          if (typeof q.fetchedAt === "number" && q.fetchedAt > 0 && typeof stk._fetchedAt === "number" && q.fetchedAt < stk._fetchedAt) {
+          if (lockFresh && typeof q.fetchedAt === "number" && q.fetchedAt > 0 && typeof stk._fetchedAt === "number" && q.fetchedAt < stk._fetchedAt) {
             return;
           }
           if (typeof q.mktTs === "number" && q.mktTs > 0) stk._mktTs = q.mktTs;
           if (typeof q.fetchedAt === "number" && q.fetchedAt > 0) stk._fetchedAt = q.fetchedAt;
+          if (q.twSrc) stk._twSrc = q.twSrc;
+          stk._localAppliedAt = nowApplyMs;
           stk.price = Number(q.price.toFixed(2));
           stk.change = typeof q.change === "number" ? Number(q.change.toFixed(2)) : 0;
           stk.pct = typeof q.pct === "number" ? Number(q.pct.toFixed(2)) : 0;
@@ -3629,7 +3634,10 @@
           refreshIcons();
         },
         exportState: () => ({
-          stocks: stocks.map((s) => ({ ...s })),
+          stocks: stocks.map((s) => {
+            const { _mktTs, _fetchedAt, _localAppliedAt, _twSrc, ...clean } = s;
+            return clean;
+          }),
           customCalendar: calendarEvents.filter((ev) => ev && (ev.isCustom || String(ev.id || "").startsWith("cal-usr-"))).slice(0, 80),
           deletedSymbols: { ...deletedSymbolsMap },
           deletedCalIds: { ...deletedCalIdsMap }
@@ -3648,10 +3656,11 @@
             const liveBySym = new Map(stocks.map((s) => [String(s.symbol).toUpperCase(), s]));
             stocks = st.stocks.filter((s) => s && s.symbol).slice(0, 60).map((s) => {
               const cur = liveBySym.get(String(s.symbol).toUpperCase());
+              const { _mktTs, _fetchedAt, _localAppliedAt, _twSrc, ...safeS } = s;
               if (cur && Number(cur.price) > 0) {
-                return { ...cur, ...s, price: cur.price, change: cur.change, pct: cur.pct, updatedAt: cur.updatedAt, preMarket: cur.preMarket, postMarket: cur.postMarket, isExt: cur.isExt, regPrice: cur.regPrice, regChange: cur.regChange, regPct: cur.regPct };
+                return { ...cur, ...safeS, price: cur.price, change: cur.change, pct: cur.pct, updatedAt: cur.updatedAt, preMarket: cur.preMarket, postMarket: cur.postMarket, isExt: cur.isExt, regPrice: cur.regPrice, regChange: cur.regChange, regPct: cur.regPct, _mktTs: cur._mktTs, _fetchedAt: cur._fetchedAt, _localAppliedAt: cur._localAppliedAt, _twSrc: cur._twSrc };
               }
-              return { ...s };
+              return { ...safeS };
             });
             safeSave(STORAGE_KEYS.stocks, stocks);
             renderStocks();

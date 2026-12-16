@@ -957,9 +957,17 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       }
     });
   } else if (lane === "watchlist") {
-    // 專線 2（方案 B 極速版）：台股自選純走鉅亨網單一批次（5s 極速、0 消耗富果額度），美股純走 Yahoo
+    // 專線 2（v4.25 雙源競速防卡價版）：台股自選同時並行查「證交所官方即時 MIS」＋「鉅亨網」，擇新取用（0 消耗富果額度，徹底根治鉅亨網盤中卡價）
     if (mf.isTwOpen && tw.length) {
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
+      const twCh = [];
+      tw.forEach((s) => twCh.push("tse_" + s + ".tw", "otc_" + s + ".tw"));
+      reqs.push({
+        url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + encodeURIComponent(twCh.join("|")) + "&json=1&delay=0&_=" + Date.now(),
+        opts: { headers: BASE_HEADERS },
+        timeoutMs: 2200
+      });
+      tags.push({ t: "TWSE_BATCH" });
     }
     us.forEach((s) => {
       if (s === "^TWII" || s === "^KS11" || s === "TXF" || s === "BTC-USD" || s === "TWD=X" || s === "^TNX" || s === "^VIX" || /\.TWO?$/.test(s)) return;
@@ -1133,6 +1141,39 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             fetchedAt: Date.now()
           };
         }
+      } else if (tg.t === "TWSE_BATCH") {
+        if (!resItem.ok || !txt) continue;
+        (JSON.parse(txt).msgArray || []).forEach((it) => {
+          const sym = String(it.c || "").trim().toUpperCase();
+          if (!sym) return;
+          const pv = _num(it.y);
+          const tradeP = _num(it.z);
+          const hasTrade = !isNaN(tradeP) && tradeP > 0;
+          let pr = hasTrade ? tradeP : NaN;
+          if (!hasTrade && it.b) pr = _num(String(it.b).split("_")[0]);
+          if ((isNaN(pr) || pr <= 0) && it.a) pr = _num(String(it.a).split("_")[0]);
+          if ((isNaN(pr) || pr <= 0) && !isNaN(pv) && pv > 0) pr = pv;
+          if (!isNaN(pr) && pr > 0) {
+            const chg = !isNaN(pv) && pv > 0 ? +(pr - pv).toFixed(2) : 0;
+            const pct = !isNaN(pv) && pv > 0 ? +((chg / pv) * 100).toFixed(2) : 0;
+            const rawTlong = _num(it.tlong);
+            const mktTs = (!isNaN(rawTlong) && rawTlong > 1e12) ? Math.floor(rawTlong / 1000) : 0;
+            // 若已有同檔且有真實成交價 z，不讓無成交價覆蓋
+            if (!q[sym] || hasTrade) {
+              q[sym] = {
+                price: +pr.toFixed(2),
+                change: chg,
+                pct,
+                high: _num(it.h) || +pr.toFixed(2),
+                low: _num(it.l) || +pr.toFixed(2),
+                twSrc: "twse",
+                _hasTrade: hasTrade,
+                mktTs,
+                fetchedAt: Date.now()
+              };
+            }
+          }
+        });
       } else if (tg.t === "KR") {
         if (!txt) continue;
         const kd = (JSON.parse(txt).datas || [])[0];
@@ -1349,8 +1390,18 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
 
   // 合併鉅亨網結果（僅填入尚未有富果價的項目）
   Object.keys(cnyesQ).forEach((sym) => {
-    if (!q[sym] && cnyesQ[sym] && cnyesQ[sym].price > 0) q[sym] = cnyesQ[sym];
+    const cq = cnyesQ[sym];
+    if (!cq || !(cq.price > 0)) return;
+    const cur = q[sym];
+    if (!cur) {
+      q[sym] = cq;
+    } else if (cur.twSrc === "twse") {
+      // 若證交所 MIS 該瞬間無成交價 z（僅委買委賣），或鉅亨網成交時間明確更新（>15 秒），才用鉅亨網；否則保留證交所官方即時成交價
+      const cnyesMuchNewer = cq.mktTs > 0 && cur.mktTs > 0 && (cq.mktTs - cur.mktTs) > 15;
+      if (!cur._hasTrade || cnyesMuchNewer) q[sym] = cq;
+    }
   });
+  Object.keys(q).forEach((sym) => { if (q[sym] && "_hasTrade" in q[sym]) delete q[sym]._hasTrade; });
 
   // v4.7：美股盤前／盤後 Nasdaq 官方 API 備援（當 Yahoo 未回傳 extPrice 時自動補齊）
   if (liveFlags.usSession !== "regular" && usEquitySyms.length) {
@@ -2337,7 +2388,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.24",
+      service: "每日股市&ETF Cloudflare Worker v4.25",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

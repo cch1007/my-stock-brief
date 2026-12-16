@@ -1020,12 +1020,24 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tags.push({ t: "TWSE_BATCH" });
 
       if (canUseFugle) {
-        // v4.29 1/2 富果 ＋ 1/2 證交所對半輪流分流：每 10 秒窗口僅對一半台股自選（上限 4 檔）呼叫富果，另一半走證交所 MIS，交替輪換
-        // 4 檔自選僅耗 12 次/分（＋大盤 24 次/分＝36 次/分），6 檔僅耗 42 次/分，兼顧零延遲與充足額度餘裕
-        const pool = tw.slice(0, 8);
-        const half = Math.ceil(pool.length / 2);
-        const phase = Math.floor(Date.now() / 10000) % 2;
-        const fugleBatch = phase === 0 ? pool.slice(0, half) : pool.slice(half);
+        // v4.33 精準分流：台股自選「ETF（00 開頭）」走富果極速報價，「個股」純走證交所 MIS（0 耗富果額度），漏值皆由 Yahoo Finance .TW/.TWO 備援
+        // 額度自適應保護：<=2 檔 ETF 每 5 秒直連（4s TTL）；3~4 檔 ETF 8 秒微快取（每 10 秒全數直連）；>=5 檔 ETF 前 8 檔對半輪流（8s TTL），全程守住 60 次/分上限
+        const twEtfs = tw.filter((s) => /^00/.test(s));
+        let fugleBatch = [];
+        let fugleTtlSec = 8;
+        if (twEtfs.length <= 2) {
+          fugleBatch = twEtfs;
+          fugleTtlSec = 4;
+        } else if (twEtfs.length <= 4) {
+          fugleBatch = twEtfs;
+          fugleTtlSec = 8;
+        } else {
+          const pool = twEtfs.slice(0, 8);
+          const half = Math.ceil(pool.length / 2);
+          const phase = Math.floor(Date.now() / 10000) % 2;
+          fugleBatch = phase === 0 ? pool.slice(0, half) : pool.slice(half);
+          fugleTtlSec = 8;
+        }
         fugleBatch.forEach((s) => {
           const cachedF = _memGet("fugle:wl:" + s);
           if (cachedF && !bypassCache && !forceAll) {
@@ -1036,7 +1048,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
               timeoutMs: 2400
             });
-            tags.push({ t: "FUGLE_STK", key: s, isWatchlist: true });
+            tags.push({ t: "FUGLE_STK", key: s, isWatchlist: true, ttlSec: fugleTtlSec });
           }
         });
       }
@@ -1196,7 +1208,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             mktTs: _parseFugleTs(fj),
             fetchedAt: Date.now()
           };
-          if (tg.isWatchlist) _memSet("fugle:wl:" + tg.key, q[tg.key], 8);
+          if (tg.isWatchlist) _memSet("fugle:wl:" + tg.key, q[tg.key], tg.ttlSec || 8);
         }
       } else if (tg.t === "FUGLE_TXF") {
         if (resItem.status === 429) { _fugleSkipUntil = Date.now() + 60000; continue; }
@@ -1243,7 +1255,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           let pr = hasTrade ? tradeP : NaN;
           if (!hasTrade && it.b) pr = _num(String(it.b).split("_")[0]);
           if ((isNaN(pr) || pr <= 0) && it.a) pr = _num(String(it.a).split("_")[0]);
-          // v4.31：盤中若 z/b/a 皆空（空包或無委買賣），不退回昨收 pv，交由 Yahoo Finance 第 3 層備援補即時價
+          // v4.33：盤中若 z/b/a 皆空（空包或無委買賣），不退回昨收 pv，交由 Yahoo Finance 第 3 層備援補即時價
           if ((isNaN(pr) || pr <= 0) && !mf.isTwOpen && !isNaN(pv) && pv > 0) pr = pv;
           if (!isNaN(pr) && pr > 0) {
             const chg = !isNaN(pv) && pv > 0 ? +(pr - pv).toFixed(2) : 0;
@@ -1667,7 +1679,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
-  // v4.31 台股第 3 層備援（Yahoo Finance .TW / .TWO）：僅當富果與證交所 MIS 雙雙逾時或漏值時才動態觸發，平常 0 耗請求，且絕不回退鉅亨網
+  // v4.33 台股第 3 層備援（Yahoo Finance .TW / .TWO）：僅當富果與證交所 MIS 雙雙逾時或漏值時才動態觸發，平常 0 耗請求，且絕不回退鉅亨網
   if (mf.isTwOpen && lane === "watchlist" && tw.length) {
     const missingTwYahoo = tw.filter((s) => !q[s] || !(q[s].price > 0)).slice(0, 12);
     if (missingTwYahoo.length) {
@@ -2547,7 +2559,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.31",
+      service: "每日股市&ETF Cloudflare Worker v4.33",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -2937,22 +2949,35 @@ function _mergeCloudState(cloudObj, incomingObj) {
 
   const mergedStocks = [];
   for (const [sym, stk] of stockMap.entries()) {
-    const delTs = deletedSymbols[sym] || 0;
+    // v4.33：雙向墓碑聯動，避免自選股與 ETF 收藏互相復活已刪除標的
+    const delTs = Math.max(deletedSymbols[sym] || 0, deletedEtfs[sym] || 0);
     const cfgTs = Number(stk._cfgUpdatedAt) || 0;
-    if (delTs > 0 && delTs > cfgTs) continue;
-    if (delTs > 0 && cfgTs >= delTs) delete deletedSymbols[sym];
+    if (delTs > 0 && delTs > cfgTs) {
+      deletedSymbols[sym] = Math.max(deletedSymbols[sym] || 0, delTs);
+      continue;
+    }
+    if (delTs > 0 && cfgTs >= delTs) {
+      delete deletedSymbols[sym];
+      delete deletedEtfs[sym];
+    }
     mergedStocks.push(stk);
   }
 
-  // 2. ETF 自選清單合併
+  // 2. ETF 自選清單合併（同樣受 deletedSymbols 墓碑保護）
   const etfSet = new Set();
   for (const code of [...(Array.isArray(c.etfWatchlist) ? c.etfWatchlist : []), ...(Array.isArray(inc.etfWatchlist) ? inc.etfWatchlist : [])]) {
     const k = String(code || "").trim().toUpperCase();
     if (!k) continue;
-    const delTs = deletedEtfs[k] || 0;
+    const delTs = Math.max(deletedEtfs[k] || 0, deletedSymbols[k] || 0);
     const addTs = etfAddedAt[k] || 0;
-    if (delTs > 0 && delTs > addTs) continue;
-    if (delTs > 0 && addTs >= delTs) delete deletedEtfs[k];
+    if (delTs > 0 && delTs > addTs) {
+      deletedEtfs[k] = Math.max(deletedEtfs[k] || 0, delTs);
+      continue;
+    }
+    if (delTs > 0 && addTs >= delTs) {
+      delete deletedEtfs[k];
+      delete deletedSymbols[k];
+    }
     etfSet.add(k);
   }
 

@@ -2337,7 +2337,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.23",
+      service: "每日股市&ETF Cloudflare Worker v4.24",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -2843,23 +2843,76 @@ async function _handlePost(request, env, ctx) {
     }
 
     if (mode === "alert_config") {
-      const dw = String(body.discordWebhook || "").trim();
-      const tt = String(body.telegramToken || "").trim();
-      const tc = String(body.telegramChatId || "").trim();
+      let existingCfg = {};
+      try {
+        const rawC = await env.STOCK_KV.get("v11_alert_cfg");
+        if (rawC) existingCfg = JSON.parse(rawC) || {};
+      } catch (_) {}
+      const clearAll = Boolean(body.clearChannels);
+      const dwIn = String(body.discordWebhook || "").trim();
+      const ttIn = String(body.telegramToken || "").trim();
+      const tcIn = String(body.telegramChatId || "").trim();
+      const dw = clearAll ? "" : (dwIn || existingCfg.discordWebhook || "");
+      const tt = clearAll ? "" : (ttIn || existingCfg.telegramToken || "");
+      const tc = clearAll ? "" : (tcIn || existingCfg.telegramChatId || "");
+      const cdMinRaw = Number(body.cooldownMin);
+      const cooldownMin = (Number.isFinite(cdMinRaw) && cdMinRaw >= 5 && cdMinRaw <= 1440)
+        ? Math.round(cdMinRaw)
+        : (Number(existingCfg.cooldownMin) || 60);
+
       if (dw && !/^https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+$/.test(dw)) {
         return _jsonResponse({ ok: false, error: "invalid_discord_webhook" });
       }
-      if ((tt || tc) && (!/^\d{6,15}:[A-Za-z0-9_-]{20,60}$/.test(tt) || !/^-?\d{5,20}$/.test(tc))) {
+      if ((ttIn || tcIn) && (!/^\d{6,15}:[A-Za-z0-9_-]{20,60}$/.test(tt) || !/^-?\d{5,20}$/.test(tc))) {
         return _jsonResponse({ ok: false, error: "invalid_telegram_config" });
       }
-      await env.STOCK_KV.put("v11_alert_cfg", JSON.stringify({ discordWebhook: dw, telegramToken: tt, telegramChatId: tc }));
-      return _jsonResponse({ ok: true, hasDiscord: !!dw, hasTelegram: !!(tt && tc) });
+      await env.STOCK_KV.put("v11_alert_cfg", JSON.stringify({ discordWebhook: dw, telegramToken: tt, telegramChatId: tc, cooldownMin }));
+      return _jsonResponse({ ok: true, hasDiscord: !!dw, hasTelegram: !!(tt && tc), cooldownMin });
+    }
+
+    if (mode === "alert_status") {
+      const [cfgRaw, stateRaw, cronRaw] = await Promise.all([
+        env.STOCK_KV.get("v11_alert_cfg"),
+        env.STOCK_KV.get("v11_cloud_state"),
+        env.STOCK_KV.get("v11_cron_status")
+      ]);
+      let cfg = {}, cloud = {}, cronStatus = null;
+      try { if (cfgRaw) cfg = JSON.parse(cfgRaw) || {}; } catch (_) {}
+      try { if (stateRaw) cloud = JSON.parse(stateRaw) || {}; } catch (_) {}
+      try { if (cronRaw) cronStatus = JSON.parse(cronRaw) || null; } catch (_) {}
+      const stocks = Array.isArray(cloud.stocks) ? cloud.stocks : [];
+      const monitored = stocks
+        .filter((s) => s && s.symbol && (Number(s.targetPrice) > 0 || Number(s.stopPrice) > 0))
+        .map((s) => ({
+          symbol: String(s.symbol).toUpperCase(),
+          name: s.name || s.symbol,
+          market: s.market || "TW",
+          targetPrice: Number(s.targetPrice) || 0,
+          stopPrice: Number(s.stopPrice) || 0
+        }));
+      const rawChat = String(cfg.telegramChatId || "");
+      const maskedChatId = rawChat.length > 4 ? (rawChat.slice(0, 2) + "***" + rawChat.slice(-2)) : (rawChat ? "***" : "");
+      return _jsonResponse({
+        ok: true,
+        hasDiscord: !!cfg.discordWebhook,
+        hasTelegram: !!(cfg.telegramToken && cfg.telegramChatId),
+        maskedChatId,
+        cooldownMin: Number(cfg.cooldownMin) || 60,
+        monitoredCount: monitored.length,
+        monitoredStocks: monitored,
+        cronStatus
+      });
+    }
+
+    if (mode === "run_price_alert_now") {
+      const runRes = await _checkPriceAlerts(env, ctx, { force: true, bypassCooldown: Boolean(body.bypassCooldown), source: "manual" });
+      return _jsonResponse(runRes);
     }
 
     if (mode === "test_alert") {
       const cfgRaw = await env.STOCK_KV.get("v11_alert_cfg");
       const cfg = cfgRaw ? JSON.parse(cfgRaw) : {};
-      const res = await _sendPushNotification(cfg, "🔔【每日股市&ETF 測試推播】Cloudflare Workers 連線成功！開盤期間將自動監控你的到價／停損警示。");
+      const res = await _sendPushNotification(cfg, "🔔【每日股市&ETF 測試推播】Cloudflare Workers 連線成功！離線關掉網頁後，系統每 5 分鐘將自動巡檢你的目標價與停損價並推播通知。");
       if (!res.length) return _jsonResponse({ ok: false, error: "no_channel_configured" });
       return _jsonResponse({ ok: res.some((x) => x.ok), results: res });
     }
@@ -2883,70 +2936,131 @@ async function _handlePost(request, env, ctx) {
 
 // ==================== Cron 排程：盤中到價推播 ＋ 盤後朱家泓每日掃描 ====================
 
-async function _checkPriceAlerts(env, ctx) {
-  if (!env || !env.STOCK_KV) return;
+async function _checkPriceAlerts(env, ctx, opts = {}) {
+  const nowIso = new Date().toISOString();
+  if (!env || !env.STOCK_KV) return { ok: false, error: "kv_not_bound" };
+  const force = Boolean(opts.force);
+  const bypassCooldown = Boolean(opts.bypassCooldown);
+  const source = opts.source || "cron";
   const mf = _getMarketSessionFlags(false);
-  if (!mf.isTwOpen && !mf.isUsRegularOpen && !mf.isUsExtOpen) return;
 
-  const [cfgRaw, stateRaw] = await Promise.all([
+  const [cfgRaw, stateRaw, prevCronRaw] = await Promise.all([
     env.STOCK_KV.get("v11_alert_cfg"),
-    env.STOCK_KV.get("v11_cloud_state")
+    env.STOCK_KV.get("v11_cloud_state"),
+    env.STOCK_KV.get("v11_cron_status")
   ]);
-  if (!cfgRaw || !stateRaw) return;
+  let prevCron = {};
+  try { if (prevCronRaw) prevCron = JSON.parse(prevCronRaw) || {}; } catch (_) {}
+
+  const saveCronStatus = async (checkedCount, triggeredAlerts) => {
+    const prevRec = Array.isArray(prevCron.recentAlerts) ? prevCron.recentAlerts : [];
+    const nextRec = triggeredAlerts.length
+      ? [...triggeredAlerts.map((text) => ({ at: nowIso, text })), ...prevRec].slice(0, 10)
+      : prevRec;
+    const statusObj = {
+      lastRunAt: nowIso,
+      source,
+      twOpen: !!mf.isTwOpen,
+      usOpen: !!mf.isUsRegularOpen,
+      usExtOpen: !!mf.isUsExtOpen,
+      checkedCount,
+      triggeredCount: triggeredAlerts.length,
+      lastTriggeredAt: triggeredAlerts.length ? nowIso : (prevCron.lastTriggeredAt || ""),
+      recentAlerts: nextRec
+    };
+    try { await env.STOCK_KV.put("v11_cron_status", JSON.stringify(statusObj)); } catch (_) {}
+    return statusObj;
+  };
+
+  if (!cfgRaw || !stateRaw) {
+    await saveCronStatus(0, []);
+    return { ok: false, error: !cfgRaw ? "no_channel_configured" : "no_cloud_state" };
+  }
 
   let cfg = null, cloud = null;
-  try { cfg = JSON.parse(cfgRaw); cloud = JSON.parse(stateRaw); } catch (_) { return; }
+  try { cfg = JSON.parse(cfgRaw); cloud = JSON.parse(stateRaw); } catch (_) {
+    await saveCronStatus(0, []);
+    return { ok: false, error: "invalid_kv_state" };
+  }
+  const hasChannel = !!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId));
   const stocks = Array.isArray(cloud.stocks) ? cloud.stocks : [];
   const twSyms = [], usSyms = [];
   stocks.forEach((s) => {
     const sym = String(s.symbol || "").trim().toUpperCase();
     const hasRule = Number(s.targetPrice) > 0 || Number(s.stopPrice) > 0;
     if (!sym || !hasRule) return;
-    if (s.market === "TW" && mf.isTwOpen) twSyms.push(sym);
-    else if (s.market === "US") {
-      if (mf.isUsExtOpen) usSyms.push(sym);
+    const isCrypto = /-USD$/.test(sym);
+    if (s.market === "TW") {
+      if (force || mf.isTwOpen) twSyms.push(sym);
+    } else {
+      if (force || isCrypto || mf.isUsRegularOpen || mf.isUsExtOpen) usSyms.push(sym);
     }
   });
-  if (!twSyms.length && !usSyms.length) return;
 
+  if (!twSyms.length && !usSyms.length) {
+    await saveCronStatus(0, []);
+    return { ok: true, checkedCount: 0, triggeredCount: 0, alerts: [], checkedAt: nowIso, note: "no_active_market_or_rules" };
+  }
+
+  // v4.24：修正傳入 env，讓 Cron 背景巡檢也能使用 FUGLE_API_KEY 與 FINNHUB_API_KEY 即時報價
   const qParams = new URLSearchParams({ tw: twSyms.join(","), us: usSyms.join(","), nocache: "1" });
-  const qResp = await _handleQuotesAndFull(qParams, "", ctx);
+  const qResp = await _handleQuotesAndFull(qParams, "", ctx, env);
   const resObj = await qResp.json();
   const quotes = resObj && resObj.quotes ? resObj.quotes : {};
 
   let coolMap = {};
   try { coolMap = JSON.parse((await env.STOCK_KV.get("v11_alert_cooldown")) || "{}"); } catch (_) {}
-  const nowMs = Date.now(), alerts = [];
+  const cooldownMs = Math.max(5, Number(cfg.cooldownMin) || 60) * 60000;
+  const nowMs = Date.now();
+  const alerts = [];
+  const skippedByCooldown = [];
 
   stocks.forEach((s) => {
     const sym = String(s.symbol || "").trim().toUpperCase();
     const q = quotes[sym];
     if (!q || typeof q.price !== "number" || q.price <= 0) return;
-    const activePrice = !mf.isUsRegularOpen && typeof q.extPrice === "number" && q.extPrice > 0 ? q.extPrice : q.price;
-    const tag = !mf.isUsRegularOpen && typeof q.extPrice === "number" && q.extPrice > 0 ? "（" + (q.extLabel || "盤後") + "）" : "";
+    const isUsLike = s.market === "US" || /-USD$/.test(sym);
+    const activePrice = isUsLike && !mf.isUsRegularOpen && typeof q.extPrice === "number" && q.extPrice > 0 ? q.extPrice : q.price;
+    const tag = isUsLike && !mf.isUsRegularOpen && typeof q.extPrice === "number" && q.extPrice > 0 ? "（" + (q.extLabel || "盤後") + "）" : "";
     const tp = Number(s.targetPrice) || 0, sp = Number(s.stopPrice) || 0;
-    const cur = s.market === "US" ? "$" : "";
+    const cur = isUsLike ? "$" : "";
 
     if (tp > 0 && activePrice >= tp) {
       const kH = sym + ":HIGH";
-      if (!coolMap[kH] || nowMs - coolMap[kH] > 3600000) {
+      if (bypassCooldown || !coolMap[kH] || nowMs - coolMap[kH] >= cooldownMs) {
         alerts.push("📈【達目標價】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≥ 目標 " + cur + tp);
         coolMap[kH] = nowMs;
+      } else {
+        skippedByCooldown.push(sym + " 達目標價（冷卻中）");
       }
     }
     if (sp > 0 && activePrice <= sp) {
       const kL = sym + ":LOW";
-      if (!coolMap[kL] || nowMs - coolMap[kL] > 3600000) {
+      if (bypassCooldown || !coolMap[kL] || nowMs - coolMap[kL] >= cooldownMs) {
         alerts.push("📉【觸及停損】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≤ 停損 " + cur + sp);
         coolMap[kL] = nowMs;
+      } else {
+        skippedByCooldown.push(sym + " 觸及停損（冷卻中）");
       }
     }
   });
 
-  if (alerts.length) {
+  let pushResults = [];
+  if (alerts.length && hasChannel) {
     await env.STOCK_KV.put("v11_alert_cooldown", JSON.stringify(coolMap));
-    await _sendPushNotification(cfg, "🚨 每日股市到價提醒\n" + alerts.join("\n"));
+    pushResults = await _sendPushNotification(cfg, "🚨 每日股市離線到價提醒\n" + alerts.join("\n"));
   }
+  const checkedCount = twSyms.length + usSyms.length;
+  await saveCronStatus(checkedCount, alerts);
+  return {
+    ok: true,
+    checkedCount,
+    triggeredCount: alerts.length,
+    alerts,
+    skippedByCooldown,
+    pushResults,
+    checkedAt: nowIso
+  };
 }
 
 async function _checkChuBuySignals(env, ctx) {

@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.28</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.29</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -778,23 +778,47 @@
           <div id="cloud-sync-msg" class="text-[11px] text-slate-500 dark:text-slate-400">尚未執行雲端同步</div>
         </div>
 
-        <!-- v11 背景到價推播通知 -->
+        <!-- v18.29 離線背景到價推播通知（Cloudflare Worker Cron 每 5 分鐘自動巡檢） -->
         <div class="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2.5">
-          <div class="text-xs font-bold text-amber-700 dark:text-amber-300">🔔 背景到價推播通知（Discord / Telegram）</div>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">設定完成並先按上方「上傳到雲端」後，將由 Cloudflare Worker 排程自動偵測：<br>• <code>checkPriceAlerts</code>：開盤觸價即自動推播。<br>• <code>checkChuBuySignals</code>：盤後自動掃描朱家泓多頭買進個股並推播推薦通知（假日略過，每日限推 1 次）。</p>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="text-xs font-bold text-amber-700 dark:text-amber-300">🔔 離線背景到價推播（Telegram / Discord・每 5 分鐘自動巡檢）</div>
+            <button id="btn-refresh-alert-status" type="button" class="px-2 py-1 rounded-md text-[11px] font-bold border border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 transition">🔍 檢查排程狀態</button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">綁定 Telegram 或 Discord 後，即使<strong>關閉瀏覽器或手機鎖屏</strong>，Cloudflare Worker 每 5 分鐘仍會自動檢查雲端自選股的目標價／停損價（支援台股盤中、美股盤中＋盤前盤後、BTC 24H），達標或觸損即刻推播通知；調整目標價後會透過上方「自動雙向同步」自動更新雲端監控清單。</p>
+          <div id="alert-cron-status" class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-amber-500/20 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+            <div>填妥上方同步金鑰後，點選「檢查排程狀態」可查看 Telegram 綁定、雲端監控標的與 Cron 上次巡檢時間。</div>
+          </div>
           <div class="space-y-2">
-            <input id="alert-discord-input" type="url" autocomplete="off" placeholder="Discord Webhook URL（https://discord.com/api/webhooks/...）" class="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="alert-tg-token-input" type="password" autocomplete="off" placeholder="Telegram Bot Token（選填）" class="px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
-              <input id="alert-tg-chat-input" type="text" autocomplete="off" placeholder="Telegram Chat ID（選填）" class="px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <input id="alert-tg-token-input" type="password" autocomplete="off" placeholder="Telegram Bot Token（留空不覆蓋既有設定）" class="px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <input id="alert-tg-chat-input" type="text" autocomplete="off" placeholder="Telegram Chat ID（純數字）" class="px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+              <input id="alert-discord-input" type="url" autocomplete="off" placeholder="Discord Webhook URL（選填，https://discord.com/api/webhooks/...）" class="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <select id="alert-cooldown-select" class="px-2.5 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <option value="15">冷卻 15 分鐘</option>
+                <option value="30">冷卻 30 分鐘</option>
+                <option value="60" selected>冷卻 60 分鐘</option>
+                <option value="180">冷卻 3 小時</option>
+              </select>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button id="btn-save-alert-cfg" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white transition">💾 儲存推播設定到雲端</button>
+              <button id="btn-save-alert-cfg" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white transition">💾 儲存推播設定</button>
               <button id="btn-test-alert" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 transition">🔔 發送測試推播</button>
-              <button id="btn-test-chu-alert" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-rose-500/40 text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 transition">🎯 測試朱家泓買進推播</button>
+              <button id="btn-run-price-alert" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 transition">⚡ 立即巡檢一次到價</button>
+              <button id="btn-test-chu-alert" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-rose-500/40 text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 transition">🎯 測試朱家泓推播</button>
             </div>
           </div>
-          <div id="alert-cfg-msg" class="text-[11px] text-slate-500 dark:text-slate-400">機密 Webhook 與 Token 只儲存於你的 Cloudflare Worker 後端，不會留在瀏覽器中。</div>
+          <details class="text-[11px] text-slate-500 dark:text-slate-400">
+            <summary class="cursor-pointer font-semibold text-amber-700 dark:text-amber-300 hover:underline select-none">📖 30 秒取得 Telegram Bot Token 與 Chat ID 步驟</summary>
+            <ol class="list-decimal list-inside mt-1.5 space-y-1 pl-1">
+              <li>打開 Telegram 搜尋 <code>@BotFather</code>，輸入 <code>/newbot</code> 依提示取名，複製回傳的 <strong>Bot Token</strong>。</li>
+              <li>點進你剛建立的 Bot 對話視窗，務必按一下 <strong>Start（開始）</strong>，Bot 才能主動傳訊給你。</li>
+              <li>在 Telegram 搜尋 <code>@userinfobot</code> 並按 Start，複製 <code>Id</code> 那串數字即為 <strong>Chat ID</strong>。</li>
+              <li>將兩者貼到上方並按「儲存推播設定」，再按「發送測試推播」確認手機收到通知即完成！</li>
+            </ol>
+          </details>
+          <div id="alert-cfg-msg" class="text-[11px] text-slate-500 dark:text-slate-400">機密 Token 與 Webhook 只加密儲存於你的 Cloudflare Worker KV，不會留在瀏覽器中。</div>
         </div>
 
         <!-- Interactive Lifecycle Test Controls -->
@@ -6071,7 +6095,62 @@
 
     const btnSaveAlert = document.getElementById('btn-save-alert-cfg');
     const btnTestAlert = document.getElementById('btn-test-alert');
+    const btnRunPriceAlert = document.getElementById('btn-run-price-alert');
+    const btnRefreshAlertStatus = document.getElementById('btn-refresh-alert-status');
+    const alertCronBox = document.getElementById('alert-cron-status');
+    const alertCooldownSel = document.getElementById('alert-cooldown-select');
     const alertMsg = document.getElementById('alert-cfg-msg');
+
+    async function refreshAlertCronStatus({ silent = false } = {}) {
+      if (!alertCronBox) return;
+      const sk = (keyInput ? keyInput.value : '').trim();
+      if (!state.gasUrl || sk.length < 4) {
+        if (!silent) alertCronBox.innerHTML = '<div class="text-amber-600 dark:text-amber-400">請先在上方填入至少 4 字元的同步金鑰，即可查詢離線推播與 Cron 狀態。</div>';
+        return;
+      }
+      if (!silent) alertCronBox.innerHTML = '<div class="text-slate-400">正在向 Cloudflare Worker 查詢排程狀態...</div>';
+      try {
+        const resp = await postToGas({ mode: 'alert_status', syncKey: sk });
+        if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '查詢失敗');
+        if (alertCooldownSel && resp.cooldownMin) {
+          const optVal = String(resp.cooldownMin);
+          if ([...alertCooldownSel.options].some((o) => o.value === optVal)) alertCooldownSel.value = optVal;
+        }
+        const tgBadge = resp.hasTelegram
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold">Telegram 已綁定${resp.maskedChatId ? ' (' + escEtf(resp.maskedChatId) + ')' : ''}</span>`
+          : '<span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-500">Telegram 未綁定</span>';
+        const dcBadge = resp.hasDiscord
+          ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold">Discord 已綁定</span>'
+          : '';
+        const monList = Array.isArray(resp.monitoredStocks) && resp.monitoredStocks.length
+          ? resp.monitoredStocks.map((m) => `${escEtf(m.symbol)}(${m.targetPrice ? '目標' + m.targetPrice : ''}${m.targetPrice && m.stopPrice ? '/' : ''}${m.stopPrice ? '停損' + m.stopPrice : ''})`).join('、')
+          : '尚無設定目標價／停損價的雲端自選股';
+        const cs = resp.cronStatus;
+        const cronLine = cs && cs.lastRunAt
+          ? `✅ 背景排程運作中｜上次巡檢：${new Date(cs.lastRunAt).toLocaleString('zh-TW')}（檢查 ${cs.checkedCount ?? 0} 檔・冷卻 ${resp.cooldownMin || 60} 分鐘）`
+          : '⏳ 尚未收到 Cron 巡檢紀錄（部署 wrangler.jsonc 後每 5 分鐘會自動寫入）';
+        const recHtml = cs && Array.isArray(cs.recentAlerts) && cs.recentAlerts.length
+          ? '<div class="pt-1 mt-1 border-t border-slate-200/70 dark:border-slate-800 space-y-0.5"><div class="font-bold text-slate-500 dark:text-slate-400">最近推播紀錄：</div>' +
+            cs.recentAlerts.slice(0, 3).map((r) => `<div class="truncate text-slate-600 dark:text-slate-300">• ${new Date(r.at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })} ${escEtf(r.text)}</div>`).join('') + '</div>'
+          : '';
+        alertCronBox.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5">${tgBadge}${dcBadge}</div>
+          <div class="text-slate-600 dark:text-slate-300"><strong>雲端監控（${resp.monitoredCount || 0} 檔）：</strong>${monList}</div>
+          <div class="text-slate-500 dark:text-slate-400">${cronLine}</div>
+          ${recHtml}`;
+      } catch (err) {
+        if (!silent) alertCronBox.innerHTML = `<div class="text-rose-500">狀態查詢失敗：${escEtf(err.message === 'invalid_sync_key' ? '同步金鑰不符' : err.message)}</div>`;
+      }
+    }
+
+    if (btnRefreshAlertStatus) {
+      btnRefreshAlertStatus.addEventListener('click', () => refreshAlertCronStatus({ silent: false }));
+    }
+    const openSyncBtnEl = document.getElementById('btn-open-sync');
+    if (openSyncBtnEl) {
+      openSyncBtnEl.addEventListener('click', () => { refreshAlertCronStatus({ silent: true }); });
+    }
+
     if (btnSaveAlert && alertMsg) {
       btnSaveAlert.addEventListener('click', async () => {
         const sk = (keyInput ? keyInput.value : '').trim();
@@ -6080,19 +6159,49 @@
         const dw = (document.getElementById('alert-discord-input')?.value || '').trim();
         const tt = (document.getElementById('alert-tg-token-input')?.value || '').trim();
         const tc = (document.getElementById('alert-tg-chat-input')?.value || '').trim();
+        const cdMin = Number(alertCooldownSel ? alertCooldownSel.value : 60) || 60;
         btnSaveAlert.disabled = true;
         alertMsg.textContent = '正在儲存推播設定到雲端...';
         try {
-          const resp = await postToGas({ mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc });
+          const resp = await postToGas({ mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc, cooldownMin: cdMin });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');
-          const chs = [resp.hasDiscord ? 'Discord' : '', resp.hasTelegram ? 'Telegram' : ''].filter(Boolean).join(' + ') || '已清空';
-          alertMsg.textContent = `推播通道已儲存於雲端（${chs}），背景排程將自動偵測到價並推播！`;
+          const chs = [resp.hasTelegram ? 'Telegram' : '', resp.hasDiscord ? 'Discord' : ''].filter(Boolean).join(' + ') || '尚未綁定';
+          alertMsg.textContent = `推播設定已儲存於雲端（${chs}・冷卻 ${resp.cooldownMin || cdMin} 分鐘），離線關掉網頁也會每 5 分鐘自動巡檢！`;
           showToast('推播設定已安全儲存至雲端', 'success');
+          refreshAlertCronStatus({ silent: true });
         } catch (err) {
           alertMsg.textContent = `儲存失敗：${err.message}`;
           showToast('推播設定格式錯誤或金鑰不符', 'warn');
         } finally {
           btnSaveAlert.disabled = false;
+        }
+      });
+    }
+
+    if (btnRunPriceAlert && alertMsg) {
+      btnRunPriceAlert.addEventListener('click', async () => {
+        const sk = (keyInput ? keyInput.value : '').trim();
+        if (!state.gasUrl) { showToast('請先儲存 Worker 端點網址', 'warn'); return; }
+        if (sk.length < 4) { showToast('請先輸入同步金鑰', 'warn'); return; }
+        btnRunPriceAlert.disabled = true;
+        alertMsg.textContent = '正在同步最新自選股並立即執行一次雲端到價巡檢...';
+        try {
+          await runCloudMerge({ silent: true, reason: 'pre_alert_run' });
+          const resp = await postToGas({ mode: 'run_price_alert_now', syncKey: sk, bypassCooldown: true });
+          if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '巡檢失敗');
+          if (resp.triggeredCount > 0) {
+            alertMsg.textContent = `⚡ 巡檢完成（共查 ${resp.checkedCount} 檔）：觸發 ${resp.triggeredCount} 筆到價警示並已送出推播！`;
+            showToast(`已觸發 ${resp.triggeredCount} 筆到價推播！`, 'success');
+          } else {
+            alertMsg.textContent = `✅ 巡檢完成（共查 ${resp.checkedCount} 檔）：目前尚無標的觸及目標價或停損價。`;
+            showToast(`巡檢完成（${resp.checkedCount} 檔），目前未觸價`);
+          }
+          refreshAlertCronStatus({ silent: true });
+        } catch (err) {
+          alertMsg.textContent = `巡檢失敗：${err.message}`;
+          showToast('雲端巡檢失敗，請確認 Worker 已部署 v4.24', 'warn');
+        } finally {
+          btnRunPriceAlert.disabled = false;
         }
       });
     }

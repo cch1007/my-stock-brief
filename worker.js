@@ -2633,10 +2633,10 @@ async function _handleGet(request, env, ctx) {
   const bypassCache = params.get("nocache") === "1";
 
   // 直接在瀏覽器開啟 Worker 網址時的狀態提示
-  if (!mode && !params.get("tw") && !params.get("us")) {
+  if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.37",
+      service: "每日股市&ETF Cloudflare Worker v4.41",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -2737,7 +2737,7 @@ async function _handleGet(request, env, ctx) {
   }
 
   // Lane: etf_detail -> 真實 ETF 詳情資料（Yahoo 2年歷史K線/配息 + 證交所 all_etf.txt + 證交所 T86 / 櫃買中心三大法人近10日，0 耗富果、0 KV 寫入）
-  if (lane === "etf_detail" && params.get("code")) {
+  if (String(params.get("lane") || "").trim().toLowerCase() === "etf_detail" && params.get("code")) {
     const dCode = String(params.get("code") || "").trim().toUpperCase();
     const dMkt = String(params.get("market") || "").trim();
     if (!/^[A-Z0-9]{4,8}$/.test(dCode)) return _jsonResponse({ ok: false, error: "invalid_code" });

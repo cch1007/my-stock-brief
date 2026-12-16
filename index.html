@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.42</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.44</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -825,6 +825,10 @@
                 <input id="alert-econ-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
                 <span>經濟數據預告與結果</span>
               </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-tech-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <span>收盤技術異動(月季線/KD)</span>
+              </label>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
@@ -1257,6 +1261,17 @@
 
     const SEED_CALENDAR = [
       // 已公布重要數據（真實官方公布值與詳細分項）
+      {
+        id: "cal-retail-12", family: "retail", date: "2026-12-16", time: "21:30", importance: "極重要",
+        title: "美國 11 月零售銷售數據",
+        actual: "整體 0.0%｜核心 0.0%", forecast: "0.0%｜-0.1%", prev: "0.2%｜0.6%",
+        metrics: [
+          { label: "整體零售銷售月增", actual: "0.0%", forecast: "0.0%", prev: "0.2%" },
+          { label: "核心零售銷售月增", actual: "0.0%", forecast: "-0.1%", prev: "0.6%" },
+          { label: "控制組零售月增", actual: "+0.7%", forecast: "+0.4%", prev: "+0.4%" }
+        ],
+        note: "汽油大跌拖累整體月率持平符合預期；核心（不含汽車）0.0% 高於預期 -0.1%，控制組 +0.7% 顯示消費仍具韌性"
+      },
       {
         id: "cal-ppi-12", date: "2026-12-15", time: "21:30", importance: "極重要",
         title: "美國 11 月 PPI 生產者物價指數",
@@ -6274,7 +6289,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.42',
+          version: 'v18.44',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -6379,6 +6394,7 @@
     const alertSurgeSel = document.getElementById('alert-surge-select');
     const alertDailyToggle = document.getElementById('alert-daily-report-toggle');
     const alertEconToggle = document.getElementById('alert-econ-toggle');
+    const alertTechToggle = document.getElementById('alert-tech-toggle');
     const alertQuietToggle = document.getElementById('alert-quiet-toggle');
     const alertQuietStart = document.getElementById('alert-quiet-start');
     const alertQuietEnd = document.getElementById('alert-quiet-end');
@@ -6406,6 +6422,7 @@
         }
         if (alertDailyToggle && resp.dailyReport !== undefined) alertDailyToggle.checked = Boolean(resp.dailyReport);
         if (alertEconToggle && resp.econAlert !== undefined) alertEconToggle.checked = Boolean(resp.econAlert);
+        if (alertTechToggle && resp.techAlert !== undefined) alertTechToggle.checked = Boolean(resp.techAlert);
         if (alertQuietToggle && resp.quietEnabled !== undefined) alertQuietToggle.checked = Boolean(resp.quietEnabled);
         if (alertQuietStart && resp.quietStart) alertQuietStart.value = resp.quietStart;
         if (alertQuietEnd && resp.quietEnd) alertQuietEnd.value = resp.quietEnd;
@@ -6457,6 +6474,7 @@
         const surgePctVal = alertSurgeSel ? Number(alertSurgeSel.value) : 4;
         const dailyRepVal = alertDailyToggle ? Boolean(alertDailyToggle.checked) : true;
         const econAlertVal = alertEconToggle ? Boolean(alertEconToggle.checked) : true;
+        const techAlertVal = alertTechToggle ? Boolean(alertTechToggle.checked) : true;
         const quietEnabledVal = alertQuietToggle ? Boolean(alertQuietToggle.checked) : false;
         const quietStartVal = alertQuietStart ? alertQuietStart.value : '00:30';
         const quietEndVal = alertQuietEnd ? alertQuietEnd.value : '07:30';
@@ -6467,7 +6485,7 @@
           const resp = await postToGas({
             mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
             cooldownMin: cdMin, surgePct: surgePctVal, dailyReport: dailyRepVal,
-            econAlert: econAlertVal, quietEnabled: quietEnabledVal, quietStart: quietStartVal, quietEnd: quietEndVal, quietAllowStop: quietAllowStopVal
+            econAlert: econAlertVal, techAlert: techAlertVal, quietEnabled: quietEnabledVal, quietStart: quietStartVal, quietEnd: quietEndVal, quietAllowStop: quietAllowStopVal
           });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');
           const chs = [resp.hasTelegram ? 'Telegram' : '', resp.hasDiscord ? 'Discord' : ''].filter(Boolean).join(' + ') || '尚未綁定';

@@ -1874,6 +1874,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ["stNvda", { url: "https://api.stocktwits.com/api/2/streams/symbol/NVDA.json", opts: { headers: BASE_HEADERS } }],
         ["stTsm", { url: "https://api.stocktwits.com/api/2/streams/symbol/TSM.json", opts: { headers: BASE_HEADERS } }],
         ["apeReddit", { url: "https://apewisdom.io/api/v1.0/filter/all-stocks/page/1", opts: { headers: BASE_HEADERS } }],
+        ["tvCal", { url: "https://economic-calendar.tradingview.com/events?from=" + encodeURIComponent(new Date(Date.now() - 7 * 86400000).toISOString()) + "&to=" + encodeURIComponent(new Date(Date.now() + 14 * 86400000).toISOString()) + "&countries=US", opts: { headers: { ...BASE_HEADERS, Origin: "https://www.tradingview.com", Referer: "https://www.tradingview.com/" } } }],
         ["ffCalThis", { url: "https://nfs.faireconomy.media/ff_calendar_thisweek.json", opts: { headers: BASE_HEADERS } }],
         ["ffCalNext", { url: "https://nfs.faireconomy.media/ff_calendar_nextweek.json", opts: { headers: BASE_HEADERS } }]
       ];
@@ -2604,6 +2605,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       // (J) v4.23：重要經濟數據行事曆自動抓取（Forex Factory 本週＋下週高影響力美國經濟指標）
       try {
         const rawCal = [];
+        if (fMap.tvCal && fMap.tvCal.ok && fMap.tvCal.text) {
+          const tvObj = JSON.parse(fMap.tvCal.text);
+          if (tvObj && Array.isArray(tvObj.result)) rawCal.push(..._normalizeTradingViewCalendar(tvObj.result));
+        }
         if (fMap.ffCalThis && fMap.ffCalThis.ok && fMap.ffCalThis.text) {
           const a1 = JSON.parse(fMap.ffCalThis.text);
           if (Array.isArray(a1)) rawCal.push(...a1);
@@ -2636,7 +2641,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.41",
+      service: "每日股市&ETF Cloudflare Worker v4.43",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3063,6 +3068,34 @@ async function _handleGet(request, env, ctx) {
 // ==================== POST 路由：跨裝置雲端儲存 ＆ 推播設定 ====================
 
 // v4.23：自動解析 Forex Factory 公開經濟行事曆 JSON（僅篩選美國高影響力重要數據並轉為台灣時間與中文分項）
+function _normalizeTradingViewCalendar(tvArr) {
+  if (!Array.isArray(tvArr)) return [];
+  const fmtVal = (v, unit, scale) => {
+    if (v === null || v === undefined || v === "") return "";
+    const n = Number(v);
+    if (!Number.isFinite(n)) return String(v).trim();
+    const u = String(unit || "").trim();
+    const sc = String(scale || "").trim();
+    if (u === "%") return `${n}%`;
+    if (sc === "K" || sc === "M" || sc === "B") return `${n}${sc}`;
+    return u ? `${n}${u}` : String(n);
+  };
+  return tvArr.map((it) => {
+    if (!it || typeof it !== "object") return null;
+    const impNum = Number(it.importance);
+    const impact = impNum >= 1 ? "High" : impNum === 0 ? "Medium" : "Low";
+    return {
+      country: "USD",
+      impact,
+      title: String(it.title || "").trim(),
+      date: it.date,
+      actual: fmtVal(it.actual, it.unit, it.scale),
+      forecast: fmtVal(it.forecast, it.unit, it.scale),
+      previous: fmtVal(it.previous, it.unit, it.scale)
+    };
+  }).filter((x) => x && x.title && x.date);
+}
+
 function _parseEconomicCalendar(rawArr) {
   if (!Array.isArray(rawArr) || !rawArr.length) return [];
   const FAMILY_RULES = [
@@ -3087,8 +3120,21 @@ function _parseEconomicCalendar(rawArr) {
     { match: /fomc press conference/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "主席會後記者會", imp: "極重要", ord: 4 },
     { match: /fomc meeting minutes/i, family: "fomc_min", title: "聯準會 FOMC 會議紀要", label: "會議紀要公布", imp: "重要", ord: 1 },
     { match: /(advance|prelim|final) gdp q\/q/i, family: "gdp", title: "美國 GDP 季增年率", label: "實質 GDP 季增年率", imp: "極重要", ord: 1 },
-    { match: /core retail sales m\/m/i, family: "retail", title: "美國零售銷售數據", label: "核心零售銷售月增", imp: "極重要", ord: 2 },
-    { match: /^retail sales m\/m/i, family: "retail", title: "美國零售銷售數據", label: "整體零售銷售月增", imp: "極重要", ord: 1 },
+    { match: /(core retail sales m\/m|retail sales ex autos mom)/i, family: "retail", title: "美國零售銷售數據", label: "核心零售銷售月增", imp: "極重要", ord: 2 },
+    { match: /^(retail sales m\/m|retail sales mom)/i, family: "retail", title: "美國零售銷售數據", label: "整體零售銷售月增", imp: "極重要", ord: 1 },
+    { match: /core inflation rate mom/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "核心 CPI 月增", imp: "極重要", ord: 4 },
+    { match: /core inflation rate yoy/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "核心 CPI 年增", imp: "極重要", ord: 3 },
+    { match: /^inflation rate yoy/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "整體 CPI 年增", imp: "極重要", ord: 1 },
+    { match: /^inflation rate mom/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "整體 CPI 月增", imp: "極重要", ord: 2 },
+    { match: /core ppi mom/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "核心 PPI 月增", imp: "極重要", ord: 4 },
+    { match: /core ppi yoy/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "核心 PPI 年增", imp: "極重要", ord: 3 },
+    { match: /^ppi yoy/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "整體 PPI 年增", imp: "極重要", ord: 1 },
+    { match: /^ppi mom/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "整體 PPI 月增", imp: "極重要", ord: 2 },
+    { match: /core pce price index mom/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "核心 PCE 月增", imp: "極重要", ord: 2 },
+    { match: /core pce price index yoy/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "核心 PCE 年增", imp: "極重要", ord: 1 },
+    { match: /non farm payrolls/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "非農新增就業", imp: "極重要", ord: 1 },
+    { match: /fed interest rate decision/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "聯邦基準利率", imp: "極重要", ord: 1 },
+    { match: /initial jobless claims/i, family: "claims", title: "美國初領失業金人數", label: "初領失業金人數", imp: "重要", ord: 1 },
     { match: /ism manufacturing pmi/i, family: "ism_mfg", title: "美國 ISM 製造業 PMI", label: "ISM 製造業 PMI", imp: "極重要", ord: 1 },
     { match: /ism services pmi/i, family: "ism_svc", title: "美國 ISM 服務業 PMI", label: "ISM 服務業 PMI", imp: "極重要", ord: 1 },
     { match: /adp non-farm employment/i, family: "adp", title: "美國 ADP 小非農就業", label: "ADP 就業變動", imp: "重要", ord: 1 },
@@ -3143,8 +3189,13 @@ function _parseEconomicCalendar(rawArr) {
     const fc = String(item.forecast || "").trim();
     const pv = String(item.previous || "").trim();
     const lbl = rule ? rule.label : rawTitle;
-    if (!g.metrics.some((m) => m.label === lbl)) {
+    const existingM = g.metrics.find((m) => m.label === lbl);
+    if (!existingM) {
       g.metrics.push({ label: lbl, actual: act, forecast: fc, prev: pv, _ord: rule ? rule.ord : 99 });
+    } else {
+      if (!existingM.actual && act) existingM.actual = act;
+      if (!existingM.forecast && fc) existingM.forecast = fc;
+      if (!existingM.prev && pv) existingM.prev = pv;
     }
   }
 
@@ -3394,6 +3445,9 @@ async function _handlePost(request, env, ctx) {
       const econAlert = body.econAlert !== undefined
         ? Boolean(body.econAlert)
         : (existingCfg.econAlert !== undefined ? Boolean(existingCfg.econAlert) : true);
+      const techAlert = body.techAlert !== undefined
+        ? Boolean(body.techAlert)
+        : (existingCfg.techAlert !== undefined ? Boolean(existingCfg.techAlert) : true);
       const quietEnabled = body.quietEnabled !== undefined
         ? Boolean(body.quietEnabled)
         : Boolean(existingCfg.quietEnabled);
@@ -3412,11 +3466,11 @@ async function _handlePost(request, env, ctx) {
       }
       await env.STOCK_KV.put("v11_alert_cfg", JSON.stringify({
         discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
-        cooldownMin, surgePct, dailyReport, econAlert, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, dailyReport, econAlert, techAlert, quietEnabled, quietStart, quietEnd, quietAllowStop
       }));
       return _jsonResponse({
         ok: true, hasDiscord: !!dw, hasTelegram: !!(tt && tc),
-        cooldownMin, surgePct, dailyReport, econAlert, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, dailyReport, econAlert, techAlert, quietEnabled, quietStart, quietEnd, quietAllowStop
       });
     }
 
@@ -3451,6 +3505,7 @@ async function _handlePost(request, env, ctx) {
         surgePct: cfg.surgePct !== undefined ? Number(cfg.surgePct) : 4,
         dailyReport: cfg.dailyReport !== undefined ? Boolean(cfg.dailyReport) : true,
         econAlert: cfg.econAlert !== undefined ? Boolean(cfg.econAlert) : true,
+        techAlert: cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true,
         quietEnabled: Boolean(cfg.quietEnabled),
         quietStart: cfg.quietStart || "00:30",
         quietEnd: cfg.quietEnd || "07:30",
@@ -3732,6 +3787,81 @@ async function _checkChuBuySignals(env, ctx) {
 }
 
 
+async function _detectCloseTechSignals(sym, market) {
+  const cands = market === "TW" && !/\.TWO?$/.test(sym) ? [sym + ".TW", sym + ".TWO"] : [sym];
+  let bars = null;
+  for (const cSym of cands) {
+    const r = await _fetchSafe(
+      "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(cSym) + "?interval=1d&range=6mo&_t=" + Date.now(),
+      { headers: BASE_HEADERS },
+      3500
+    );
+    if (!r.ok || !r.text) continue;
+    try {
+      const r0 = ((JSON.parse(r.text).chart || {}).result || [])[0];
+      if (!r0 || !Array.isArray(r0.timestamp)) continue;
+      const q0 = ((r0.indicators || {}).quote || [])[0] || {};
+      const tmp = [];
+      for (let i = 0; i < r0.timestamp.length; i++) {
+        const cl = q0.close && q0.close[i];
+        if (typeof cl === "number" && !isNaN(cl) && cl > 0) {
+          const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
+          tmp.push({
+            h: Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl),
+            l: Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl),
+            c: cl
+          });
+        }
+      }
+      if (tmp.length >= 21) { bars = tmp; break; }
+    } catch (_) {}
+  }
+  if (!bars || bars.length < 21) return [];
+
+  const n = bars.length;
+  const smaAt = (endIdx, len) => {
+    if (endIdx + 1 < len) return null;
+    let s = 0;
+    for (let j = endIdx - len + 1; j <= endIdx; j++) s += bars[j].c;
+    return +(s / len).toFixed(2);
+  };
+  const close = bars[n - 1].c, prevClose = bars[n - 2].c;
+  const ma20 = smaAt(n - 1, 20), prevMa20 = smaAt(n - 2, 20);
+  const ma60 = smaAt(n - 1, 60), prevMa60 = smaAt(n - 2, 60);
+
+  let kVal = 50, dVal = 50, prevK = 50, prevD = 50;
+  for (let ki = 0; ki < n; ki++) {
+    const st = Math.max(0, ki - 8);
+    let hi9 = -1e9, lo9 = 1e9;
+    for (let kj = st; kj <= ki; kj++) {
+      if (bars[kj].h > hi9) hi9 = bars[kj].h;
+      if (bars[kj].l < lo9) lo9 = bars[kj].l;
+    }
+    const rsv = hi9 > lo9 ? ((bars[ki].c - lo9) / (hi9 - lo9)) * 100 : 50;
+    if (ki === n - 1) { prevK = kVal; prevD = dVal; }
+    kVal = (2 / 3) * kVal + (1 / 3) * rsv;
+    dVal = (2 / 3) * dVal + (1 / 3) * kVal;
+  }
+  const k9 = +kVal.toFixed(1), d9 = +dVal.toFixed(1);
+  const pk9 = +prevK.toFixed(1), pd9 = +prevD.toFixed(1);
+
+  const signals = [];
+  if (ma20 && prevMa20) {
+    if (prevClose >= prevMa20 && close < ma20) signals.push(`⚠️ 跌破月線(20MA ${ma20})`);
+    else if (prevClose <= prevMa20 && close > ma20) signals.push(`✅ 站回月線(20MA ${ma20})`);
+  }
+  if (ma60 && prevMa60) {
+    if (prevClose >= prevMa60 && close < ma60) signals.push(`🚨 跌破季線(60MA ${ma60})`);
+    else if (prevClose <= prevMa60 && close > ma60) signals.push(`🚀 站回季線(60MA ${ma60})`);
+  }
+  if (pk9 <= pd9 && k9 > d9) {
+    signals.push(k9 <= 35 ? `✨ KD低檔黃金交叉(${k9}/${d9})` : `📈 KD黃金交叉(${k9}/${d9})`);
+  } else if (pk9 >= pd9 && k9 < d9) {
+    signals.push(k9 >= 70 ? `🔻 KD高檔死亡交叉(${k9}/${d9})` : `📉 KD死亡交叉(${k9}/${d9})`);
+  }
+  return signals;
+}
+
 async function _checkDailyCloseReport(env, ctx) {
   if (!env || !env.STOCK_KV) return;
   const nowMs = Date.now();
@@ -3767,45 +3897,65 @@ async function _checkDailyCloseReport(env, ctx) {
   if (!cfgRaw || !stateRaw || sentRaw === reportKey) return;
   let cfg = null, cloud = null;
   try { cfg = JSON.parse(cfgRaw); cloud = JSON.parse(stateRaw); } catch (_) { return; }
-  if (!cfg || cfg.dailyReport === false) return;
+  const wantDaily = cfg && cfg.dailyReport !== false;
+  const wantTech = cfg && cfg.techAlert !== false;
+  if (!cfg || (!wantDaily && !wantTech)) return;
   if (!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
 
   const list = (Array.isArray(cloud.stocks) ? cloud.stocks : []).filter((s) => s && s.symbol && s.market === targetMkt);
   if (!list.length) return;
 
   const syms = list.map((s) => String(s.symbol).trim().toUpperCase());
-  const qParams = new URLSearchParams(targetMkt === "TW" ? { tw: syms.join(","), force: "1", nocache: "1" } : { us: syms.join(","), force: "1", nocache: "1" });
-  const qResp = await _handleQuotesAndFull(qParams, "", ctx, env);
-  const resObj = await qResp.json();
+  const [resObj, techSigArr] = await Promise.all([
+    wantDaily
+      ? _handleQuotesAndFull(new URLSearchParams(targetMkt === "TW" ? { tw: syms.join(","), force: "1", nocache: "1" } : { us: syms.join(","), force: "1", nocache: "1" }), "", ctx, env).then((r) => r.json())
+      : Promise.resolve({ quotes: {} }),
+    wantTech
+      ? Promise.all(list.slice(0, 12).map(async (s) => {
+          const sym = String(s.symbol).trim().toUpperCase();
+          const sigs = await _detectCloseTechSignals(sym, targetMkt);
+          return sigs.length ? `• ${s.name && s.name !== sym ? s.name + " (" + sym + ")" : sym}：${sigs.join("、")}` : null;
+        }))
+      : Promise.resolve([])
+  ]);
+  const techLines = (techSigArr || []).filter(Boolean);
   const quotes = resObj && resObj.quotes ? resObj.quotes : {};
 
   const cur = targetMkt === "US" ? "$" : "";
   const dec = targetMkt === "US" ? 2 : 0;
   let totalCost = 0, totalVal = 0;
   const lines = [];
-  list.slice(0, 15).forEach((s) => {
-    const sym = String(s.symbol).trim().toUpperCase();
-    const q = quotes[sym];
-    if (!q || !(q.price > 0)) return;
-    const pct = Number(q.pct) || 0;
-    const icon = pct > 0 ? "🔺" : pct < 0 ? "💚" : "➖";
-    let line = `${icon} ${s.name || sym} (${sym}) ${cur}${Number(q.price).toFixed(2)} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)`;
-    const sh = Number(s.shares) || 0, ac = Number(s.avgCost) || 0;
-    if (sh > 0 && ac > 0) {
-      const pnl = (q.price - ac) * sh;
-      totalCost += ac * sh;
-      totalVal += q.price * sh;
-      line += `｜損益 ${pnl >= 0 ? "+" : ""}${cur}${Math.round(pnl).toLocaleString("en-US")}`;
-    }
-    lines.push(line);
-  });
-  if (!lines.length) return;
+  if (wantDaily) {
+    list.slice(0, 15).forEach((s) => {
+      const sym = String(s.symbol).trim().toUpperCase();
+      const q = quotes[sym];
+      if (!q || !(q.price > 0)) return;
+      const pct = Number(q.pct) || 0;
+      const icon = pct > 0 ? "🔺" : pct < 0 ? "💚" : "➖";
+      let line = `${icon} ${s.name || sym} (${sym}) ${cur}${Number(q.price).toFixed(2)} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)`;
+      const sh = Number(s.shares) || 0, ac = Number(s.avgCost) || 0;
+      if (sh > 0 && ac > 0) {
+        const pnl = (q.price - ac) * sh;
+        totalCost += ac * sh;
+        totalVal += q.price * sh;
+        line += `｜損益 ${pnl >= 0 ? "+" : ""}${cur}${Math.round(pnl).toLocaleString("en-US")}`;
+      }
+      lines.push(line);
+    });
+  }
+  if (!lines.length && !techLines.length) return;
 
-  const header = targetMkt === "TW" ? `📊【台股收盤日報 ${twYmd}】` : `🌙【美股收盤日報 ${etYmd}】`;
-  if (totalCost > 0) {
+  const ymdLbl = isTwWindow ? twYmd : etYmd;
+  const header = wantDaily
+    ? (targetMkt === "TW" ? `📊【台股收盤日報 ${ymdLbl}】` : `🌙【美股收盤日報 ${ymdLbl}】`)
+    : (targetMkt === "TW" ? `🔔【台股收盤技術面異動 ${ymdLbl}】` : `🔔【美股收盤技術面異動 ${ymdLbl}】`);
+  if (wantDaily && totalCost > 0) {
     const net = totalVal - totalCost;
     const roi = (net / totalCost) * 100;
     lines.push(`\n💼 持倉總市值 ${cur}${totalVal.toLocaleString("en-US", { maximumFractionDigits: dec })}｜總損益 ${net >= 0 ? "+" : ""}${cur}${net.toLocaleString("en-US", { maximumFractionDigits: dec })} (${roi >= 0 ? "+" : ""}${roi.toFixed(2)}%)`);
+  }
+  if (techLines.length) {
+    lines.push((lines.length ? "\n" : "") + "📐【收盤技術面異動】\n" + techLines.join("\n"));
   }
   const sent = await _sendPushNotification(cfg, header + "\n" + lines.join("\n"));
   if (sent.some((x) => x.ok)) {
@@ -3843,15 +3993,18 @@ async function _checkEconAlerts(env, ctx) {
 
   let events = _memGet("econ:cal:list");
   if (!events) {
-    const [r1, r2] = await Promise.all([
+    const tvUrl = "https://economic-calendar.tradingview.com/events?from=" + encodeURIComponent(new Date(nowMs - 2 * 86400000).toISOString()) + "&to=" + encodeURIComponent(new Date(nowMs + 7 * 86400000).toISOString()) + "&countries=US";
+    const [rTv, r1, r2] = await Promise.all([
+      _fetchSafe(tvUrl, { headers: { ...BASE_HEADERS, Origin: "https://www.tradingview.com", Referer: "https://www.tradingview.com/" } }, 2800),
       _fetchSafe("https://nfs.faireconomy.media/ff_calendar_thisweek.json", { headers: BASE_HEADERS }, 2800),
       _fetchSafe("https://nfs.faireconomy.media/ff_calendar_nextweek.json", { headers: BASE_HEADERS }, 2800)
     ]);
-    let rawArr1 = [], rawArr2 = [];
+    let tvArr = [], rawArr1 = [], rawArr2 = [];
+    try { if (rTv.ok && rTv.text) { const j = JSON.parse(rTv.text); if (j && Array.isArray(j.result)) tvArr = _normalizeTradingViewCalendar(j.result); } } catch (_) {}
     try { if (r1.ok && r1.text) rawArr1 = JSON.parse(r1.text) || []; } catch (_) {}
     try { if (r2.ok && r2.text) rawArr2 = JSON.parse(r2.text) || []; } catch (_) {}
-    events = _parseEconomicCalendar([...(Array.isArray(rawArr1) ? rawArr1 : []), ...(Array.isArray(rawArr2) ? rawArr2 : [])]);
-    if (events.length) _memSet("econ:cal:list", events, 600);
+    events = _parseEconomicCalendar([...tvArr, ...(Array.isArray(rawArr1) ? rawArr1 : []), ...(Array.isArray(rawArr2) ? rawArr2 : [])]);
+    if (events.length) _memSet("econ:cal:list", events, 300);
   }
   if (!events || !events.length) return;
 

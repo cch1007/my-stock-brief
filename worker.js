@@ -962,8 +962,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       } else {
         cnyesSyms.push("TWS:TSE01:INDEX");
       }
-      // v4.27：並行抓取證交所 tse_t00.tw 官方即時累計成交金額（含 _twseSkipUntil 熔斷保護）
-      if (Date.now() >= _twseSkipUntil) {
+      // v4.48：證交所 tse_t00.tw 累計成交金額改 20 秒記憶體快取，避免每 5 秒被慢速 MIS 拖慢整個大盤專線
+      if (Date.now() >= _twseSkipUntil && !_memGet("twse:t00_vol")) {
         reqs.push({
           url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0&_=" + Date.now(),
           opts: { headers: TWSE_HEADERS },
@@ -996,29 +996,26 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tags.push({ t: "KR" });
     }
     if (us.includes("BTC-USD")) {
+      // v4.48：BTC 優先純走 Binance，不再每 5 秒並發 Yahoo 再丟棄；僅在 Binance 失敗時於下方補查 Yahoo
       reqs.push({
         url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
         opts: { headers: BASE_HEADERS },
         timeoutMs: 2000
       });
       tags.push({ t: "BTC_BINANCE", s: "BTC-USD" });
-      reqs.push({
-        url: "https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=5d&_t=" + Date.now(),
-        opts: { headers: BASE_HEADERS },
-        timeoutMs: 2400
-      });
-      tags.push({ t: "US", s: "BTC-USD", isM: true, wantExt: false });
     }
     us.forEach((s) => {
       if (s === "TWD=X" || s === "^TNX" || s === "^VIX") {
         if (!mf.isMacroOpen) return;
         if (s === "^TNX") {
+          // v4.48：^TNX 優先純走 CNBC，僅失敗時才於下方補查 Yahoo
           reqs.push({
             url: "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=US10Y&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&_t=" + Date.now(),
             opts: { headers: BASE_HEADERS },
             timeoutMs: 2400
           });
           tags.push({ t: "CNBC_US10Y", s: "^TNX" });
+          return;
         }
         reqs.push({
           url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?interval=1d&range=5d&_t=" + Date.now(),
@@ -1039,20 +1036,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tags.push({ t: "TWSE_ETF_IOPV" });
     }
     if (mf.isTwOpen && tw.length) {
-      if (Date.now() >= _twseSkipUntil) {
-        const twCh = [];
-        tw.forEach((s) => twCh.push("tse_" + s + ".tw", "otc_" + s + ".tw"));
-        reqs.push({
-          url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + encodeURIComponent(twCh.join("|")) + "&json=1&delay=0&_=" + Date.now(),
-          opts: { headers: TWSE_HEADERS },
-          timeoutMs: 3000
-        });
-        tags.push({ t: "TWSE_BATCH" });
-      }
-
+      let fugleSet = new Set();
       if (canUseFugle) {
-        // v4.47 雙向動態分流（第 1 層）：台股自選 ETF（00 開頭）常駐富果自適應即時池；個股（如 2330）優先走證交所 MIS（0 耗富果額度）
-        // 若個股於證交所 MIS 逾時或回傳空包，將在第 2 層立即自動切換富果；一旦近 60 秒富果用量逼近 60 次/分或 429，立即把個股切回證交所
+        // v4.48 雙向動態分流（第 1 層）：台股自選 ETF（00 開頭）常駐富果自適應即時池；個股（如 2330）優先走證交所 MIS（0 耗富果額度）
+        // 已排進富果批次的 ETF 不再重複塞進證交所 MIS，縮短查詢清單並降低延遲
         const twEtfs = tw.filter((s) => /^00/.test(s));
         let fugleBatch = [];
         let fugleTtlSec = 8;
@@ -1069,6 +1056,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           fugleBatch = phase === 0 ? pool.slice(0, half) : pool.slice(half);
           fugleTtlSec = 8;
         }
+        fugleSet = new Set(fugleBatch);
         fugleBatch.forEach((s) => {
           const cachedF = _memGet("fugle:wl:" + s);
           if (cachedF && !bypassCache && !forceAll) {
@@ -1083,6 +1071,21 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           }
         });
       }
+
+      if (Date.now() >= _twseSkipUntil) {
+        const twCh = [];
+        tw.forEach((s) => {
+          if (!fugleSet.has(s)) twCh.push("tse_" + s + ".tw", "otc_" + s + ".tw");
+        });
+        if (twCh.length) {
+          reqs.push({
+            url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + encodeURIComponent(twCh.join("|")) + "&json=1&delay=0&_=" + Date.now(),
+            opts: { headers: TWSE_HEADERS },
+            timeoutMs: 2600
+          });
+          tags.push({ t: "TWSE_BATCH" });
+        }
+      }
     }
     us.forEach((s) => {
       if (s === "^TWII" || s === "^KS11" || s === "TXF" || s === "TWD=X" || s === "^TNX" || s === "^VIX" || /\.TWO?$/.test(s)) return;
@@ -1090,6 +1093,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         if (s === "BTC-USD") {
           reqs.push({ url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT", opts: { headers: BASE_HEADERS }, timeoutMs: 2000 });
           tags.push({ t: "BTC_BINANCE", s: "BTC-USD" });
+          return;
         }
         reqs.push({ url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?interval=1d&range=5d&_t=" + Date.now(), opts: { headers: BASE_HEADERS }, timeoutMs: 2400 });
         tags.push({ t: "US", s, isM: true, wantExt: false });
@@ -1226,7 +1230,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   const resList = reqs.length ? await Promise.all(reqs.map((r) => _fetchSafe(r.url, r.opts, r.timeoutMs || 3000))) : [];
   let usedSubreqs = reqs.length;
   const txfParsed = {}, cnyesQ = {};
-  let twseT00VolYi = 0;
+  let twseT00VolYi = _memGet("twse:t00_vol") || 0;
 
   const _parseFugleTs = (fj) => {
     const rawT = _num((fj.lastTrade && fj.lastTrade.time) || fj.closeTime || fj.lastUpdated);
@@ -1299,7 +1303,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         const t00 = ((JSON.parse(txt).msgArray || [])[0]) || null;
         if (t00 && t00.v) {
           const vYi = _normTwValYi(t00.v);
-          if (vYi > 0) twseT00VolYi = vYi;
+          if (vYi > 0) { twseT00VolYi = vYi; _memSet("twse:t00_vol", vYi, 20); }
         }
       } else if (tg.t === "TWSE_ETF_IOPV") {
         if (resItem.ok && txt) {
@@ -1761,7 +1765,44 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
-  // v4.47 個股動態雙向切換（第 2 層）：個股平常純走證交所 MIS；若開盤尖峰逾時或回傳空包，立刻自動切換至富果補即時價；
+  // v4.48：僅當主源 Binance (BTC-USD) 或 CNBC (^TNX) 失敗漏值時才補查 Yahoo，平常 0 耗請求
+  const needYahooMacroFb = [];
+  if (us.includes("BTC-USD") && !q["BTC-USD"]) needYahooMacroFb.push("BTC-USD");
+  if (lane === "market" && mf.isMacroOpen && us.includes("^TNX") && !q["^TNX"]) needYahooMacroFb.push("^TNX");
+  if (needYahooMacroFb.length) {
+    const fbYRes = await Promise.all(
+      needYahooMacroFb.map((s) => _fetchSafe("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?interval=1d&range=5d&_t=" + Date.now(), { headers: BASE_HEADERS }, 2200))
+    );
+    usedSubreqs += needYahooMacroFb.length;
+    fbYRes.forEach((resItem, idx) => {
+      const sym = needYahooMacroFb[idx];
+      if (!resItem || !resItem.ok || !resItem.text) return;
+      try {
+        const resObj = ((JSON.parse(resItem.text).chart || {}).result || [])[0] || {};
+        const meta = resObj.meta;
+        if (meta && typeof meta.regularMarketPrice === "number") {
+          const up = meta.regularMarketPrice;
+          let pv2 = meta.previousClose || meta.chartPreviousClose || up;
+          const mCloses = ((((resObj.indicators || {}).quote || [])[0] || {}).close || []).filter((v) => typeof v === "number" && !isNaN(v) && v > 0);
+          if (mCloses.length >= 2) {
+            const lastC = mCloses[mCloses.length - 1], prevC = mCloses[mCloses.length - 2];
+            pv2 = (sym === "BTC-USD" || Math.abs(up - lastC) < 0.0005 || up === prevC) ? prevC : lastC;
+          }
+          const dec = sym === "^TNX" ? 3 : 2;
+          const uc = +(up - pv2).toFixed(dec);
+          const upct = pv2 ? +((uc / pv2) * 100).toFixed(2) : 0;
+          q[sym] = {
+            price: +up.toFixed(dec), change: uc, pct: upct,
+            high: meta.regularMarketDayHigh || up, low: meta.regularMarketDayLow || up,
+            mktTs: typeof meta.regularMarketTime === "number" && meta.regularMarketTime > 0 ? Math.floor(meta.regularMarketTime) : 0,
+            fetchedAt: Date.now()
+          };
+        }
+      } catch (_) {}
+    });
+  }
+
+  // v4.48 個股動態雙向切換（第 2 層）：個股平常純走證交所 MIS；若開盤尖峰逾時或回傳空包，立刻自動切換至富果補即時價；
   // 若近 60 秒富果用量逼近 60 次/分（>=56）或觸發 429，立即把個股切回證交所（停止個股走富果），優先保住大盤/期貨/ETF 額度
   if (mf.isTwOpen && lane === "watchlist" && canUseFugle && Date.now() >= _fugleStockCooldownUntil) {
     const missingTwStocks = tw.filter((s) => !/^00/.test(s) && (!q[s] || !(q[s].price > 0))).slice(0, 8);
@@ -1835,7 +1876,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     if (missingTwYahoo.length) {
       const _parseYahooTw = (txt) => {
         try {
-          const r = (JSON.parse(txt).chart && JSON.parse(txt).chart.result && JSON.parse(txt).chart.result[0]) || null;
+          const yj = JSON.parse(txt); const r = (yj && yj.chart && yj.chart.result && yj.chart.result[0]) || null;
           if (!r || !r.meta) return null;
           const m = r.meta;
           const p = _num(m.regularMarketPrice);
@@ -2738,7 +2779,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.47",
+      service: "每日股市&ETF Cloudflare Worker v4.48",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

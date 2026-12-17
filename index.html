@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.48</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.49</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1402,7 +1402,20 @@
       window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
     }
     let _iconRafId = 0;
-    function refreshIcons() { if (!window.lucide || _iconRafId) return; _iconRafId = requestAnimationFrame(() => { _iconRafId = 0; lucide.createIcons(); }); }
+    let _iconRoots = null;
+    function refreshIcons(rootEl) {
+      if (!window.lucide) return;
+      if (!rootEl) { _iconRoots = "ALL"; }
+      else if (_iconRoots !== "ALL") { if (!_iconRoots) _iconRoots = new Set(); _iconRoots.add(rootEl); }
+      if (_iconRafId) return;
+      _iconRafId = requestAnimationFrame(() => {
+        _iconRafId = 0;
+        const targets = _iconRoots;
+        _iconRoots = null;
+        if (!targets || targets === "ALL") { lucide.createIcons(); return; }
+        targets.forEach((el) => { if (el && el.isConnected) lucide.createIcons({ root: el }); });
+      });
+    }
 
     // v18.27：自動瘦身超過 14 天的非星號自動快訊、清理超過 180 天的舊日紀錄，全年運作不爆 localStorage 容量
     function pruneArchive(refDateStr) {
@@ -2809,7 +2822,7 @@
       stocks.forEach((stk) => {
         const q = quotes[stk.symbol] || quotes[`${stk.symbol}.TW`];
         if (q && typeof q.price === "number" && q.price > 0) {
-          // v18.48 跨來源防舊價覆蓋鎖：
+          // v18.49 跨來源防舊價覆蓋鎖：
           // 1) 同來源 20 秒內攔截亂序舊包
           // 2) 跨來源（如 Yahoo 15 分鐘延遲或昨收）若交易所時間戳 q.mktTs 落後現有即時價超過 5 秒（且現價在 5 分鐘內），嚴禁覆蓋
           // 3) 2 分鐘內禁止低優先級延遲源 (yahoo) 降級覆蓋高優先級即時源 (fugle / twse)
@@ -3033,7 +3046,7 @@
                 renderTrendChart();
               }
             }
-            refreshIcons();
+            refreshIcons(document.getElementById("market-indices-grid"));
           }
           return count;
         }
@@ -3075,7 +3088,7 @@
             safeSave(STORAGE_KEYS.stocks, stocks);
             document.getElementById("quote-status-badge").textContent = `即時 ${timeStamp}`;
             renderStocks();
-            refreshIcons();
+            refreshIcons(document.getElementById("stocks-grid"));
           }
           return count;
         }
@@ -6307,7 +6320,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.48',
+          version: 'v18.49',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

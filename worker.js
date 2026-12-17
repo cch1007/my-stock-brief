@@ -140,7 +140,23 @@ const TWSE_HEADERS = {
 // 期交所自動熔斷器：若期交所對 Cloudflare 機房逾時／無回應，5 分鐘內自動改走鉅亨網秒回，絕不拖慢其他報價
 let _taifexSkipUntil = 0;
 let _fugleSkipUntil = 0;
+let _fugleStockCooldownUntil = 0;
+let _fugleCallTimes = [];
+const FUGLE_STOCK_MAX_PER_MIN = 56;
 let _twseSkipUntil = 0;
+
+function _fugleUsedLastMin(nowMs = Date.now()) {
+  const cutoff = nowMs - 60000;
+  if (_fugleCallTimes.length && _fugleCallTimes[0] < cutoff) {
+    _fugleCallTimes = _fugleCallTimes.filter((t) => t >= cutoff);
+  }
+  return _fugleCallTimes.length;
+}
+
+function _recordFugleCall(nowMs = Date.now()) {
+  _fugleUsedLastMin(nowMs);
+  _fugleCallTimes.push(nowMs);
+}
 let _twseFailCount = 0;
 let _fugleFutUnsupported = false;
 
@@ -314,6 +330,7 @@ async function _sha256Hex(str) {
 }
 
 async function _fetchSafe(url, opts = {}, timeoutMs = 8500) {
+  if (typeof url === "string" && url.includes("api.fugle.tw")) _recordFugleCall(Date.now());
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -1034,8 +1051,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       }
 
       if (canUseFugle) {
-        // v4.37 精準分流：台股自選「ETF（00 開頭）」走富果極速報價，「個股」純走證交所 MIS（0 耗富果額度），漏值皆由 Yahoo Finance .TW/.TWO 備援
-        // 額度自適應保護：<=2 檔 ETF 每 5 秒直連（4s TTL）；3~4 檔 ETF 8 秒微快取（每 10 秒全數直連）；>=5 檔 ETF 前 8 檔對半輪流（8s TTL），全程守住 60 次/分上限
+        // v4.47 雙向動態分流（第 1 層）：台股自選 ETF（00 開頭）常駐富果自適應即時池；個股（如 2330）優先走證交所 MIS（0 耗富果額度）
+        // 若個股於證交所 MIS 逾時或回傳空包，將在第 2 層立即自動切換富果；一旦近 60 秒富果用量逼近 60 次/分或 429，立即把個股切回證交所
         const twEtfs = tw.filter((s) => /^00/.test(s));
         let fugleBatch = [];
         let fugleTtlSec = 8;
@@ -1225,7 +1242,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       const txt = resItem.text || "";
       const tg = tags[i];
       if (tg.t === "FUGLE_STK") {
-        if (resItem.status === 429) { _fugleSkipUntil = Date.now() + 60000; continue; }
+        if (resItem.status === 429) { _fugleSkipUntil = Date.now() + 60000; _fugleStockCooldownUntil = Date.now() + 60000; continue; }
         if (!resItem.ok || !txt) continue;
         const fj = JSON.parse(txt);
         const fp = _num(fj.lastPrice ?? fj.closePrice ?? (fj.lastTrade && fj.lastTrade.price));
@@ -1248,10 +1265,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             mktTs: _parseFugleTs(fj),
             fetchedAt: Date.now()
           };
-          if (tg.isWatchlist) _memSet("fugle:wl:" + tg.key, q[tg.key], tg.ttlSec || 8);
+          if (tg.isWatchlist) { _memSet("fugle:wl:" + tg.key, q[tg.key], tg.ttlSec || 8); _memSet("tw:lkg:" + tg.key, q[tg.key], 180); }
         }
       } else if (tg.t === "FUGLE_TXF") {
-        if (resItem.status === 429) { _fugleSkipUntil = Date.now() + 60000; continue; }
+        if (resItem.status === 429) { _fugleSkipUntil = Date.now() + 60000; _fugleStockCooldownUntil = Date.now() + 60000; continue; }
         if (resItem.status === 401 || resItem.status === 403) {
           _fugleFutUnsupported = true;
           continue;
@@ -1341,6 +1358,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
                 mktTs,
                 fetchedAt: Date.now()
               };
+              if (hasTrade) _memSet("tw:lkg:" + sym, q[sym], 180);
             }
           }
         });
@@ -1743,6 +1761,74 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
+  // v4.47 個股動態雙向切換（第 2 層）：個股平常純走證交所 MIS；若開盤尖峰逾時或回傳空包，立刻自動切換至富果補即時價；
+  // 若近 60 秒富果用量逼近 60 次/分（>=56）或觸發 429，立即把個股切回證交所（停止個股走富果），優先保住大盤/期貨/ETF 額度
+  if (mf.isTwOpen && lane === "watchlist" && canUseFugle && Date.now() >= _fugleStockCooldownUntil) {
+    const missingTwStocks = tw.filter((s) => !/^00/.test(s) && (!q[s] || !(q[s].price > 0))).slice(0, 8);
+    if (missingTwStocks.length) {
+      const toFetchFugleStk = [];
+      missingTwStocks.forEach((s) => {
+        const cachedF = _memGet("fugle:wl:" + s);
+        if (cachedF && !bypassCache && !forceAll) {
+          q[s] = { ...cachedF, fetchedAt: Date.now() };
+        } else {
+          toFetchFugleStk.push(s);
+        }
+      });
+      if (toFetchFugleStk.length) {
+        const nowF = Date.now();
+        const budgetLeft = Math.max(0, FUGLE_STOCK_MAX_PER_MIN - _fugleUsedLastMin(nowF));
+        if (budgetLeft <= 0) {
+          _fugleStockCooldownUntil = nowF + 15000;
+        } else {
+          const batchF = toFetchFugleStk.slice(0, budgetLeft);
+          const fStkRes = await Promise.all(
+            batchF.map((s) => _fetchSafe(
+              "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/" + encodeURIComponent(s) + "?_=" + Date.now(),
+              { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
+              2200
+            ))
+          );
+          usedSubreqs += batchF.length;
+          fStkRes.forEach((resItem, idx) => {
+            const sym = batchF[idx];
+            if (!resItem) return;
+            if (resItem.status === 429) {
+              _fugleStockCooldownUntil = Date.now() + 60000;
+              _fugleSkipUntil = Date.now() + 60000;
+              return;
+            }
+            if (!resItem.ok || !resItem.text) return;
+            try {
+              const fj = JSON.parse(resItem.text);
+              const fp = _num(fj.lastPrice ?? fj.closePrice ?? (fj.lastTrade && fj.lastTrade.price));
+              if (!isNaN(fp) && fp > 0) {
+                const prevF = _num(fj.previousClose ?? fj.referencePrice);
+                let fc = _num(fj.change), fpct = _num(fj.changePercent);
+                if (isNaN(fc) && !isNaN(prevF) && prevF > 0) fc = fp - prevF;
+                if (isNaN(fpct) && !isNaN(fc) && !isNaN(prevF) && prevF > 0) fpct = (fc / prevF) * 100;
+                const fVol = fj.total && typeof fj.total.tradeVolume === "number" ? Math.round(fj.total.tradeVolume) : undefined;
+                q[sym] = {
+                  price: +fp.toFixed(2),
+                  change: isNaN(fc) ? 0 : +fc.toFixed(2),
+                  pct: isNaN(fpct) ? 0 : +fpct.toFixed(2),
+                  high: +(_num(fj.highPrice) || fp).toFixed(2),
+                  low: +(_num(fj.lowPrice) || fp).toFixed(2),
+                  vol: fVol,
+                  twSrc: "fugle",
+                  mktTs: _parseFugleTs(fj),
+                  fetchedAt: Date.now()
+                };
+                _memSet("fugle:wl:" + sym, q[sym], 8);
+                _memSet("tw:lkg:" + sym, q[sym], 180);
+              }
+            } catch (_) {}
+          });
+        }
+      }
+    }
+  }
+
   // v4.37 台股第 3 層備援（Yahoo Finance .TW / .TWO）：僅當富果與證交所 MIS 雙雙逾時或漏值時才動態觸發，平常 0 耗請求，且絕不回退鉅亨網
   if (mf.isTwOpen && lane === "watchlist" && tw.length) {
     const missingTwYahoo = tw.filter((s) => !q[s] || !(q[s].price > 0)).slice(0, 12);
@@ -1780,8 +1866,14 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       yTwRes.forEach((resItem, idx) => {
         const sym = missingTwYahoo[idx];
         const parsed = (resItem && resItem.ok && resItem.text) ? _parseYahooTw(resItem.text) : null;
-        if (parsed) q[sym] = parsed;
-        else stillMissingOtc.push(sym);
+        const lkg = _memGet("tw:lkg:" + sym);
+        if (lkg && lkg.price > 0 && (!parsed || (lkg.mktTs > 0 && (!parsed.mktTs || parsed.mktTs < lkg.mktTs)))) {
+          q[sym] = { ...lkg, fetchedAt: Date.now() };
+        } else if (parsed) {
+          q[sym] = parsed;
+        } else {
+          stillMissingOtc.push(sym);
+        }
       });
       // 上櫃標的自動再補查 .TWO
       if (stillMissingOtc.length) {
@@ -1792,7 +1884,12 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         yOtcRes.forEach((resItem, idx) => {
           const sym = stillMissingOtc[idx];
           const parsed = (resItem && resItem.ok && resItem.text) ? _parseYahooTw(resItem.text) : null;
-          if (parsed) q[sym] = parsed;
+          const lkg = _memGet("tw:lkg:" + sym);
+          if (lkg && lkg.price > 0 && (!parsed || (lkg.mktTs > 0 && (!parsed.mktTs || parsed.mktTs < lkg.mktTs)))) {
+            q[sym] = { ...lkg, fetchedAt: Date.now() };
+          } else if (parsed) {
+            q[sym] = parsed;
+          }
         });
       }
     }
@@ -2641,7 +2738,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.45",
+      service: "每日股市&ETF Cloudflare Worker v4.47",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

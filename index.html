@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.53</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.54</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1383,6 +1383,8 @@
     let searchKeyword = "";
     let activeChartMetric = "instTotal";
     let calOnlyMajor = false;
+    let calUpcomingExpanded = false;
+    let calReleasedExpanded = false;
     let editingStockId = null;
     let isDarkMode = false;
     let isAutoRefreshOn = false;
@@ -2161,19 +2163,30 @@
         `;
       };
 
+      const CAL_LIMIT = 4;
       const sections = [];
       if (upcoming.length) {
+        const upExtra = Math.max(0, upcoming.length - CAL_LIMIT);
+        const upVisible = calUpcomingExpanded ? upcoming : upcoming.slice(0, CAL_LIMIT);
+        const upToggleBtn = upExtra > 0
+          ? `<div class="mt-2.5 flex justify-center"><button type="button" data-cal-toggle="upcoming" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition cursor-pointer">${calUpcomingExpanded ? "收合未公布數據" : `展開其餘 ${upExtra} 項未公布數據`}<i data-lucide="${calUpcomingExpanded ? "chevron-up" : "chevron-down"}" class="w-3.5 h-3.5"></i></button></div>`
+          : "";
         sections.push(
           `<div><div class="text-xs font-bold text-indigo-600 dark:text-indigo-400 tracking-wide mb-2">🔔 即將公布（${upcoming.length}）</div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">` +
-          upcoming.map(renderCalCard).join("") +
-          `</div></div>`
+          upVisible.map(renderCalCard).join("") +
+          `</div>${upToggleBtn}</div>`
         );
       }
       if (released.length) {
+        const relExtra = Math.max(0, released.length - CAL_LIMIT);
+        const relVisible = calReleasedExpanded ? released : released.slice(0, CAL_LIMIT);
+        const relToggleBtn = relExtra > 0
+          ? `<div class="mt-2.5 flex justify-center"><button type="button" data-cal-toggle="released" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition cursor-pointer">${calReleasedExpanded ? "收合已公布數據" : `展開其餘 ${relExtra} 項已公布數據`}<i data-lucide="${calReleasedExpanded ? "chevron-up" : "chevron-down"}" class="w-3.5 h-3.5"></i></button></div>`
+          : "";
         sections.push(
-          `<div><div class="text-xs font-bold text-emerald-600 dark:text-emerald-400 tracking-wide mb-2">✅ 已公布重要數據（${released.length}）</div><div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">` +
-          released.map(renderCalCard).join("") +
-          `</div></div>`
+          `<div><div class="text-xs font-bold text-emerald-600 dark:text-emerald-400 tracking-wide mb-2">✅ 已公布重要數據（${released.length}）</div><div class="grid grid-cols-1 md:grid-cols-2 gap-3">` +
+          relVisible.map(renderCalCard).join("") +
+          `</div>${relToggleBtn}</div>`
         );
       }
       document.getElementById("calendar-list").innerHTML = sections.join("") || '<div class="text-xs text-slate-400 py-3 text-center">尚無經濟數據紀錄</div>';
@@ -3781,6 +3794,15 @@
       if (window.__appHub) window.__appHub.triggerAutoCloudSync("cal_add");
     });
     document.getElementById("calendar-list").addEventListener("click", (e) => {
+      const tg = e.target.closest("[data-cal-toggle]");
+      if (tg) {
+        const kind = tg.getAttribute("data-cal-toggle");
+        if (kind === "upcoming") calUpcomingExpanded = !calUpcomingExpanded;
+        else if (kind === "released") calReleasedExpanded = !calReleasedExpanded;
+        renderCalendar();
+        refreshIcons(document.getElementById("calendar-list"));
+        return;
+      }
       const dl = e.target.closest("[data-del-cal]");
       if (dl) {
         const delCalId = dl.getAttribute("data-del-cal");
@@ -6430,7 +6452,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.53',
+          version: 'v18.54',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

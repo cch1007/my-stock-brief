@@ -107,9 +107,9 @@
       --apple-blue: #0A84FF;
       --apple-shadow: 0 2px 12px rgba(0, 0, 0, 0.48);
     }
-    html { font-size: 18px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-    html[data-font="sm"] { font-size: 16px; }
-    html[data-font="lg"] { font-size: 20px; }
+    html { font-size: 14.5px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    html[data-font="sm"] { font-size: 13px; }
+    html[data-font="lg"] { font-size: 16.5px; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang TC", "Noto Sans TC", sans-serif !important;
       background-color: var(--apple-bg) !important;
@@ -193,16 +193,24 @@
       padding: 2px;
       display: inline-flex;
     }
-    /* 放大基礎最小字級，確保緊湊卡片內依然清晰好讀 */
-    .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.83rem !important; line-height: 1.3 !important; }
-    .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.9rem !important; line-height: 1.35 !important; }
-    .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.98rem !important; line-height: 1.4 !important; }
-    .text-2xl, .sm\:text-2xl { font-size: 1.62rem !important; line-height: 1.15 !important; }
-    .text-3xl, .sm\:text-3xl, .text-\[32px\] { font-size: 1.95rem !important; line-height: 1.1 !important; }
+    /* v18.56 電腦版一頁完整顯示 8 檔（2排×4欄）：精準控制小字與卡片內距不撐爆行高 */
+    .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.76rem !important; line-height: 1.25 !important; }
+    .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.82rem !important; line-height: 1.3 !important; }
+    .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.9rem !important; line-height: 1.35 !important; }
+    .text-2xl, .sm\:text-2xl { font-size: 1.42rem !important; line-height: 1.15 !important; }
+    .text-3xl, .sm\:text-3xl, .text-\[32px\] { font-size: 1.62rem !important; line-height: 1.1 !important; }
+    #market-indices-grid > div { padding: 0.5rem 0.75rem !important; }
+    #stocks-grid > div { padding: 0 !important; background: transparent !important; border: none !important; }
+    #stocks-grid > div > .hidden.md\:flex {
+      background-color: var(--apple-sub) !important;
+      border: 0.5px solid var(--apple-border) !important;
+      border-radius: 13px !important;
+      padding: 0.55rem 0.7rem !important;
+    }
     @media (max-width: 767px) {
-      html { font-size: 17.5px; }
-      html[data-font="sm"] { font-size: 16px; }
-      html[data-font="lg"] { font-size: 19.5px; }
+      html { font-size: 16.5px; }
+      html[data-font="sm"] { font-size: 15px; }
+      html[data-font="lg"] { font-size: 18.5px; }
       #view-home main { padding-left: 0.45rem !important; padding-right: 0.45rem !important; }
     }
   </style>
@@ -217,7 +225,7 @@
 
     <!-- 響應式頂部戰情狀態列（手機精簡雙排｜電腦完整寬版） -->
     <header class="sticky top-0 z-40 backdrop-blur-md bg-white/95 dark:bg-slate-950/95 md:bg-white/92 md:dark:bg-slate-900/92 border-b border-slate-200 dark:border-slate-800 shadow-xs">
-      <div class="w-full max-w-7xl mx-auto px-2 md:px-6 py-2 md:py-2.5">
+      <div class="w-full max-w-7xl mx-auto px-2 md:px-5 py-1.5 md:py-1.5">
         <div class="flex flex-wrap md:flex-nowrap items-center justify-between gap-1.5 md:gap-2">
           <!-- 左側品牌與即時時鐘 -->
           <div class="flex items-center gap-1.5 md:gap-2.5 min-w-0">
@@ -230,7 +238,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.55</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.56</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -275,7 +283,7 @@
         </div>
 
         <!-- 電腦版第二排：同頁快速跳轉錨點 ＋ 後台即時覆蓋狀態（手機版隱藏以節省高度） -->
-        <div class="hidden md:flex mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 items-center justify-between gap-3">
+        <div class="hidden md:flex mt-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-800/80 items-center justify-between gap-3">
           <nav aria-label="頁面區塊快速跳轉" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs font-semibold">
             <a href="#sec-indices" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">大盤期貨</a>
             <a href="#sec-watchlist" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">個人自選股</a>
@@ -1828,10 +1836,10 @@
 
         const extHtml = useExtMain ? (() => {
           const rs = regChg > 0 ? "+" : "", ra = regChg > 0 ? "▲" : regChg < 0 ? "▼" : "—";
-          return `<div class="mt-2 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 px-2.5 py-1.5 flex items-center justify-between text-sm tabular-nums"><span class="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-semibold">正式收盤</span><span class="font-bold ${dirColor(regChg)}">$${regPrice.toFixed(2)} ${ra} ${rs}${regChg.toFixed(2)} (${rs}${regPct.toFixed(2)}%)</span></div>`;
+          return `<div class="mt-1 rounded-md bg-white/80 dark:bg-black/35 border border-slate-200/60 dark:border-white/10 px-2 py-0.5 flex items-center justify-between gap-1 text-[11px] tabular-nums whitespace-nowrap overflow-hidden"><span class="text-slate-500 dark:text-slate-400 font-semibold shrink-0">收盤</span><span class="font-bold truncate ${dirColor(regChg)}">$${regPrice.toFixed(2)} ${ra}${rs}${regPct.toFixed(2)}%</span></div>`;
         })() : (stk.market === "US" && Number(stk.extPrice) > 0) ? (() => {
           const ec = Number(stk.extChange) || 0, ep = Number(stk.extPct) || 0, es = ec > 0 ? "+" : "", ea = ec > 0 ? "▲" : ec < 0 ? "▼" : "—";
-          return `<div class="mt-2 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 px-2.5 py-1.5 flex items-center justify-between text-sm tabular-nums"><span class="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-semibold"><i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-400"></i>${escapeHtml(stk.extLabel || "盤後")}</span><span class="font-bold ${dirColor(ec)}">$${Number(stk.extPrice).toFixed(2)} ${ea} ${es}${ec.toFixed(2)} (${es}${ep.toFixed(2)}%)</span></div>`;
+          return `<div class="mt-1 rounded-md bg-white/80 dark:bg-black/35 border border-slate-200/60 dark:border-white/10 px-2 py-0.5 flex items-center justify-between gap-1 text-[11px] tabular-nums whitespace-nowrap overflow-hidden"><span class="text-slate-500 dark:text-slate-400 font-semibold shrink-0">${escapeHtml(stk.extLabel || "盤後")}</span><span class="font-bold truncate ${dirColor(ec)}">$${Number(stk.extPrice).toFixed(2)} ${ea}${es}${ep.toFixed(2)}%</span></div>`;
         })() : "";
 
         let mobIopvHtml = "";
@@ -1879,39 +1887,36 @@
               </div>
             </div>
 
-            <!-- 電腦版：完整寬版自選卡片 -->
-            <div class="hidden md:flex h-full rounded-2xl border p-3.5 flex-col justify-between transition ${frameCls}">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-lg font-extrabold text-slate-900 dark:text-white">${escapeHtml(stk.symbol)}</span>
-                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">${stk.market === "TW" ? "台股" : "美股"}</span>
-                    ${extBadge}
-                    ${alertTag}
-                  </div>
-                  ${hasDistinctName ? `<div class="text-sm text-slate-500 dark:text-slate-400 truncate">${escapeHtml(rawName)}</div>` : ""}
+            <!-- 電腦版：精實單頁 8 檔自選卡片 -->
+            <div class="hidden md:flex h-full rounded-xl border p-2.5 flex-col justify-between transition ${frameCls}">
+              <div class="flex items-center justify-between gap-1">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-base font-extrabold text-slate-900 dark:text-white shrink-0">${escapeHtml(stk.symbol)}</span>
+                  ${hasDistinctName ? `<span class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(rawName)}</span>` : ""}
+                  ${extBadge}
+                  ${alertTag}
                 </div>
                 <div class="flex items-center gap-0.5 shrink-0">
-                  <button type="button" data-pin-stk="${escapeHtml(stk.id)}" title="${stk.pinned ? '取消置頂' : '置頂'}" class="p-1.5 rounded-lg cursor-pointer ${stk.pinned ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-400 hover:text-amber-500'}"><i data-lucide="pin" class="w-4 h-4"></i></button>
-                  <button type="button" data-up-stk="${escapeHtml(stk.id)}" title="往前移動" class="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg cursor-pointer"><i data-lucide="arrow-up" class="w-4 h-4"></i></button>
-                  <button type="button" data-edit-stk="${escapeHtml(stk.id)}" class="p-1.5 text-slate-500 hover:text-indigo-600 rounded-lg cursor-pointer"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                  <button type="button" data-del-stk="${escapeHtml(stk.id)}" class="p-1.5 text-slate-400 hover:text-red-500 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+                  <button type="button" data-pin-stk="${escapeHtml(stk.id)}" title="${stk.pinned ? '取消置頂' : '置頂'}" class="p-1 rounded cursor-pointer ${stk.pinned ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'}"><i data-lucide="pin" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-up-stk="${escapeHtml(stk.id)}" title="往前移動" class="p-1 text-slate-400 hover:text-indigo-500 rounded cursor-pointer"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-edit-stk="${escapeHtml(stk.id)}" class="p-1 text-slate-400 hover:text-indigo-500 rounded cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-del-stk="${escapeHtml(stk.id)}" class="p-1 text-slate-400 hover:text-red-500 rounded cursor-pointer"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
                 </div>
               </div>
-              <div class="flex flex-wrap items-baseline justify-between gap-2 mt-2">
-                <span class="text-[32px] leading-tight font-extrabold tracking-tight tabular-nums ${dirColor(chg)}">${cur}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                <span class="px-2.5 py-0.5 rounded-lg text-sm font-bold tabular-nums whitespace-nowrap ${pillCls}">${arrow} ${sign}${chg.toFixed(2)} (${sign}${pct.toFixed(2)}%)</span>
+              <div class="flex items-baseline justify-between gap-1.5 mt-1.5">
+                <span class="text-2xl leading-none font-extrabold tracking-tight tabular-nums ${dirColor(chg)}">${cur}${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold tabular-nums whitespace-nowrap ${pillCls}">${arrow} ${sign}${chg.toFixed(2)} (${sign}${pct.toFixed(2)}%)</span>
               </div>
               ${extHtml}
-              <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span class="px-2 py-0.5 rounded-md text-xs font-bold border ${sig.s.cls}">${sig.s.text}</span>
-                <span class="px-2 py-0.5 rounded-md text-xs font-bold border ${sig.m.cls}">${sig.m.text}</span>
-                <span class="px-2 py-0.5 rounded-md text-xs font-bold border ${sig.l.cls}">${sig.l.text}</span>
-                <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 cursor-pointer"><i data-lucide="line-chart" class="w-3.5 h-3.5"></i>${(stk.kd60Low10 || stk.kd60High90) ? "🔔 " : ""}KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</button>
+              <div class="mt-1.5 flex items-center gap-1 flex-nowrap overflow-hidden">
+                <span class="px-1.5 py-0.5 rounded text-[11px] font-bold border whitespace-nowrap ${sig.s.cls}">${sig.s.text}</span>
+                <span class="px-1.5 py-0.5 rounded text-[11px] font-bold border whitespace-nowrap ${sig.m.cls}">${sig.m.text}</span>
+                <span class="px-1.5 py-0.5 rounded text-[11px] font-bold border whitespace-nowrap ${sig.l.cls}">${sig.l.text}</span>
+                <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="ml-auto inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0 cursor-pointer">${(stk.kd60Low10 || stk.kd60High90) ? "🔔" : ""}KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</button>
               </div>
               ${iopvHtml}
               ${holdHtml}
-              ${(stk.targetPrice || stk.stopPrice || stk.trailPct) ? `<div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums"><span>${stk.targetPrice ? `🎯${cur}${stk.targetPrice}` : ""} ${stk.stopPrice ? `🛡️${cur}${stk.stopPrice}` : ""} ${stk.trailPct ? `🔻移動停利-${stk.trailPct}%` : ""}</span></div>` : ""}
+              ${(stk.targetPrice || stk.stopPrice || stk.trailPct) ? `<div class="mt-1 pt-1 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 tabular-nums"><span>${stk.targetPrice ? `🎯${cur}${stk.targetPrice}` : ""} ${stk.stopPrice ? `🛡️${cur}${stk.stopPrice}` : ""} ${stk.trailPct ? `🔻-${stk.trailPct}%` : ""}</span></div>` : ""}
               ${noteHtml}
             </div>
           </div>
@@ -6570,7 +6575,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.55',
+          version: 'v18.56',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

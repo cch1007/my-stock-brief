@@ -13,7 +13,7 @@
   <meta property="og:description" content="台股大盤、台指期夜盤、美股盤後、台股 ETF 與籌碼情緒即時儀表板" />
   <meta property="og:url" content="https://cch1007.github.io/my-stock-brief/" />
   <meta property="og:image" content="https://cch1007.github.io/my-stock-brief/icon-512.png" />
-  <meta name="theme-color" content="#4f46e5" />
+  <meta name="theme-color" content="#0A84FF" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="台股看盤ETF" />
@@ -87,6 +87,124 @@
       .text-3xl, .sm\:text-3xl, .text-\[32px\] { font-size: 1.82rem !important; line-height: 1.15 !important; }
       input, select, textarea { font-size: 16px !important; }
     }
+
+    /* ==================== v18.55 Apple 系統緊湊大字風格 ==================== */
+    :root {
+      --apple-bg: #F5F5F7;
+      --apple-card: #FFFFFF;
+      --apple-sub: #F2F2F7;
+      --apple-glass: rgba(255, 255, 255, 0.82);
+      --apple-border: rgba(0, 0, 0, 0.075);
+      --apple-blue: #007AFF;
+      --apple-shadow: 0 1px 8px rgba(0, 0, 0, 0.045);
+    }
+    html.dark {
+      --apple-bg: #000000;
+      --apple-card: #1C1C1E;
+      --apple-sub: #2C2C2E;
+      --apple-glass: rgba(28, 28, 30, 0.82);
+      --apple-border: rgba(255, 255, 255, 0.10);
+      --apple-blue: #0A84FF;
+      --apple-shadow: 0 2px 12px rgba(0, 0, 0, 0.48);
+    }
+    html { font-size: 18px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    html[data-font="sm"] { font-size: 16px; }
+    html[data-font="lg"] { font-size: 20px; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang TC", "Noto Sans TC", sans-serif !important;
+      background-color: var(--apple-bg) !important;
+      line-height: 1.4;
+    }
+    .tabular-nums { letter-spacing: -0.025em; }
+    .tw-up { color: #FF3B30 !important; }
+    .dark .tw-up { color: #FF453A !important; }
+    .tw-down { color: #248A3D !important; }
+    .dark .tw-down { color: #30D158 !important; }
+    .tw-up-bg { background-color: rgba(255, 59, 48, 0.13) !important; color: #FF3B30 !important; }
+    .dark .tw-up-bg { background-color: rgba(255, 69, 58, 0.20) !important; color: #FF453A !important; }
+    .tw-down-bg { background-color: rgba(52, 199, 89, 0.15) !important; color: #248A3D !important; }
+    .dark .tw-down-bg { background-color: rgba(48, 209, 88, 0.20) !important; color: #30D158 !important; }
+
+    /* Apple 毛玻璃頂部列與分段膠囊導覽 */
+    #view-home > header {
+      background: var(--apple-glass) !important;
+      backdrop-filter: saturate(180%) blur(20px) !important;
+      -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+      border-bottom: 0.5px solid var(--apple-border) !important;
+      box-shadow: none !important;
+    }
+    #view-home > header nav {
+      background: var(--apple-sub);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+    #view-home > header nav a {
+      background: transparent !important;
+      border-radius: 8px !important;
+      padding: 4px 10px !important;
+    }
+    #view-home > header nav a:hover {
+      background: var(--apple-card) !important;
+      color: var(--apple-blue) !important;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    /* 緊湊 Apple 圓角大卡與內層次級卡 */
+    #view-home main section.bg-white,
+    #view-home main section.dark\:bg-slate-900 {
+      background-color: var(--apple-card) !important;
+      border: 0.5px solid var(--apple-border) !important;
+      border-radius: 16px !important;
+      box-shadow: var(--apple-shadow) !important;
+      padding: 0.7rem 0.8rem !important;
+    }
+    @media (min-width: 768px) {
+      #view-home main section.bg-white,
+      #view-home main section.dark\:bg-slate-900 {
+        padding: 0.85rem 1rem !important;
+      }
+    }
+    #market-indices-grid > div {
+      background-color: var(--apple-card) !important;
+      border: 0.5px solid var(--apple-border) !important;
+      border-radius: 15px !important;
+      box-shadow: var(--apple-shadow) !important;
+      padding: 0.65rem 0.8rem !important;
+    }
+    #stocks-grid > div,
+    #chips-cards-grid > div {
+      background-color: var(--apple-sub) !important;
+      border: 0.5px solid var(--apple-border) !important;
+      border-radius: 13px !important;
+      padding: 0.65rem 0.8rem !important;
+      box-shadow: none !important;
+    }
+    #calendar-list .rounded-xl {
+      background-color: var(--apple-sub) !important;
+      border: 0.5px solid var(--apple-border) !important;
+      border-radius: 12px !important;
+      padding: 0.55rem 0.75rem !important;
+    }
+    /* Apple 分段切換按鈕 */
+    #chart-tab-group, #impact-filter-group {
+      background: var(--apple-sub);
+      border-radius: 10px;
+      padding: 2px;
+      display: inline-flex;
+    }
+    /* 放大基礎最小字級，確保緊湊卡片內依然清晰好讀 */
+    .text-\[9px\], .text-\[10px\], .text-\[11px\], .sm\:text-\[11px\], .md\:text-\[11px\] { font-size: 0.83rem !important; line-height: 1.3 !important; }
+    .text-xs, .sm\:text-xs, .md\:text-xs { font-size: 0.9rem !important; line-height: 1.35 !important; }
+    .text-sm, .sm\:text-sm, .md\:text-sm { font-size: 0.98rem !important; line-height: 1.4 !important; }
+    .text-2xl, .sm\:text-2xl { font-size: 1.62rem !important; line-height: 1.15 !important; }
+    .text-3xl, .sm\:text-3xl, .text-\[32px\] { font-size: 1.95rem !important; line-height: 1.1 !important; }
+    @media (max-width: 767px) {
+      html { font-size: 17.5px; }
+      html[data-font="sm"] { font-size: 16px; }
+      html[data-font="lg"] { font-size: 19.5px; }
+      #view-home main { padding-left: 0.45rem !important; padding-right: 0.45rem !important; }
+    }
   </style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200 selection:bg-blue-500/30">
@@ -112,7 +230,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.54</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.55</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -174,13 +292,13 @@
     </header>
 
     <!-- 單頁重新編排主內容區 -->
-    <main class="w-full max-w-7xl mx-auto px-0 md:px-6 pt-1.5 md:pt-5 space-y-2 md:space-y-6">
+    <main class="w-full max-w-7xl mx-auto px-1.5 md:px-5 pt-2 md:pt-3.5 space-y-2.5 md:space-y-3.5">
 
       <!-- ===== 1. 全球大盤與期貨即時看板 ===== -->
       <div id="sec-indices" class="scroll-anchor">
     <!-- ========== 置頂看板：台灣加權・韓國KOSPI・台指期近月 ========== -->
     <section aria-label="台韓大盤與台指期即時指數">
-      <div id="market-indices-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 px-1.5 md:px-0"></div>
+      <div id="market-indices-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-2.5"></div>
     </section>
 
       </div>
@@ -253,7 +371,7 @@
       <div id="portfolio-pnl-bar" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3"></div>
 
       <!-- 自選股雙欄卡片 -->
-      <div id="stocks-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 md:gap-3"></div>
+      <div id="stocks-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 md:gap-2.5"></div>
     </section>
 
       </div>
@@ -6452,7 +6570,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.54',
+          version: 'v18.55',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

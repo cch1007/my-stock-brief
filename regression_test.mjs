@@ -300,6 +300,7 @@ await runTest("5. 前端跨來源防舊價覆蓋鎖與局部 refreshIcons 檢查
   assert.ok(indexSrc.includes("alert-surge-input") && !indexSrc.includes("alert-surge-select"), "急漲急跌須為自訂數值輸入框");
   assert.ok(indexSrc.includes("function isProSpeedDevice()") && indexSrc.includes("Math.max(15, onOrSec)"), "須具備預設 15 秒親友節流／自用 5 秒極速分流機制");
   assert.ok(indexSrc.includes("const CAL_LIMIT = 4;") && indexSrc.includes('data-cal-toggle="upcoming"') && indexSrc.includes('data-cal-toggle="released"'), "經濟數據須預設各顯示 4 項並提供展開收合按鈕");
+  assert.ok(indexSrc.includes("--apple-bg: #F5F5F7") && indexSrc.includes("--apple-card: #1C1C1E"), "須套用 Apple 系統緊湊大字風格 CSS");
 });
 
 // =========================================================================

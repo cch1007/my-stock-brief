@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.49</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.50</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -932,6 +932,24 @@
         </div>
       </div>
 
+      <!-- v18.50 此標的 60分KD Telegram 通知設定列 -->
+      <div id="kd-modal-alert-bar" class="hidden mb-2 px-3 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/60 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-700 dark:text-slate-200">
+        <span class="font-bold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1">🔔 此標的 Telegram 通知：</span>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+          <input id="kd-stk-alert-low10" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
+          <span>60分K &lt; 10 超賣即時通知</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+          <input id="kd-stk-alert-high90" type="checkbox" class="w-4 h-4 accent-rose-500 rounded cursor-pointer" />
+          <span>60分K &gt; 90 超買即時通知</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+          <input id="kd-stk-alert-cross" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded cursor-pointer" />
+          <span>60分KD 交叉通知</span>
+        </label>
+        <span id="kd-stk-alert-status" class="text-[11px] text-slate-500 dark:text-slate-400 ml-auto">勾選後自動同步雲端</span>
+      </div>
+
       <!-- 十字游標即時 OHLCV 讀數列 -->
       <div id="kline-ohlc-bar" class="mb-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 text-[11px] sm:text-xs font-mono tabular-nums flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 dark:text-slate-300">
         <span>移動滑鼠或長按 K 棒查看開高低收與成交量</span>
@@ -1657,7 +1675,7 @@
                   const roi = ((price - stk.avgCost) / stk.avgCost) * 100;
                   return `<span class="truncate text-xs font-bold ${dirColor(roi)}">損益 ${roi > 0 ? "+" : ""}${roi.toFixed(1)}%</span>`;
                 })()
-              : `<span class="truncate text-xs font-bold text-indigo-600 dark:text-indigo-400">KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</span>`;
+              : `<span class="truncate text-xs font-bold text-indigo-600 dark:text-indigo-400">${(stk.kd60Low10 || stk.kd60High90) ? "🔔 " : ""}KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</span>`;
 
         const extHtml = useExtMain ? (() => {
           const rs = regChg > 0 ? "+" : "", ra = regChg > 0 ? "▲" : regChg < 0 ? "▼" : "—";
@@ -1740,7 +1758,7 @@
                 <span class="px-2 py-0.5 rounded-md text-xs font-bold border ${sig.s.cls}">${sig.s.text}</span>
                 <span class="px-2 py-0.5 rounded-md text-xs font-bold border ${sig.m.cls}">${sig.m.text}</span>
                 <span class="px-2 py-0.5 rounded-md text-xs font-bold border ${sig.l.cls}">${sig.l.text}</span>
-                <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 cursor-pointer"><i data-lucide="line-chart" class="w-3.5 h-3.5"></i>KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</button>
+                <button type="button" data-kd-stk="${escapeHtml(stk.id)}" class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 cursor-pointer"><i data-lucide="line-chart" class="w-3.5 h-3.5"></i>${(stk.kd60Low10 || stk.kd60High90) ? "🔔 " : ""}KD ${Number(stk.k9 || 50).toFixed(0)}/${Number(stk.d9 || 50).toFixed(0)}</button>
               </div>
               ${iopvHtml}
               ${holdHtml}
@@ -2635,6 +2653,43 @@
       });
     }
 
+    let _kdAlertBound = false;
+    function syncKdModalAlertBar(stk, isWatchlistStk) {
+      const bar = document.getElementById("kd-modal-alert-bar");
+      if (!bar) return;
+      if (!stk || !isWatchlistStk) { bar.classList.add("hidden"); return; }
+      bar.classList.remove("hidden");
+      const elLow = document.getElementById("kd-stk-alert-low10");
+      const elHigh = document.getElementById("kd-stk-alert-high90");
+      const elCross = document.getElementById("kd-stk-alert-cross");
+      const elSt = document.getElementById("kd-stk-alert-status");
+      if (elLow) elLow.checked = Boolean(stk.kd60Low10);
+      if (elHigh) elHigh.checked = Boolean(stk.kd60High90);
+      if (elCross) elCross.checked = stk.kd60Cross !== false;
+      if (elSt) elSt.textContent = (stk.kd60Low10 || stk.kd60High90) ? "盤中每 5 分鐘監控極值" : "勾選後自動同步雲端";
+      if (!_kdAlertBound) {
+        _kdAlertBound = true;
+        const onToggle = () => {
+          const cur = stocks.find((s) => s.id === klineState.stockId);
+          if (!cur) return;
+          cur.kd60Low10 = Boolean(document.getElementById("kd-stk-alert-low10")?.checked);
+          cur.kd60High90 = Boolean(document.getElementById("kd-stk-alert-high90")?.checked);
+          cur.kd60Cross = Boolean(document.getElementById("kd-stk-alert-cross")?.checked);
+          safeSave(STORAGE_KEYS.stocks, stocks);
+          renderStocks();
+          const st = document.getElementById("kd-stk-alert-status");
+          if (st) st.textContent = (cur.kd60Low10 || cur.kd60High90) ? "已開啟並同步雲端（盤中每 5 分鐘監控）" : "已儲存並同步雲端";
+          if (window.__appHub && typeof window.__appHub.triggerAutoCloudSync === "function") {
+            window.__appHub.triggerAutoCloudSync("kd-alert-toggle");
+          }
+          showToast(`已更新 ${cur.symbol} 60分KD通知設定`, "success");
+        };
+        document.getElementById("kd-stk-alert-low10")?.addEventListener("change", onToggle);
+        document.getElementById("kd-stk-alert-high90")?.addEventListener("change", onToggle);
+        document.getElementById("kd-stk-alert-cross")?.addEventListener("change", onToggle);
+      }
+    }
+
     function openKdModal(stockId) {
       const stk = stocks.find((s) => s.id === stockId);
       if (!stk) return;
@@ -2645,6 +2700,7 @@
       const kdTitle = (rawKdName && rawKdName.toUpperCase() !== String(stk.symbol || "").trim().toUpperCase()) ? `${stk.symbol} ${rawKdName}` : stk.symbol;
       document.getElementById("kd-modal-title").textContent = `${kdTitle} 專業 K 線圖`;
       document.getElementById("kd-modal-sub").textContent = `MA5 ${stk.ma5 || "-"}・MA20 ${stk.ma20 || "-"}・MA60 ${stk.ma60 || "-"}・RSI ${stk.rsi14 || "-"}・K9/D9 ${stk.k9 || "-"}/${stk.d9 || "-"}`;
+      syncKdModalAlertBar(stk, true);
       document.getElementById("kd-modal").classList.remove("hidden");
       requestAnimationFrame(() => loadAndRenderKline(stk));
       refreshIcons();
@@ -2676,6 +2732,7 @@
       klineState.activeStock = stkObj;
       document.getElementById("kd-modal-title").textContent = `${stkObj.symbol} ${stkObj.name} 專業 K 線圖（朱家泓 ${sig.score}分）`;
       document.getElementById("kd-modal-sub").textContent = `型態：${sig.pattern}・停損參考 ${sig.stopLoss}（紅K低 ${sig.barLow}／20MA ${sig.ma20}）・K9/D9 ${sig.k9}/${sig.d9}`;
+      syncKdModalAlertBar(existing || null, Boolean(existing));
       document.getElementById("kd-modal").classList.remove("hidden");
       requestAnimationFrame(() => loadAndRenderKline(stkObj));
       refreshIcons();
@@ -2822,7 +2879,7 @@
       stocks.forEach((stk) => {
         const q = quotes[stk.symbol] || quotes[`${stk.symbol}.TW`];
         if (q && typeof q.price === "number" && q.price > 0) {
-          // v18.49 跨來源防舊價覆蓋鎖：
+          // v18.50 跨來源防舊價覆蓋鎖：
           // 1) 同來源 20 秒內攔截亂序舊包
           // 2) 跨來源（如 Yahoo 15 分鐘延遲或昨收）若交易所時間戳 q.mktTs 落後現有即時價超過 5 秒（且現價在 5 分鐘內），嚴禁覆蓋
           // 3) 2 分鐘內禁止低優先級延遲源 (yahoo) 降級覆蓋高優先級即時源 (fugle / twse)
@@ -6320,7 +6377,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.49',
+          version: 'v18.50',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

@@ -962,7 +962,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       } else {
         cnyesSyms.push("TWS:TSE01:INDEX");
       }
-      // v4.48：證交所 tse_t00.tw 累計成交金額改 20 秒記憶體快取，避免每 5 秒被慢速 MIS 拖慢整個大盤專線
+      // v4.49：證交所 tse_t00.tw 累計成交金額改 20 秒記憶體快取，避免每 5 秒被慢速 MIS 拖慢整個大盤專線
       if (Date.now() >= _twseSkipUntil && !_memGet("twse:t00_vol")) {
         reqs.push({
           url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0&_=" + Date.now(),
@@ -996,7 +996,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tags.push({ t: "KR" });
     }
     if (us.includes("BTC-USD")) {
-      // v4.48：BTC 優先純走 Binance，不再每 5 秒並發 Yahoo 再丟棄；僅在 Binance 失敗時於下方補查 Yahoo
+      // v4.49：BTC 優先純走 Binance，不再每 5 秒並發 Yahoo 再丟棄；僅在 Binance 失敗時於下方補查 Yahoo
       reqs.push({
         url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
         opts: { headers: BASE_HEADERS },
@@ -1008,7 +1008,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (s === "TWD=X" || s === "^TNX" || s === "^VIX") {
         if (!mf.isMacroOpen) return;
         if (s === "^TNX") {
-          // v4.48：^TNX 優先純走 CNBC，僅失敗時才於下方補查 Yahoo
+          // v4.49：^TNX 優先純走 CNBC，僅失敗時才於下方補查 Yahoo
           reqs.push({
             url: "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=US10Y&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&_t=" + Date.now(),
             opts: { headers: BASE_HEADERS },
@@ -1038,7 +1038,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     if (mf.isTwOpen && tw.length) {
       let fugleSet = new Set();
       if (canUseFugle) {
-        // v4.48 雙向動態分流（第 1 層）：台股自選 ETF（00 開頭）常駐富果自適應即時池；個股（如 2330）優先走證交所 MIS（0 耗富果額度）
+        // v4.49 雙向動態分流（第 1 層）：台股自選 ETF（00 開頭）常駐富果自適應即時池；個股（如 2330）優先走證交所 MIS（0 耗富果額度）
         // 已排進富果批次的 ETF 不再重複塞進證交所 MIS，縮短查詢清單並降低延遲
         const twEtfs = tw.filter((s) => /^00/.test(s));
         let fugleBatch = [];
@@ -1765,7 +1765,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
-  // v4.48：僅當主源 Binance (BTC-USD) 或 CNBC (^TNX) 失敗漏值時才補查 Yahoo，平常 0 耗請求
+  // v4.49：僅當主源 Binance (BTC-USD) 或 CNBC (^TNX) 失敗漏值時才補查 Yahoo，平常 0 耗請求
   const needYahooMacroFb = [];
   if (us.includes("BTC-USD") && !q["BTC-USD"]) needYahooMacroFb.push("BTC-USD");
   if (lane === "market" && mf.isMacroOpen && us.includes("^TNX") && !q["^TNX"]) needYahooMacroFb.push("^TNX");
@@ -1802,7 +1802,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     });
   }
 
-  // v4.48 個股動態雙向切換（第 2 層）：個股平常純走證交所 MIS；若開盤尖峰逾時或回傳空包，立刻自動切換至富果補即時價；
+  // v4.49 個股動態雙向切換（第 2 層）：個股平常純走證交所 MIS；若開盤尖峰逾時或回傳空包，立刻自動切換至富果補即時價；
   // 若近 60 秒富果用量逼近 60 次/分（>=56）或觸發 429，立即把個股切回證交所（停止個股走富果），優先保住大盤/期貨/ETF 額度
   if (mf.isTwOpen && lane === "watchlist" && canUseFugle && Date.now() >= _fugleStockCooldownUntil) {
     const missingTwStocks = tw.filter((s) => !/^00/.test(s) && (!q[s] || !(q[s].price > 0))).slice(0, 8);
@@ -2779,7 +2779,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.48",
+      service: "每日股市&ETF Cloudflare Worker v4.49",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -4188,7 +4188,12 @@ async function _checkEconAlerts(env, ctx) {
   }
 }
 
-async function _detect60mKdSignal(sym, market, nowMs) {
+async function _detect60mKdSignal(sym, market, nowMs, opts = {}) {
+  const wantCross = opts.wantCross !== false;
+  const wantLow10 = Boolean(opts.wantLow10);
+  const wantHigh90 = Boolean(opts.wantHigh90);
+  if (!wantCross && !wantLow10 && !wantHigh90) return [];
+
   const cands = market === "TW" && !/\.TWO?$/.test(sym) ? [sym + ".TW", sym + ".TWO"] : [sym];
   let bars = null;
   for (const cSym of cands) {
@@ -4199,7 +4204,8 @@ async function _detect60mKdSignal(sym, market, nowMs) {
     );
     if (!r.ok || !r.text) continue;
     try {
-      const r0 = ((JSON.parse(r.text).chart || {}).result || [])[0];
+      const yj = JSON.parse(r.text);
+      const r0 = ((yj.chart || {}).result || [])[0];
       if (!r0 || !Array.isArray(r0.timestamp)) continue;
       const q0 = ((r0.indicators || {}).quote || [])[0] || {};
       const tmp = [];
@@ -4218,19 +4224,12 @@ async function _detect60mKdSignal(sym, market, nowMs) {
       if (tmp.length >= 12) { bars = tmp; break; }
     } catch (_) {}
   }
-  if (!bars || bars.length < 12) return null;
+  if (!bars || bars.length < 12) return [];
 
-  // 若最後一根 60 分 K 尚未收盤（開棒距今未滿 55 分鐘），改檢查剛收盤的前一根，避免盤中假交叉
-  let endIdx = bars.length - 1;
-  if ((nowMs / 1000 - bars[endIdx].ts) < 3300 && endIdx >= 11) {
-    endIdx = bars.length - 2;
-  }
-  const barTs = bars[endIdx].ts;
-  // 僅針對最近 3 小時內收盤的 60 分 K 發出即時通知，避免休市舊訊號
-  if ((nowMs / 1000 - barTs) > 10800) return null;
-
-  let kVal = 50, dVal = 50, prevK = 50, prevD = 50;
-  for (let ki = 0; ki <= endIdx; ki++) {
+  // 一次計算完整 60分K 的 KD(9,3,3) 序列，同時支援「已收盤交叉」與「即時極端值 K<10 / K>90」
+  const kdSeries = [];
+  let kVal = 50, dVal = 50;
+  for (let ki = 0; ki < bars.length; ki++) {
     const st = Math.max(0, ki - 8);
     let hi9 = -1e9, lo9 = 1e9;
     for (let kj = st; kj <= ki; kj++) {
@@ -4238,21 +4237,71 @@ async function _detect60mKdSignal(sym, market, nowMs) {
       if (bars[kj].l < lo9) lo9 = bars[kj].l;
     }
     const rsv = hi9 > lo9 ? ((bars[ki].c - lo9) / (hi9 - lo9)) * 100 : 50;
-    if (ki === endIdx) { prevK = kVal; prevD = dVal; }
+    const prevK = kVal, prevD = dVal;
     kVal = (2 / 3) * kVal + (1 / 3) * rsv;
     dVal = (2 / 3) * dVal + (1 / 3) * kVal;
+    kdSeries.push({ k: kVal, d: dVal, pk: prevK, pd: prevD });
   }
-  const k9 = +kVal.toFixed(1), d9 = +dVal.toFixed(1);
-  const pk9 = +prevK.toFixed(1), pd9 = +prevD.toFixed(1);
-  const price = +bars[endIdx].c.toFixed(2);
 
-  if (pk9 <= pd9 && k9 > d9) {
-    return { barTs, price, label: k9 <= 35 ? `✨ 60分KD低檔黃金交叉(${k9}/${d9})` : `📈 60分KD黃金交叉(${k9}/${d9})` };
+  const alerts = [];
+
+  // 1) 即時極端值（60分K < 10 超賣 / 60分K > 90 超買）：採用最新即時 60分K，觸及當下立即通知
+  if (wantLow10 || wantHigh90) {
+    const liveIdx = bars.length - 1;
+    const liveTs = bars[liveIdx].ts;
+    if ((nowMs / 1000 - liveTs) <= 10800) {
+      const liveK = +kdSeries[liveIdx].k.toFixed(1);
+      const liveD = +kdSeries[liveIdx].d.toFixed(1);
+      const livePrice = +bars[liveIdx].c.toFixed(2);
+      if (wantLow10 && liveK < 10) {
+        alerts.push({
+          kind: "LOW10",
+          barTs: liveTs,
+          price: livePrice,
+          label: `🟢 60分K低於10超賣(K=${liveK}/D=${liveD})`
+        });
+      }
+      if (wantHigh90 && liveK > 90) {
+        alerts.push({
+          kind: "HIGH90",
+          barTs: liveTs,
+          price: livePrice,
+          label: `🔴 60分K高於90超買(K=${liveK}/D=${liveD})`
+        });
+      }
+    }
   }
-  if (pk9 >= pd9 && k9 < d9) {
-    return { barTs, price, label: k9 >= 70 ? `🔻 60分KD高檔死亡交叉(${k9}/${d9})` : `📉 60分KD死亡交叉(${k9}/${d9})` };
+
+  // 2) 60分KD 黃金／死亡交叉：若最後一根未滿 55 分鐘則改判剛收盤的前一根，避免盤中假交叉
+  if (wantCross) {
+    let endIdx = bars.length - 1;
+    if ((nowMs / 1000 - bars[endIdx].ts) < 3300 && endIdx >= 11) {
+      endIdx = bars.length - 2;
+    }
+    const barTs = bars[endIdx].ts;
+    if ((nowMs / 1000 - barTs) <= 10800) {
+      const k9 = +kdSeries[endIdx].k.toFixed(1), d9 = +kdSeries[endIdx].d.toFixed(1);
+      const pk9 = +kdSeries[endIdx].pk.toFixed(1), pd9 = +kdSeries[endIdx].pd.toFixed(1);
+      const price = +bars[endIdx].c.toFixed(2);
+      if (pk9 <= pd9 && k9 > d9) {
+        alerts.push({
+          kind: "CROSS",
+          barTs,
+          price,
+          label: k9 <= 35 ? `✨ 60分KD低檔黃金交叉(${k9}/${d9})` : `📈 60分KD黃金交叉(${k9}/${d9})`
+        });
+      } else if (pk9 >= pd9 && k9 < d9) {
+        alerts.push({
+          kind: "CROSS",
+          barTs,
+          price,
+          label: k9 >= 70 ? `🔻 60分KD高檔死亡交叉(${k9}/${d9})` : `📉 60分KD死亡交叉(${k9}/${d9})`
+        });
+      }
+    }
   }
-  return null;
+
+  return alerts;
 }
 
 async function _checkKd60mAlerts(env, ctx) {
@@ -4260,10 +4309,6 @@ async function _checkKd60mAlerts(env, ctx) {
   const nowMs = Date.now();
   const mf = _getMarketSessionFlags(false);
   if (!mf.isTwOpen && !mf.isUsRegularOpen) return;
-
-  // 每 15 分鐘巡檢一次即可捕捉剛收盤的 60 分 K（節省免費子請求與 CPU）
-  const curMin = new Date(nowMs).getUTCMinutes();
-  if (curMin % 15 >= 5) return;
 
   const [cfgRaw, stateRaw, alertedRaw] = await Promise.all([
     env.STOCK_KV.get("v11_alert_cfg"),
@@ -4273,9 +4318,11 @@ async function _checkKd60mAlerts(env, ctx) {
   if (!cfgRaw || !stateRaw) return;
   let cfg = null, cloud = null;
   try { cfg = JSON.parse(cfgRaw); cloud = JSON.parse(stateRaw); } catch (_) { return; }
-  const wantKd60 = cfg && (cfg.techKd60m !== undefined ? Boolean(cfg.techKd60m) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true));
-  if (!wantKd60) return;
   if (!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
+
+  const globalCross = cfg && (cfg.techKd60m !== undefined ? Boolean(cfg.techKd60m) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true));
+  const curMin = new Date(nowMs).getUTCMinutes();
+  const isCrossWindow = (curMin % 15) < 5;
 
   // 夜間靜音時段跳過 60 分 KD 通知
   if (cfg.quietEnabled) {
@@ -4287,13 +4334,17 @@ async function _checkKd60mAlerts(env, ctx) {
     if (inQ) return;
   }
 
-  const list = (Array.isArray(cloud.stocks) ? cloud.stocks : []).filter((s) => {
+  // 極端值（K<10 / K>90）每 5 分鐘即時巡檢；一般交叉每 15 分鐘巡檢一次
+  const candidates = (Array.isArray(cloud.stocks) ? cloud.stocks : []).filter((s) => {
     if (!s || !s.symbol) return false;
-    if (s.market === "TW") return mf.isTwOpen;
-    if (s.market === "US") return mf.isUsRegularOpen;
-    return false;
+    const isOpen = (s.market === "TW" && mf.isTwOpen) || (s.market === "US" && mf.isUsRegularOpen);
+    if (!isOpen) return false;
+    const wantLow10 = Boolean(s.kd60Low10);
+    const wantHigh90 = Boolean(s.kd60High90);
+    const wantCross = isCrossWindow && globalCross && (s.kd60Cross !== false);
+    return wantLow10 || wantHigh90 || wantCross;
   }).slice(0, 12);
-  if (!list.length) return;
+  if (!candidates.length) return;
 
   let alertedMap = {};
   try { if (alertedRaw) alertedMap = JSON.parse(alertedRaw) || {}; } catch (_) {}
@@ -4302,29 +4353,36 @@ async function _checkKd60mAlerts(env, ctx) {
     if (!(Number(alertedMap[k]) > cutoff)) delete alertedMap[k];
   }
 
-  const hits = [];
-  const results = await Promise.all(list.map(async (s) => {
+  const results = await Promise.all(candidates.map(async (s) => {
     const sym = String(s.symbol).trim().toUpperCase();
-    const sig = await _detect60mKdSignal(sym, s.market, nowMs);
-    return sig ? { s, sym, sig } : null;
+    const wantLow10 = Boolean(s.kd60Low10);
+    const wantHigh90 = Boolean(s.kd60High90);
+    const wantCross = isCrossWindow && globalCross && (s.kd60Cross !== false);
+    const sigs = await _detect60mKdSignal(sym, s.market, nowMs, { wantCross, wantLow10, wantHigh90 });
+    return sigs.length ? { s, sym, sigs } : null;
   }));
 
+  const hits = [];
   let mapDirty = false;
   for (const r of results) {
     if (!r) continue;
-    const dedupKey = `${r.sym}:${r.sig.barTs}`;
-    if (alertedMap[dedupKey]) continue;
-    alertedMap[dedupKey] = r.sig.barTs;
-    mapDirty = true;
     const cur = r.s.market === "US" ? "$" : "";
     const nm = r.s.name && r.s.name !== r.sym ? `${r.s.name} (${r.sym})` : r.sym;
-    hits.push(`• ${nm} ${cur}${r.sig.price}｜${r.sig.label}`);
+    for (const sig of r.sigs) {
+      const dedupKey = sig.kind === "CROSS" ? `${r.sym}:${sig.barTs}` : `${r.sym}:${sig.kind}:${sig.barTs}`;
+      if (alertedMap[dedupKey]) continue;
+      alertedMap[dedupKey] = sig.barTs;
+      mapDirty = true;
+      hits.push(`• ${nm} ${cur}${sig.price}｜${sig.label}`);
+    }
   }
   if (!hits.length) return;
 
   const twNow = new Date(nowMs + 8 * 3600000);
   const hhmm = String(twNow.getUTCHours()).padStart(2, "0") + ":" + String(twNow.getUTCMinutes()).padStart(2, "0");
-  const msg = `⏱️【60分K KD 交叉快訊 ${hhmm}】\n` + hits.join("\n");
+  const hasExtreme = hits.some((h) => h.includes("低於10") || h.includes("高於90"));
+  const title = hasExtreme ? `⏱️【60分K KD 即時極值／交叉快訊 ${hhmm}】` : `⏱️【60分K KD 交叉快訊 ${hhmm}】`;
+  const msg = title + "\n" + hits.join("\n");
   const sent = await _sendPushNotification(cfg, msg);
   if (sent.some((x) => x.ok) && mapDirty) {
     await env.STOCK_KV.put("v11_kd60_alerted", JSON.stringify(alertedMap));

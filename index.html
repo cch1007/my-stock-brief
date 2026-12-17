@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.45</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.46</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -809,13 +809,9 @@
             </div>
             <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
               <label class="inline-flex items-center gap-1.5">
-                <span>盤中急漲急跌預警：</span>
-                <select id="alert-surge-select" class="px-2 py-1 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                  <option value="0">關閉</option>
-                  <option value="3">±3% 提醒</option>
-                  <option value="4" selected>±4% 提醒</option>
-                  <option value="5">±5% 提醒</option>
-                </select>
+                <span>盤中急漲急跌預警：±</span>
+                <input id="alert-surge-input" type="number" min="0" max="50" step="0.1" value="4" inputmode="decimal" class="w-16 px-2 py-1 rounded-lg text-xs text-center font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                <span>% <span class="text-[11px] text-slate-400">（0=關閉）</span></span>
               </label>
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                 <input id="alert-daily-report-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
@@ -6301,7 +6297,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.45',
+          version: 'v18.46',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -6403,7 +6399,7 @@
     const btnRefreshAlertStatus = document.getElementById('btn-refresh-alert-status');
     const alertCronBox = document.getElementById('alert-cron-status');
     const alertCooldownSel = document.getElementById('alert-cooldown-select');
-    const alertSurgeSel = document.getElementById('alert-surge-select');
+    const alertSurgeInput = document.getElementById('alert-surge-input');
     const alertDailyToggle = document.getElementById('alert-daily-report-toggle');
     const alertEconToggle = document.getElementById('alert-econ-toggle');
     const alertTechKd60Toggle = document.getElementById('alert-tech-kd60-toggle');
@@ -6431,9 +6427,9 @@
           const optVal = String(resp.cooldownMin);
           if ([...alertCooldownSel.options].some((o) => o.value === optVal)) alertCooldownSel.value = optVal;
         }
-        if (alertSurgeSel && resp.surgePct !== undefined) {
-          const sVal = String(resp.surgePct);
-          if ([...alertSurgeSel.options].some((o) => o.value === sVal)) alertSurgeSel.value = sVal;
+        if (alertSurgeInput && resp.surgePct !== undefined) {
+          const sv = Number(resp.surgePct);
+          if (Number.isFinite(sv) && sv >= 0) alertSurgeInput.value = String(sv);
         }
         if (alertDailyToggle && resp.dailyReport !== undefined) alertDailyToggle.checked = Boolean(resp.dailyReport);
         if (alertEconToggle && resp.econAlert !== undefined) alertEconToggle.checked = Boolean(resp.econAlert);
@@ -6489,7 +6485,13 @@
         const tt = (document.getElementById('alert-tg-token-input')?.value || '').trim();
         const tc = (document.getElementById('alert-tg-chat-input')?.value || '').trim();
         const cdMin = Number(alertCooldownSel ? alertCooldownSel.value : 60) || 60;
-        const surgePctVal = alertSurgeSel ? Number(alertSurgeSel.value) : 4;
+        const rawSurge = alertSurgeInput ? alertSurgeInput.value.trim() : '';
+        const parsedSurge = rawSurge === '' ? 0 : Number(rawSurge);
+        if (!Number.isFinite(parsedSurge) || parsedSurge < 0 || parsedSurge > 50) {
+          showToast('盤中急漲急跌預警 % 數請輸入 0～50（0 為關閉）', 'warn');
+          return;
+        }
+        const surgePctVal = +parsedSurge.toFixed(1);
         const dailyRepVal = alertDailyToggle ? Boolean(alertDailyToggle.checked) : true;
         const econAlertVal = alertEconToggle ? Boolean(alertEconToggle.checked) : true;
         const techKd60mVal = alertTechKd60Toggle ? Boolean(alertTechKd60Toggle.checked) : true;
@@ -6510,7 +6512,8 @@
           });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');
           const chs = [resp.hasTelegram ? 'Telegram' : '', resp.hasDiscord ? 'Discord' : ''].filter(Boolean).join(' + ') || '尚未綁定';
-          alertMsg.textContent = `推播設定已儲存於雲端（${chs}・冷卻 ${resp.cooldownMin || cdMin} 分鐘），離線關掉網頁也會每 5 分鐘自動巡檢！`;
+          const surgeLabel = resp.surgePct > 0 ? `±${resp.surgePct}%` : '關閉';
+          alertMsg.textContent = `推播設定已儲存於雲端（${chs}・急漲急跌 ${surgeLabel}・冷卻 ${resp.cooldownMin || cdMin} 分鐘），離線關掉網頁也會每 5 分鐘自動巡檢！`;
           showToast('推播設定已安全儲存至雲端', 'success');
           refreshAlertCronStatus({ silent: true });
         } catch (err) {

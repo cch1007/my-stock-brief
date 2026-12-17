@@ -2641,7 +2641,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.44",
+      service: "每日股市&ETF Cloudflare Worker v4.45",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3438,7 +3438,7 @@ async function _handlePost(request, env, ctx) {
         ? Math.round(cdMinRaw)
         : (Number(existingCfg.cooldownMin) || 60);
       const surgeRaw = body.surgePct !== undefined ? Number(body.surgePct) : Number(existingCfg.surgePct);
-      const surgePct = (Number.isFinite(surgeRaw) && surgeRaw >= 0 && surgeRaw <= 20) ? +surgeRaw.toFixed(1) : 4;
+      const surgePct = (Number.isFinite(surgeRaw) && surgeRaw >= 0 && surgeRaw <= 50) ? +surgeRaw.toFixed(1) : 4;
       const dailyReport = body.dailyReport !== undefined
         ? Boolean(body.dailyReport)
         : (existingCfg.dailyReport !== undefined ? Boolean(existingCfg.dailyReport) : true);

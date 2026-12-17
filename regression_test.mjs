@@ -1,0 +1,546 @@
+#!/usr/bin/env node
+/**
+ * 台股看盤ETF / 每日股市&ETF最新資訊 — 升級前固定回歸測試腳本 (v1.0)
+ * 每次升級 worker.js / index.html / sw.js 前執行：node regression_test.mjs
+ * 涵蓋 10 大高風險回歸情境：語法同步、大盤效能快取、個股證交所⇄富果雙向切換、
+ * 跨來源防舊價覆蓋、ETF 淨值 0 耗富果、自訂急漲急跌 %、4 獨立技術面開關、
+ * 60分KD盤中推播去重、經濟數據公布值、金鑰安全掃描。
+ */
+import { webcrypto } from "node:crypto";
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
+
+const BASE_DIR = process.cwd();
+const WORKER_FILE = path.join(BASE_DIR, "worker.js");
+const WORKER_TXT = path.join(BASE_DIR, "cloudflare_worker_v1.txt");
+const INDEX_FILE = path.join(BASE_DIR, "index.html");
+const SW_FILE = path.join(BASE_DIR, "sw.js");
+const WRANGLER_FILE = path.join(BASE_DIR, "wrangler.jsonc");
+
+let passed = 0;
+async function runTest(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`✅ [PASS] ${name}`);
+  } catch (err) {
+    console.error(`❌ [FAIL] ${name}\n   -> ${err.message}`);
+    process.exitCode = 1;
+    throw err;
+  }
+}
+
+function makeKV(initial = {}) {
+  const store = new Map(Object.entries(initial));
+  const puts = [];
+  return {
+    store,
+    puts,
+    async get(k) { return store.has(k) ? store.get(k) : null; },
+    async put(k, v) { puts.push({ k, v }); store.set(k, String(v)); },
+    async delete(k) { store.delete(k); }
+  };
+}
+
+function make60mChart(lastClosedTsSec, mode = "golden", includeForming = true) {
+  const timestamps = [], high = [], low = [], close = [], open = [], volume = [];
+  for (let i = 0; i < 25; i++) {
+    timestamps.push(lastClosedTsSec - (25 - i) * 3600);
+    const base = mode === "golden" ? (120 - i * 1.2) : (90 + i * 1.2);
+    open.push(base); high.push(base + 1.2); low.push(base - 1.2);
+    close.push(mode === "golden" ? base - 1.0 : base + 1.0);
+    volume.push(10000);
+  }
+  timestamps.push(lastClosedTsSec);
+  if (mode === "golden") { open.push(91); high.push(106); low.push(90); close.push(105); }
+  else { open.push(119); high.push(120); low.push(104); close.push(105); }
+  volume.push(20000);
+  if (includeForming) {
+    timestamps.push(lastClosedTsSec + 3600);
+    const lc = close[close.length - 1];
+    open.push(lc); high.push(lc + 0.5); low.push(lc - 0.5); close.push(lc); volume.push(500);
+  }
+  return { chart: { result: [{ timestamp: timestamps, indicators: { quote: [{ open, high, low, close, volume }] } }] } };
+}
+
+function makeDailyAll3Chart() {
+  const timestamps = [], high = [], low = [], close = [], open = [], volume = [];
+  const baseTs = Math.floor(Date.UTC(2026, 8, 1) / 1000);
+  for (let i = 0; i < 70; i++) {
+    timestamps.push(baseTs + i * 86400);
+    const c = i < 55 ? 100 : (i < 69 ? 99 - (i - 54) * 0.6 : 108);
+    open.push(c - 0.3); high.push(c + 0.8); low.push(c - 0.8); close.push(c); volume.push(100000);
+  }
+  return { chart: { result: [{ timestamp: timestamps, indicators: { quote: [{ open, high, low, close, volume }] } }] } };
+}
+
+// =========================================================================
+// CHECK 1: 部署檔案完整性、版本一致、前後端全語法檢查
+// =========================================================================
+let workerSrc, indexSrc, swSrc, workerMod;
+await runTest("1. 部署檔案同步、wrangler 入口與全語法檢查", async () => {
+  workerSrc = fs.readFileSync(WORKER_FILE, "utf8");
+  const txtSrc = fs.readFileSync(WORKER_TXT, "utf8");
+  indexSrc = fs.readFileSync(INDEX_FILE, "utf8");
+  swSrc = fs.readFileSync(SW_FILE, "utf8");
+  const wrSrc = fs.readFileSync(WRANGLER_FILE, "utf8");
+
+  assert.equal(workerSrc, txtSrc, "worker.js 與 cloudflare_worker_v1.txt 必須完全同步");
+  assert.ok(wrSrc.includes('"main": "worker.js"'), "wrangler.jsonc 入口檔必須為 worker.js");
+
+  const swVer = (swSrc.match(/stock-etf-hub-(v\d+\.\d+)/) || [])[1];
+  assert.ok(swVer, "sw.js 必須包含版本號");
+  assert.ok(indexSrc.includes(swVer), `index.html 應與 sw.js 版本 (${swVer}) 一致`);
+
+  const tmpWorker = path.join(os.tmpdir(), "reg_worker_check.mjs");
+  fs.writeFileSync(tmpWorker, workerSrc, "utf8");
+  execFileSync("node", ["--check", tmpWorker]);
+  execFileSync("node", ["--check", SW_FILE]);
+
+  const scripts = [...indexSrc.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
+  scripts.forEach((m, idx) => {
+    const code = m[1].trim();
+    if (!code) return;
+    const tf = path.join(os.tmpdir(), `reg_idx_${idx}.js`);
+    fs.writeFileSync(tf, code, "utf8");
+    execFileSync("node", ["--check", tf]);
+  });
+
+  workerMod = (await import(tmpWorker + "?t=" + Date.now())).default;
+});
+
+// =========================================================================
+// CHECK 10 (Static): 金鑰與敏感憑證外洩掃描
+// =========================================================================
+await runTest("2. 安全掃描（無硬編碼 Bot Token / API Key）", async () => {
+  const tokenRe = /\b\d{8,12}:[A-Za-z0-9_-]{30,50}\b/;
+  assert.ok(!tokenRe.test(workerSrc), "worker.js 不得含硬編碼 Telegram Bot Token");
+  assert.ok(!tokenRe.test(indexSrc), "index.html 不得含硬編碼 Telegram Bot Token");
+  assert.ok(!/discord\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]{20,}/.test(workerSrc), "worker.js 不得含硬編碼 Discord Webhook");
+});
+
+// =========================================================================
+// 共用 Mock 環境
+// =========================================================================
+const origNow = Date.now;
+const origFetch = globalThis.fetch;
+let fakeNow = Date.UTC(2026, 11, 17, 1, 10, 0); // 2026-12-17 09:10:00 TW
+let calledUrls = [];
+let tgMessages = [];
+let twseMode = "ok";
+let failBinance = false;
+let failCnbc = false;
+let activeLastClosedTs = 0;
+
+Date.now = () => fakeNow;
+globalThis.fetch = async (url, opts) => {
+  const u = String(url);
+  calledUrls.push(u);
+  if (u.includes("api.telegram.org")) {
+    tgMessages.push(JSON.parse(opts.body).text);
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  }
+  if (u.includes("api.fugle.tw/marketdata/v1.0/stock/intraday/quote/")) {
+    const sym = decodeURIComponent(u.match(/quote\/([^?]+)/)[1]);
+    const map = { IX0001: 37900, "2330": 2080, "00685L": 7.46, "00631L": 23.06, "00663L": 64.70 };
+    const p = map[sym] || 100;
+    return new Response(JSON.stringify({
+      symbol: sym, lastPrice: p, previousClose: p * 0.98,
+      change: +(p * 0.02).toFixed(2), changePercent: 2.0,
+      highPrice: p, lowPrice: p * 0.98, lastUpdated: fakeNow * 1000
+    }), { status: 200 });
+  }
+  if (u.includes("mis.twse.com.tw/stock/data/all_etf.txt")) {
+    return new Response(JSON.stringify({
+      a1: [{ msgArray: [{ a: "00685L", f: "7.41", g: "0.67", h: "7.10", i: "500000" }] }]
+    }), { status: 200 });
+  }
+  if (u.includes("getStockInfo.jsp?ex_ch=tse_t00.tw")) {
+    return new Response(JSON.stringify({ msgArray: [{ c: "t00", v: "185000" }] }), { status: 200 });
+  }
+  if (u.includes("getStockInfo.jsp")) {
+    if (twseMode === "empty") return new Response(JSON.stringify({ msgArray: [] }), { status: 200 });
+    return new Response(JSON.stringify({
+      msgArray: [{ c: "2330", z: "2075.00", y: "2020.00", h: "2080.00", l: "2050.00", tlong: String(fakeNow) }]
+    }), { status: 200 });
+  }
+  if (u.includes("data-api.binance.vision")) {
+    if (failBinance) return new Response("err", { status: 500 });
+    return new Response(JSON.stringify({ lastPrice: "44600", priceChange: "400", priceChangePercent: "0.90", highPrice: "45000", lowPrice: "44000" }), { status: 200 });
+  }
+  if (u.includes("quote.cnbc.com")) {
+    if (failCnbc) return new Response("err", { status: 500 });
+    return new Response(JSON.stringify({ FormattedQuoteResult: { FormattedQuote: [{ last: "4.250%", change: "+0.020", previous_day_closing: "4.230%" }] } }), { status: 200 });
+  }
+  if (u.includes("query1.finance.yahoo.com/v8/finance/chart/")) {
+    const sym = decodeURIComponent((u.match(/\/chart\/([^?]+)/) || [])[1] || "");
+    if (u.includes("interval=60m")) {
+      if (sym === "00631L.TW") {
+        // 26 consecutive falling bars -> live K drops below 5 (< 10)
+        const ts = [], hi = [], lo = [], cl = [], op = [], vol = [];
+        for (let i = 0; i < 26; i++) {
+          ts.push(activeLastClosedTs - (25 - i) * 3600);
+          const b = 30 - i * 0.4;
+          op.push(b + 0.1); hi.push(b + 0.2); lo.push(b - 0.3); cl.push(b - 0.3); vol.push(10000);
+        }
+        return new Response(JSON.stringify({ chart: { result: [{ timestamp: ts, indicators: { quote: [{ open: op, high: hi, low: lo, close: cl, volume: vol }] } }] } }), { status: 200 });
+      }
+      if (sym === "00663L.TW") {
+        // 26 consecutive rising bars -> live K surges above 95 (> 90)
+        const ts = [], hi = [], lo = [], cl = [], op = [], vol = [];
+        for (let i = 0; i < 26; i++) {
+          ts.push(activeLastClosedTs - (25 - i) * 3600);
+          const b = 50 + i * 0.6;
+          op.push(b - 0.1); hi.push(b + 0.3); lo.push(b - 0.2); cl.push(b + 0.3); vol.push(10000);
+        }
+        return new Response(JSON.stringify({ chart: { result: [{ timestamp: ts, indicators: { quote: [{ open: op, high: hi, low: lo, close: cl, volume: vol }] } }] } }), { status: 200 });
+      }
+      return new Response(JSON.stringify(make60mChart(activeLastClosedTs, "golden", true)), { status: 200 });
+    }
+    if (u.includes("interval=1d") && sym === "2330.TW") {
+      return new Response(JSON.stringify(makeDailyAll3Chart()), { status: 200 });
+    }
+    if (sym === "2330.TW") {
+      const yTs = Math.floor(Date.UTC(2026, 11, 16, 5, 30, 0) / 1000);
+      return new Response(JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: 2020, chartPreviousClose: 2000, regularMarketTime: yTs } }] } }), { status: 200 });
+    }
+    if (sym === "BTC-USD") {
+      return new Response(JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: 44550, previousClose: 44200, regularMarketTime: Math.floor(fakeNow / 1000) } }] } }), { status: 200 });
+    }
+    if (sym === "^TNX") {
+      return new Response(JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: 4.245, previousClose: 4.230, regularMarketTime: Math.floor(fakeNow / 1000) } }] } }), { status: 200 });
+    }
+    if (sym === "NVDA") {
+      return new Response(JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: 102.6, chartPreviousClose: 100, regularMarketTime: Math.floor(fakeNow / 1000) } }] } }), { status: 200 });
+    }
+    if (sym === "AAPL") {
+      return new Response(JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: 102.1, chartPreviousClose: 100, regularMarketTime: Math.floor(fakeNow / 1000) } }] } }), { status: 200 });
+    }
+  }
+  return new Response(JSON.stringify({}), { status: 200 });
+};
+
+const envBase = { FUGLE_API_KEY: "MOCK_KEY" };
+const ctxBase = { waitUntil() {} };
+async function runScheduled(env) {
+  const pending = [];
+  await workerMod.scheduled({ cron: "*/5 * * * *" }, env, { waitUntil(p) { pending.push(p); } });
+  await Promise.all(pending);
+}
+
+// =========================================================================
+// CHECK 3: 大盤專線效能快取 & BTC/^TNX 不雙發 Yahoo
+// =========================================================================
+await runTest("3. 大盤專線效能（TWSE_T00_VOL 20s快取、BTC/^TNX 單源主發與失敗備援）", async () => {
+  calledUrls = [];
+  const r1 = await workerMod.fetch(new Request("https://example.com/?lane=market&us=^TWII,BTC-USD,^TNX"), envBase, ctxBase);
+  const j1 = await r1.json();
+  assert.equal(j1.quotes["BTC-USD"].price, 44600);
+  assert.equal(j1.quotes["^TNX"].price, 4.25);
+  assert.ok(!calledUrls.some((u) => u.includes("yahoo.com") && (u.includes("BTC-USD") || u.includes("TNX"))), "主源成功時不應雙發 Yahoo");
+
+  fakeNow += 5000;
+  calledUrls = [];
+  const r2 = await workerMod.fetch(new Request("https://example.com/?lane=market&us=^TWII,BTC-USD,^TNX"), envBase, ctxBase);
+  const j2 = await r2.json();
+  assert.ok(!calledUrls.some((u) => u.includes("tse_t00.tw")), "5秒後應命中 TWSE_T00_VOL 20秒快取");
+  assert.ok(j2.quotes["^TWII"].volYi > 0);
+
+  failBinance = true; failCnbc = true;
+  const r3 = await workerMod.fetch(new Request("https://example.com/?lane=market&us=BTC-USD,^TNX"), envBase, ctxBase);
+  const j3 = await r3.json();
+  assert.equal(j3.quotes["BTC-USD"].price, 44550);
+  assert.equal(j3.quotes["^TNX"].price, 4.245);
+  failBinance = false; failCnbc = false;
+});
+
+// =========================================================================
+// CHECK 4 & 5: 個股證交所⇄富果雙向切換、60次/分自動切回、ETF 0耗富果淨值
+// =========================================================================
+await runTest("4. 台股個股雙向自動切換（證交所優先→空包秒切富果→近60/分切回＋LKG防降級）", async () => {
+  calledUrls = []; twseMode = "ok";
+  const r1 = await workerMod.fetch(new Request("https://example.com/?lane=watchlist&tw=2330,00685L,00631L,00663L"), envBase, ctxBase);
+  const j1 = await r1.json();
+  assert.equal(j1.quotes["2330"].twSrc, "twse");
+  assert.ok(!calledUrls.some((u) => u.includes("quote/2330")), "證交所正常時個股應 0 耗富果");
+  const misUrl = calledUrls.find((u) => u.includes("getStockInfo.jsp"));
+  assert.ok(misUrl && misUrl.includes("2330") && !misUrl.includes("00685L"), "TWSE_BATCH 不應重複查富果 ETF");
+  assert.equal(j1.quotes["00685L"].estNav, 7.41, "ETF 應自動帶入 TWSE 即時淨值");
+
+  // 空包秒切富果
+  fakeNow += 5000; calledUrls = []; twseMode = "empty";
+  const r2 = await workerMod.fetch(new Request("https://example.com/?lane=watchlist&tw=2330&nocache=1"), envBase, ctxBase);
+  const j2 = await r2.json();
+  assert.equal(j2.quotes["2330"].price, 2080);
+  assert.equal(j2.quotes["2330"].twSrc, "fugle");
+
+  // 模擬富果用量逼近 60 次/分 -> 立即切回證交所且不降級為 Yahoo 2020
+  for (let i = 0; i < 55; i++) {
+    await workerMod.fetch(new Request("https://example.com/?lane=market&us=^TWII&nocache=1"), envBase, ctxBase);
+  }
+  fakeNow += 10000; calledUrls = []; twseMode = "empty";
+  const r3 = await workerMod.fetch(new Request("https://example.com/?lane=watchlist&tw=2330&nocache=1"), envBase, ctxBase);
+  const j3 = await r3.json();
+  assert.ok(!calledUrls.some((u) => u.includes("quote/2330")), "富果逼近 60/分時個股必須立即停止走富果");
+  assert.equal(j3.quotes["2330"].price, 2080, "LKG 快取應阻止 Yahoo 昨收 2020 覆蓋");
+  twseMode = "ok";
+});
+
+// =========================================================================
+// CHECK 6: 前端跨來源防舊價覆蓋與局部圖示重繪檢查
+// =========================================================================
+await runTest("5. 前端跨來源防舊價覆蓋鎖與局部 refreshIcons 檢查", async () => {
+  assert.ok(indexSrc.includes("(stk._mktTs - q.mktTs) > 5"), "前端必須具備跨來源時間戳防覆蓋鎖");
+  assert.ok(indexSrc.includes('refreshIcons(document.getElementById("market-indices-grid"))'), "大盤更新須用局部圖示重繪");
+  assert.ok(indexSrc.includes('refreshIcons(document.getElementById("stocks-grid"))'), "自選更新須用局部圖示重繪");
+  assert.ok(indexSrc.includes("alert-surge-input") && !indexSrc.includes("alert-surge-select"), "急漲急跌須為自訂數值輸入框");
+  assert.ok(indexSrc.includes("function isProSpeedDevice()") && indexSrc.includes("Math.max(15, onOrSec)"), "須具備預設 15 秒親友節流／自用 5 秒極速分流機制");
+});
+
+// =========================================================================
+// CHECK 7: 盤中急漲急跌自訂 % 數與 4 項技術面獨立開關設定
+// =========================================================================
+await runTest("6. 自訂急漲急跌 %（0~50%）與 4 項技術面獨立開關 API", async () => {
+  const kv = makeKV({});
+  const env = { STOCK_KV: kv };
+  const post = await workerMod.fetch(new Request("https://example.com/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mode: "alert_config", syncKey: "regkey1234",
+      telegramToken: "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345", telegramChatId: "12345",
+      surgePct: 2.5, techKd60m: true, techMa20: false, techMa60: true, techDailyKd: false
+    })
+  }), env, ctxBase);
+  const j = await post.json();
+  assert.equal(j.ok, true);
+  assert.equal(j.surgePct, 2.5);
+  assert.equal(j.techKd60m, true);
+  assert.equal(j.techMa20, false);
+  assert.equal(j.techMa60, true);
+  assert.equal(j.techDailyKd, false);
+
+  // 模擬美股開盤：NVDA +2.6% 觸發，AAPL +2.1% 不觸發
+  tgMessages = [];
+  fakeNow = Date.UTC(2026, 11, 16, 15, 32, 0);
+  kv.store.set("v11_alert_cfg", JSON.stringify({
+    telegramToken: "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345", telegramChatId: "12345",
+    surgePct: 2.5, techKd60m: false, econAlert: false, dailyReport: false, quietEnabled: false
+  }));
+  kv.store.set("v11_cloud_state", JSON.stringify({
+    stocks: [{ symbol: "NVDA", name: "NVIDIA", market: "US" }, { symbol: "AAPL", name: "Apple", market: "US" }]
+  }));
+  await runScheduled(env);
+  assert.equal(tgMessages.length, 1);
+  assert.ok(tgMessages[0].includes("NVDA") && !tgMessages[0].includes("AAPL"));
+});
+
+// =========================================================================
+// CHECK 8: 60分KD 盤中推播（未收盤過濾、去重、0耗富果）與收盤獨立技術面推播
+// =========================================================================
+await runTest("7. 60分KD 盤中推播去重（0耗富果）與收盤月/季/日KD 獨立推播", async () => {
+  tgMessages = []; calledUrls = [];
+  fakeNow = Date.UTC(2026, 11, 16, 2, 2, 0); // 10:02 TW
+  activeLastClosedTs = Math.floor(Date.UTC(2026, 11, 16, 1, 0, 0) / 1000);
+  const kv = makeKV({
+    v11_alert_cfg: JSON.stringify({
+      telegramToken: "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345", telegramChatId: "12345",
+      techKd60m: true, techMa20: false, techMa60: false, techDailyKd: false, quietEnabled: false
+    }),
+    v11_cloud_state: JSON.stringify({ stocks: [{ symbol: "2330", name: "台積電", market: "TW" }] })
+  });
+  await runScheduled({ STOCK_KV: kv });
+  assert.equal(tgMessages.length, 1);
+  assert.ok(tgMessages[0].includes("60分KD") && tgMessages[0].includes("2330"));
+  assert.ok(!calledUrls.some((u) => u.includes("api.fugle.tw")), "60分KD 巡檢必須 0 耗富果");
+
+  // 二次執行去重（0 重複推播、0 額外 KV 寫入）
+  const putsBefore = kv.puts.filter((p) => p.k === "v11_kd60_alerted").length;
+  fakeNow = Date.UTC(2026, 11, 16, 2, 17, 0);
+  await runScheduled({ STOCK_KV: kv });
+  assert.equal(tgMessages.length, 1, "同一根 60分K 不得重複推播");
+  assert.equal(kv.puts.filter((p) => p.k === "v11_kd60_alerted").length, putsBefore);
+
+  // 收盤僅開月線(20MA)
+  tgMessages = [];
+  fakeNow = Date.UTC(2026, 11, 16, 5, 40, 0); // 13:40 TW
+  const kvClose = makeKV({
+    v11_alert_cfg: JSON.stringify({
+      telegramToken: "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345", telegramChatId: "12345",
+      dailyReport: false, techKd60m: false, techMa20: true, techMa60: false, techDailyKd: false
+    }),
+    v11_cloud_state: JSON.stringify({ stocks: [{ symbol: "2330", name: "台積電", market: "TW" }] })
+  });
+  await runScheduled({ STOCK_KV: kvClose });
+  assert.equal(tgMessages.length, 1);
+  assert.ok(tgMessages[0].includes("月線") && !tgMessages[0].includes("季線") && !tgMessages[0].includes("日KD"));
+});
+
+// =========================================================================
+// CHECK 9: 經濟數據 TradingView 公布值整合檢查
+// =========================================================================
+await runTest("8. 經濟數據 TradingView 即時公布值整合存在性檢查", async () => {
+  assert.ok(workerSrc.includes("economic-calendar.tradingview.com/events"), "worker.js 必須保留 TradingView 經濟日曆來源");
+});
+
+// =========================================================================
+// CHECK 9: 正2 ETF 60分K < 10 / > 90 即時極值推播（每5分巡檢、去重、0耗富果、前端勾選列）
+// =========================================================================
+await runTest("9. 正2 ETF 60分K<10 / >90 即時極值推播與 KD 彈窗勾選選單", async () => {
+  assert.ok(indexSrc.includes("kd-stk-alert-low10") && indexSrc.includes("kd-stk-alert-high90") && indexSrc.includes("kd-stk-alert-cross"), "KD 彈窗須具備個股 60分KD 通知勾選選單");
+
+  tgMessages = []; calledUrls = [];
+  // 10:07 TW (curMin=7, NOT in 15-min crossover window -> tests immediate 5-min extreme monitoring!)
+  fakeNow = Date.UTC(2026, 11, 16, 2, 7, 0);
+  activeLastClosedTs = Math.floor(Date.UTC(2026, 11, 16, 2, 0, 0) / 1000);
+  const kvExt = makeKV({
+    v11_alert_cfg: JSON.stringify({
+      telegramToken: "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345", telegramChatId: "12345",
+      techKd60m: false, // 即使關閉全域交叉通知，個股勾選 <10/>90 仍須獨立即時推播
+      quietEnabled: false
+    }),
+    v11_cloud_state: JSON.stringify({
+      stocks: [
+        { symbol: "00631L", name: "元大台灣50正2", market: "TW", kd60Low10: true, kd60High90: false },
+        { symbol: "00663L", name: "國泰臺灣加權正2", market: "TW", kd60Low10: false, kd60High90: true }
+      ]
+    })
+  });
+  await runScheduled({ STOCK_KV: kvExt });
+  assert.equal(tgMessages.length, 1, "應發送 60分K 極值即時推播");
+  assert.ok(tgMessages[0].includes("00631L") && tgMessages[0].includes("低於10"), "00631L K<10 應觸發超賣通知");
+  assert.ok(tgMessages[0].includes("00663L") && tgMessages[0].includes("高於90"), "00663L K>90 應觸發超買通知");
+  assert.ok(!calledUrls.some((u) => u.includes("api.fugle.tw")), "60分K 極值監控必須 0 耗富果");
+
+  // 5 分鐘後同一根 K 棒不重複推播
+  fakeNow = Date.UTC(2026, 11, 16, 2, 12, 0);
+  await runScheduled({ STOCK_KV: kvExt });
+  assert.equal(tgMessages.length, 1, "同一根 60分K 極值不得重複推播");
+  console.log("   Sample 60m Extreme TG msg:\n" + tgMessages[0].split("\n").map((l) => "   | " + l).join("\n"));
+});
+
+// =========================================================================
+// CHECK 10: 全推播改為嚴格勾選才通知（取消內建預設通知）
+// =========================================================================
+await runTest("10. 取消所有 Telegram 內建通知（預設全關、僅勾選項目才通知）", async () => {
+  // 1) 前端 HTML 預設不可勾選任何通知，且需有到價與朱家泓獨立勾選框
+  assert.ok(indexSrc.includes('id="alert-price-toggle"'), "須具備到價／停損／移動停利獨立勾選框");
+  assert.ok(indexSrc.includes('id="alert-chu-toggle"'), "須具備朱家泓盤後雷達獨立勾選框");
+  assert.ok(indexSrc.includes('id="alert-surge-input"') && indexSrc.includes('value="0"'), "急漲急跌預設應為 0（關閉）");
+  for (const id of [
+    "alert-price-toggle", "alert-chu-toggle", "alert-daily-report-toggle",
+    "alert-econ-toggle", "alert-tech-kd60-toggle", "alert-tech-ma20-toggle",
+    "alert-tech-ma60-toggle", "alert-tech-kd-daily-toggle", "kd-stk-alert-cross"
+  ]) {
+    const m = indexSrc.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`));
+    assert.ok(m, `找不到 #${id}`);
+    assert.ok(!/\bchecked\b/.test(m[0]), `#${id} 預設不得加上 checked 屬性`);
+  }
+
+  // 2) 後端 alert_status 在僅綁定 Token/ChatId（未勾選任何項目）時，8 項全 false、surgePct = 0
+  const kvOptIn = makeKV({
+    v11_alert_cfg: JSON.stringify({
+      telegramToken: "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345",
+      telegramChatId: "12345"
+    }),
+    v11_cloud_state: JSON.stringify({
+      stocks: [
+        { symbol: "2330", name: "台積電", market: "TW", targetPrice: 100, stopPrice: 9999, trailPct: 1 }
+      ]
+    })
+  });
+  const envOpt = { STOCK_KV: kvOptIn };
+  // 先寫入 syncKey 以便查詢 alert_status
+  await workerMod.fetch(new Request("https://example.com/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode: "alert_config", syncKey: "optkey1234" })
+  }), envOpt, ctxBase);
+  const stRes = await workerMod.fetch(new Request("https://example.com/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode: "alert_status", syncKey: "optkey1234" })
+  }), envOpt, ctxBase);
+  const st = await stRes.json();
+  assert.equal(st.ok, true);
+  assert.equal(st.surgePct, 0);
+  for (const k of ["priceAlert", "chuAlert", "dailyReport", "econAlert", "techKd60m", "techMa20", "techMa60", "techDailyKd"]) {
+    assert.equal(st[k], false, `預設 ${k} 必須為 false`);
+  }
+
+  // 3) 橫跨盤中（到價+60分KD）、收盤（日報+月/季/日KD）、盤後（朱家泓）全時段均應 0 通知
+  tgMessages = [];
+  activeLastClosedTs = Math.floor(Date.UTC(2026, 11, 16, 1, 0, 0) / 1000);
+  fakeNow = Date.UTC(2026, 11, 16, 2, 2, 0); // 10:02 TW (盤中)
+  await runScheduled(envOpt);
+  fakeNow = Date.UTC(2026, 11, 16, 5, 40, 0); // 13:40 TW (收盤日報/技術面)
+  await runScheduled(envOpt);
+  fakeNow = Date.UTC(2026, 11, 16, 6, 40, 0); // 14:40 TW (朱家泓盤後掃描)
+  await runScheduled(envOpt);
+  assert.equal(tgMessages.length, 0, "未勾選任何通知時，所有時段均須發送 0 則 Telegram 通知");
+
+  // 4) 勾選 priceAlert 後，盤中到價通知立即生效
+  tgMessages = [];
+  fakeNow = Date.UTC(2026, 11, 16, 2, 2, 0);
+  const cfgObj = JSON.parse(await kvOptIn.get("v11_alert_cfg"));
+  cfgObj.priceAlert = true;
+  await kvOptIn.put("v11_alert_cfg", JSON.stringify(cfgObj));
+  await runScheduled(envOpt);
+  assert.equal(tgMessages.length, 1, "勾選 priceAlert 後應觸發到價／停損通知");
+  assert.ok(tgMessages[0].includes("2330"));
+
+  // 5) 全域 techKd60m=false 時，若單獨在個股 KD 彈窗勾選 kd60Cross=true，仍應單獨通知該股
+  tgMessages = [];
+  const kvSingleCross = makeKV({
+    v11_alert_cfg: JSON.stringify({
+      telegramToken: "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345",
+      telegramChatId: "12345",
+      techKd60m: false
+    }),
+    v11_cloud_state: JSON.stringify({
+      stocks: [
+        { symbol: "00631L", name: "元大台灣50正2", market: "TW", kd60Cross: false },
+        { symbol: "2330", name: "台積電", market: "TW", kd60Cross: true }
+      ]
+    })
+  });
+  fakeNow = Date.UTC(2026, 11, 16, 2, 2, 0);
+  await runScheduled({ STOCK_KV: kvSingleCross });
+  assert.equal(tgMessages.length, 1, "個股單獨勾選 60分KD 交叉時應只通知該標的");
+  assert.ok(tgMessages[0].includes("2330") && !tgMessages[0].includes("00631L"));
+});
+
+// =========================================================================
+// CHECK 11: 親友端 guest=1 0耗富果 & IX0001 大盤 4 秒共用快取
+// =========================================================================
+await runTest("11. 親友端 guest=1 完全 0 耗富果＋大盤 IX0001 4 秒共用快取", async () => {
+  fakeNow = Date.UTC(2026, 11, 17, 1, 30, 0); // 09:30 TW
+  // 1) guest=1 大盤與自選 ETF 必須 0 耗富果
+  calledUrls = [];
+  await workerMod.fetch(new Request("https://example.com/?lane=market&us=^TWII&guest=1&nocache=1"), envBase, ctxBase);
+  await workerMod.fetch(new Request("https://example.com/?lane=watchlist&tw=2330,00631L,00685L&guest=1&nocache=1"), envBase, ctxBase);
+  assert.ok(!calledUrls.some((u) => u.includes("api.fugle.tw")), "親友模式 guest=1 必須完全 0 消耗富果 API");
+
+  // 2) 自用模式大盤 IX0001 在 4 秒內共用記憶體快取，不重複扣富果額度
+  fakeNow += 10000;
+  calledUrls = [];
+  const m1 = await (await workerMod.fetch(new Request("https://example.com/?lane=market&us=^TWII"), envBase, ctxBase)).json();
+  assert.equal(m1.quotes["^TWII"].price, 37900);
+  const fugleHits1 = calledUrls.filter((u) => u.includes("quote/IX0001")).length;
+  assert.equal(fugleHits1, 1, "首次查大盤應命中富果 IX0001 一次");
+
+  fakeNow += 2000; // 2 秒後（在 4 秒快取內）
+  calledUrls = [];
+  const m2 = await (await workerMod.fetch(new Request("https://example.com/?lane=market&us=^TWII"), envBase, ctxBase)).json();
+  assert.equal(m2.quotes["^TWII"].price, 37900);
+  const fugleHits2 = calledUrls.filter((u) => u.includes("quote/IX0001")).length;
+  assert.equal(fugleHits2, 0, "4 秒內第二台裝置查大盤必須命中記憶體快取（0 耗富果）");
+});
+
+Date.now = origNow;
+globalThis.fetch = origFetch;
+console.log(`\n🎉 回歸測試全數通過（${passed}/11 項）！可安心打包部署。`);

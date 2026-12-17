@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.50</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.53</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -807,34 +807,43 @@
                 <option value="180">冷卻 3 小時</option>
               </select>
             </div>
+            <div class="text-[11px] text-amber-700 dark:text-amber-300/90">所有通知預設關閉，僅針對下方「已勾選」項目（或自選股 KD 彈窗單獨勾選項目）發送 Telegram／Discord 推播。</div>
             <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
               <label class="inline-flex items-center gap-1.5">
                 <span>盤中急漲急跌預警：±</span>
-                <input id="alert-surge-input" type="number" min="0" max="50" step="0.1" value="4" inputmode="decimal" class="w-16 px-2 py-1 rounded-lg text-xs text-center font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                <input id="alert-surge-input" type="number" min="0" max="50" step="0.1" value="0" inputmode="decimal" class="w-16 px-2 py-1 rounded-lg text-xs text-center font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500" />
                 <span>% <span class="text-[11px] text-slate-400">（0=關閉）</span></span>
               </label>
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="alert-daily-report-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <input id="alert-price-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
+                <span>到價／停損／移動停利</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-chu-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
+                <span>朱家泓盤後雷達</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-daily-report-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
                 <span>台美股收盤損益日報</span>
               </label>
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="alert-econ-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <input id="alert-econ-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
                 <span>經濟數據預告與結果</span>
               </label>
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="alert-tech-kd60-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <input id="alert-tech-kd60-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
                 <span>60分KD交叉</span>
               </label>
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="alert-tech-ma20-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <input id="alert-tech-ma20-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
                 <span>月線(20MA)</span>
               </label>
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="alert-tech-ma60-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <input id="alert-tech-ma60-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
                 <span>季線(60MA)</span>
               </label>
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="alert-tech-kd-daily-toggle" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+                <input id="alert-tech-kd-daily-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
                 <span>日KD交叉</span>
               </label>
             </div>
@@ -944,7 +953,7 @@
           <span>60分K &gt; 90 超買即時通知</span>
         </label>
         <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-          <input id="kd-stk-alert-cross" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded cursor-pointer" />
+          <input id="kd-stk-alert-cross" type="checkbox" class="w-4 h-4 accent-amber-500 rounded cursor-pointer" />
           <span>60分KD 交叉通知</span>
         </label>
         <span id="kd-stk-alert-status" class="text-[11px] text-slate-500 dark:text-slate-400 ml-auto">勾選後自動同步雲端</span>
@@ -1377,11 +1386,31 @@
     let editingStockId = null;
     let isDarkMode = false;
     let isAutoRefreshOn = false;
+    function isProSpeedDevice() {
+      try {
+        const qs = new URLSearchParams(window.location.search || "");
+        const m = (qs.get("mode") || "").toLowerCase();
+        if (m === "pro" || qs.get("pro") === "1") {
+          localStorage.setItem("stock_hub_pro_mode", "1");
+          return true;
+        }
+        if (m === "guest" || m === "friend") {
+          localStorage.removeItem("stock_hub_pro_mode");
+          return false;
+        }
+        if (localStorage.getItem("stock_hub_pro_mode") === "1") return true;
+        const sk = (localStorage.getItem("stock_hub_sync_key_v11") || "").trim();
+        return sk.length >= 4;
+      } catch (_) { return false; }
+    }
+    window.__isProSpeedDevice = isProSpeedDevice;
     let autoRefreshSec = (() => {
       try {
+        const pro = isProSpeedDevice();
         const saved = Number(localStorage.getItem("daily_market_brief_refresh_sec"));
-        return (saved === 5 || saved === 10) ? saved : 5;
-      } catch (_) { return 5; }
+        if (!pro) return 15;
+        return (saved === 5 || saved === 10 || saved === 15) ? saved : 5;
+      } catch (_) { return 15; }
     })();
     let autoRefreshTimer = null;
     let watchlistRefreshTimer = null;
@@ -2665,8 +2694,8 @@
       const elSt = document.getElementById("kd-stk-alert-status");
       if (elLow) elLow.checked = Boolean(stk.kd60Low10);
       if (elHigh) elHigh.checked = Boolean(stk.kd60High90);
-      if (elCross) elCross.checked = stk.kd60Cross !== false;
-      if (elSt) elSt.textContent = (stk.kd60Low10 || stk.kd60High90) ? "盤中每 5 分鐘監控極值" : "勾選後自動同步雲端";
+      if (elCross) elCross.checked = Boolean(stk.kd60Cross);
+      if (elSt) elSt.textContent = (stk.kd60Low10 || stk.kd60High90) ? "盤中每 5 分鐘監控極值" : (stk.kd60Cross ? "已啟用此標的 60分KD 交叉通知" : "未勾選（不通知）");
       if (!_kdAlertBound) {
         _kdAlertBound = true;
         const onToggle = () => {
@@ -2678,7 +2707,7 @@
           safeSave(STORAGE_KEYS.stocks, stocks);
           renderStocks();
           const st = document.getElementById("kd-stk-alert-status");
-          if (st) st.textContent = (cur.kd60Low10 || cur.kd60High90) ? "已開啟並同步雲端（盤中每 5 分鐘監控）" : "已儲存並同步雲端";
+          if (st) st.textContent = (cur.kd60Low10 || cur.kd60High90) ? "已開啟並同步雲端（盤中每 5 分鐘監控）" : (cur.kd60Cross ? "已啟用交叉通知並同步雲端" : "已關閉此標的通知並同步雲端");
           if (window.__appHub && typeof window.__appHub.triggerAutoCloudSync === "function") {
             window.__appHub.triggerAutoCloudSync("kd-alert-toggle");
           }
@@ -3086,7 +3115,8 @@
         const { timeStamp } = getTaiwanTimeParts();
         const sep = gasBridgeUrl.includes("?") ? "&" : "?";
         const forceParam = silent ? "" : "&force=1";
-        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}lane=market&us=${encodeURIComponent(usList.join(","))}${forceParam}&_=${Date.now()}`, 6000);
+        const guestParam = isProSpeedDevice() ? "" : "&guest=1";
+        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}lane=market&us=${encodeURIComponent(usList.join(","))}${forceParam}${guestParam}&_=${Date.now()}`, 6000);
         if (mySeq < lastAppliedMarketSeq) return 0;
         if (payload && payload.quotes) {
           lastAppliedMarketSeq = mySeq;
@@ -3135,7 +3165,8 @@
         const { timeStamp } = getTaiwanTimeParts();
         const sep = gasBridgeUrl.includes("?") ? "&" : "?";
         const forceParam = silent ? "" : "&force=1";
-        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}lane=watchlist&tw=${encodeURIComponent(twList.join(","))}&us=${encodeURIComponent(usList.join(","))}${forceParam}&_=${Date.now()}`, 6500);
+        const guestParam = isProSpeedDevice() ? "" : "&guest=1";
+        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}lane=watchlist&tw=${encodeURIComponent(twList.join(","))}&us=${encodeURIComponent(usList.join(","))}${forceParam}${guestParam}&_=${Date.now()}`, 6500);
         if (mySeq < lastAppliedWatchlistSeq) return 0;
         if (payload && payload.quotes) {
           lastAppliedWatchlistSeq = mySeq;
@@ -3190,7 +3221,7 @@
         const sep = gasBridgeUrl.includes("?") ? "&" : "?";
         const nocacheQ = (!silent || options.nocache) ? "&nocache=1" : "";
         const fullReqStartedAt = Date.now();
-        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}mode=full&tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}${nocacheQ}&_=${Date.now()}`, 45000);
+        const payload = await fetchJsonWithTimeout(`${gasBridgeUrl.trim()}${sep}mode=full&tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}${nocacheQ}${isProSpeedDevice() ? "" : "&guest=1"}&_=${Date.now()}`, 45000);
         if (payload && typeof payload === "object") {
           // v18.16：若 5 秒即時報價已啟動，仍允許寫入「已休市市場」的最新官方收盤價（如盤後 ^TWII、^KS11、台股收盤價），不覆蓋開盤中即時報價
           if (payload.quotes) {
@@ -3403,7 +3434,7 @@
     function setAutoRefresh(onOrSec, silentToast = false) {
       if (typeof onOrSec === "number") {
         if (onOrSec > 0) {
-          autoRefreshSec = onOrSec;
+          autoRefreshSec = isProSpeedDevice() ? onOrSec : Math.max(15, onOrSec);
           try { localStorage.setItem("daily_market_brief_refresh_sec", String(autoRefreshSec)); } catch (_) {}
           isAutoRefreshOn = true;
         } else {
@@ -3428,7 +3459,10 @@
         watchlistRefreshTimer = setInterval(() => {
           if (!document.hidden) refreshWatchlistLane({ silent: true });
         }, autoRefreshSec * 1000);
-        if (!silentToast) showToast(`三專線極速分流開啟：大盤期貨（富果）與自選股皆每 ${autoRefreshSec} 秒更新（切離分頁自動暫停）`);
+        if (!silentToast) {
+          const tierLbl = isProSpeedDevice() ? "極速專線" : "親友節流模式";
+          showToast(`${tierLbl}開啟：大盤期貨與自選股皆每 ${autoRefreshSec} 秒更新（切離分頁自動暫停）`);
+        }
       } else {
         lbl.textContent = "自動 關";
         btn.classList.remove("bg-emerald-50", "dark:bg-emerald-950/60", "text-emerald-700", "dark:text-emerald-300", "border-emerald-300", "dark:border-emerald-800");
@@ -3437,10 +3471,26 @@
     }
 
     function cycleAutoRefreshMode() {
+      if (!isProSpeedDevice()) {
+        if (!isAutoRefreshOn) setAutoRefresh(15, false);
+        else setAutoRefresh(0, false);
+        return;
+      }
       if (!isAutoRefreshOn) setAutoRefresh(5, false);
       else if (autoRefreshSec === 5) setAutoRefresh(10, false);
+      else if (autoRefreshSec === 10) setAutoRefresh(15, false);
       else setAutoRefresh(0, false);
     }
+
+    window.__applySpeedTier = () => {
+      const pro = isProSpeedDevice();
+      const targetSec = pro ? 5 : 15;
+      if (isAutoRefreshOn && autoRefreshSec !== targetSec) {
+        setAutoRefresh(targetSec, true);
+      } else if (!isAutoRefreshOn) {
+        autoRefreshSec = targetSec;
+      }
+    };
 
     let lastThemeChangedAt = 0;
     function applyTheme(dark, fromHub = false) {
@@ -5991,9 +6041,10 @@
         const r = etfSec.getBoundingClientRect();
         return r.height > 0 && r.top < window.innerHeight && r.bottom > 0;
       };
+      const etfPollMs = (typeof window.__isProSpeedDevice === 'function' && window.__isProSpeedDevice()) ? 10000 : 20000;
       state.liveTimer = setInterval(() => {
         if (!document.hidden && isEtfSectionInView()) fetchLiveQuotesFromGAS(false, false);
-      }, 10000);
+      }, etfPollMs);
     }
     updateLiveIndicator();
     updateEtfCoverageUI();
@@ -6208,6 +6259,8 @@
       try { keyInput.value = localStorage.getItem(SYNC_KEY_LS) || ''; } catch (_) {}
       keyInput.addEventListener('input', () => {
         try { localStorage.setItem(SYNC_KEY_LS, keyInput.value.trim()); } catch (_) {}
+        if (typeof window.__applySpeedTier === 'function') window.__applySpeedTier();
+        startAutoRefreshTimer();
       });
     }
 
@@ -6377,7 +6430,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.50',
+          version: 'v18.53',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -6480,6 +6533,8 @@
     const alertCronBox = document.getElementById('alert-cron-status');
     const alertCooldownSel = document.getElementById('alert-cooldown-select');
     const alertSurgeInput = document.getElementById('alert-surge-input');
+    const alertPriceToggle = document.getElementById('alert-price-toggle');
+    const alertChuToggle = document.getElementById('alert-chu-toggle');
     const alertDailyToggle = document.getElementById('alert-daily-report-toggle');
     const alertEconToggle = document.getElementById('alert-econ-toggle');
     const alertTechKd60Toggle = document.getElementById('alert-tech-kd60-toggle');
@@ -6511,6 +6566,8 @@
           const sv = Number(resp.surgePct);
           if (Number.isFinite(sv) && sv >= 0) alertSurgeInput.value = String(sv);
         }
+        if (alertPriceToggle && resp.priceAlert !== undefined) alertPriceToggle.checked = Boolean(resp.priceAlert);
+        if (alertChuToggle && resp.chuAlert !== undefined) alertChuToggle.checked = Boolean(resp.chuAlert);
         if (alertDailyToggle && resp.dailyReport !== undefined) alertDailyToggle.checked = Boolean(resp.dailyReport);
         if (alertEconToggle && resp.econAlert !== undefined) alertEconToggle.checked = Boolean(resp.econAlert);
         if (alertTechKd60Toggle && resp.techKd60m !== undefined) alertTechKd60Toggle.checked = Boolean(resp.techKd60m);
@@ -6572,12 +6629,14 @@
           return;
         }
         const surgePctVal = +parsedSurge.toFixed(1);
-        const dailyRepVal = alertDailyToggle ? Boolean(alertDailyToggle.checked) : true;
-        const econAlertVal = alertEconToggle ? Boolean(alertEconToggle.checked) : true;
-        const techKd60mVal = alertTechKd60Toggle ? Boolean(alertTechKd60Toggle.checked) : true;
-        const techMa20Val = alertTechMa20Toggle ? Boolean(alertTechMa20Toggle.checked) : true;
-        const techMa60Val = alertTechMa60Toggle ? Boolean(alertTechMa60Toggle.checked) : true;
-        const techDailyKdVal = alertTechKdDailyToggle ? Boolean(alertTechKdDailyToggle.checked) : true;
+        const priceAlertVal = alertPriceToggle ? Boolean(alertPriceToggle.checked) : false;
+        const chuAlertVal = alertChuToggle ? Boolean(alertChuToggle.checked) : false;
+        const dailyRepVal = alertDailyToggle ? Boolean(alertDailyToggle.checked) : false;
+        const econAlertVal = alertEconToggle ? Boolean(alertEconToggle.checked) : false;
+        const techKd60mVal = alertTechKd60Toggle ? Boolean(alertTechKd60Toggle.checked) : false;
+        const techMa20Val = alertTechMa20Toggle ? Boolean(alertTechMa20Toggle.checked) : false;
+        const techMa60Val = alertTechMa60Toggle ? Boolean(alertTechMa60Toggle.checked) : false;
+        const techDailyKdVal = alertTechKdDailyToggle ? Boolean(alertTechKdDailyToggle.checked) : false;
         const quietEnabledVal = alertQuietToggle ? Boolean(alertQuietToggle.checked) : false;
         const quietStartVal = alertQuietStart ? alertQuietStart.value : '00:30';
         const quietEndVal = alertQuietEnd ? alertQuietEnd.value : '07:30';
@@ -6587,7 +6646,7 @@
         try {
           const resp = await postToGas({
             mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
-            cooldownMin: cdMin, surgePct: surgePctVal, dailyReport: dailyRepVal,
+            cooldownMin: cdMin, surgePct: surgePctVal, priceAlert: priceAlertVal, chuAlert: chuAlertVal, dailyReport: dailyRepVal,
             econAlert: econAlertVal, techKd60m: techKd60mVal, techMa20: techMa20Val, techMa60: techMa60Val, techDailyKd: techDailyKdVal, quietEnabled: quietEnabledVal, quietStart: quietStartVal, quietEnd: quietEndVal, quietAllowStop: quietAllowStopVal
           });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');

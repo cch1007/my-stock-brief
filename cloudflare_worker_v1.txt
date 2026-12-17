@@ -938,7 +938,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
 
   const lane = String(params.get("lane") || "").trim().toLowerCase(); // "market" | "watchlist" | "etf" | ""
   const fugleKey = env && env.FUGLE_API_KEY ? String(env.FUGLE_API_KEY).trim() : "";
-  const canUseFugle = Boolean(fugleKey) && Date.now() >= _fugleSkipUntil;
+  const isGuestReq = params.get("guest") === "1";
+  const canUseFugle = !isGuestReq && Boolean(fugleKey) && Date.now() >= _fugleSkipUntil;
   const liveFlags = _getMarketSessionFlags(false);
 
   const reqs = [], tags = [], cnyesSyms = [];
@@ -952,17 +953,22 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   if (lane === "market") {
     if (mf.isTwOpen && us.includes("^TWII")) {
       if (canUseFugle) {
-        reqs.push({
-          url: "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/IX0001?_=" + Date.now(),
-          opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
-          timeoutMs: 2400
-        });
-        tags.push({ t: "FUGLE_STK", key: "^TWII" });
-        fugleStockKeys.push("^TWII");
+        const cachedTwii = _memGet("fugle:ix0001");
+        if (cachedTwii && !bypassCache && !forceAll) {
+          q["^TWII"] = { ...cachedTwii, fetchedAt: Date.now() };
+        } else {
+          reqs.push({
+            url: "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/IX0001?_=" + Date.now(),
+            opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
+            timeoutMs: 2400
+          });
+          tags.push({ t: "FUGLE_STK", key: "^TWII" });
+          fugleStockKeys.push("^TWII");
+        }
       } else {
         cnyesSyms.push("TWS:TSE01:INDEX");
       }
-      // v4.49：證交所 tse_t00.tw 累計成交金額改 20 秒記憶體快取，避免每 5 秒被慢速 MIS 拖慢整個大盤專線
+      // v4.51：證交所 tse_t00.tw 累計成交金額改 20 秒記憶體快取，避免每 5 秒被慢速 MIS 拖慢整個大盤專線
       if (Date.now() >= _twseSkipUntil && !_memGet("twse:t00_vol")) {
         reqs.push({
           url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0&_=" + Date.now(),
@@ -996,7 +1002,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tags.push({ t: "KR" });
     }
     if (us.includes("BTC-USD")) {
-      // v4.49：BTC 優先純走 Binance，不再每 5 秒並發 Yahoo 再丟棄；僅在 Binance 失敗時於下方補查 Yahoo
+      // v4.51：BTC 優先純走 Binance，不再每 5 秒並發 Yahoo 再丟棄；僅在 Binance 失敗時於下方補查 Yahoo
       reqs.push({
         url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
         opts: { headers: BASE_HEADERS },
@@ -1008,7 +1014,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (s === "TWD=X" || s === "^TNX" || s === "^VIX") {
         if (!mf.isMacroOpen) return;
         if (s === "^TNX") {
-          // v4.49：^TNX 優先純走 CNBC，僅失敗時才於下方補查 Yahoo
+          // v4.51：^TNX 優先純走 CNBC，僅失敗時才於下方補查 Yahoo
           reqs.push({
             url: "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=US10Y&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&_t=" + Date.now(),
             opts: { headers: BASE_HEADERS },
@@ -1038,7 +1044,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     if (mf.isTwOpen && tw.length) {
       let fugleSet = new Set();
       if (canUseFugle) {
-        // v4.49 雙向動態分流（第 1 層）：台股自選 ETF（00 開頭）常駐富果自適應即時池；個股（如 2330）優先走證交所 MIS（0 耗富果額度）
+        // v4.51 雙向動態分流（第 1 層）：台股自選 ETF（00 開頭）常駐富果自適應即時池；個股（如 2330）優先走證交所 MIS（0 耗富果額度）
         // 已排進富果批次的 ETF 不再重複塞進證交所 MIS，縮短查詢清單並降低延遲
         const twEtfs = tw.filter((s) => /^00/.test(s));
         let fugleBatch = [];
@@ -1269,6 +1275,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             mktTs: _parseFugleTs(fj),
             fetchedAt: Date.now()
           };
+          if (tg.key === "^TWII") { _memSet("fugle:ix0001", q[tg.key], 4); }
           if (tg.isWatchlist) { _memSet("fugle:wl:" + tg.key, q[tg.key], tg.ttlSec || 8); _memSet("tw:lkg:" + tg.key, q[tg.key], 180); }
         }
       } else if (tg.t === "FUGLE_TXF") {
@@ -1765,7 +1772,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
-  // v4.49：僅當主源 Binance (BTC-USD) 或 CNBC (^TNX) 失敗漏值時才補查 Yahoo，平常 0 耗請求
+  // v4.51：僅當主源 Binance (BTC-USD) 或 CNBC (^TNX) 失敗漏值時才補查 Yahoo，平常 0 耗請求
   const needYahooMacroFb = [];
   if (us.includes("BTC-USD") && !q["BTC-USD"]) needYahooMacroFb.push("BTC-USD");
   if (lane === "market" && mf.isMacroOpen && us.includes("^TNX") && !q["^TNX"]) needYahooMacroFb.push("^TNX");
@@ -1802,7 +1809,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     });
   }
 
-  // v4.49 個股動態雙向切換（第 2 層）：個股平常純走證交所 MIS；若開盤尖峰逾時或回傳空包，立刻自動切換至富果補即時價；
+  // v4.51 個股動態雙向切換（第 2 層）：個股平常純走證交所 MIS；若開盤尖峰逾時或回傳空包，立刻自動切換至富果補即時價；
   // 若近 60 秒富果用量逼近 60 次/分（>=56）或觸發 429，立即把個股切回證交所（停止個股走富果），優先保住大盤/期貨/ETF 額度
   if (mf.isTwOpen && lane === "watchlist" && canUseFugle && Date.now() >= _fugleStockCooldownUntil) {
     const missingTwStocks = tw.filter((s) => !/^00/.test(s) && (!q[s] || !(q[s].price > 0))).slice(0, 8);
@@ -2779,7 +2786,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.49",
+      service: "每日股市&ETF Cloudflare Worker v4.51",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3575,19 +3582,16 @@ async function _handlePost(request, env, ctx) {
       const cooldownMin = (Number.isFinite(cdMinRaw) && cdMinRaw >= 5 && cdMinRaw <= 1440)
         ? Math.round(cdMinRaw)
         : (Number(existingCfg.cooldownMin) || 60);
-      const surgeRaw = body.surgePct !== undefined ? Number(body.surgePct) : Number(existingCfg.surgePct);
-      const surgePct = (Number.isFinite(surgeRaw) && surgeRaw >= 0 && surgeRaw <= 50) ? +surgeRaw.toFixed(1) : 4;
-      const dailyReport = body.dailyReport !== undefined
-        ? Boolean(body.dailyReport)
-        : (existingCfg.dailyReport !== undefined ? Boolean(existingCfg.dailyReport) : true);
-      const econAlert = body.econAlert !== undefined
-        ? Boolean(body.econAlert)
-        : (existingCfg.econAlert !== undefined ? Boolean(existingCfg.econAlert) : true);
-      const legacyTech = existingCfg.techAlert !== undefined ? Boolean(existingCfg.techAlert) : true;
-      const techKd60m = body.techKd60m !== undefined ? Boolean(body.techKd60m) : (existingCfg.techKd60m !== undefined ? Boolean(existingCfg.techKd60m) : legacyTech);
-      const techMa20 = body.techMa20 !== undefined ? Boolean(body.techMa20) : (existingCfg.techMa20 !== undefined ? Boolean(existingCfg.techMa20) : legacyTech);
-      const techMa60 = body.techMa60 !== undefined ? Boolean(body.techMa60) : (existingCfg.techMa60 !== undefined ? Boolean(existingCfg.techMa60) : legacyTech);
-      const techDailyKd = body.techDailyKd !== undefined ? Boolean(body.techDailyKd) : (existingCfg.techDailyKd !== undefined ? Boolean(existingCfg.techDailyKd) : legacyTech);
+      const surgeRaw = body.surgePct !== undefined ? Number(body.surgePct) : (existingCfg.surgePct !== undefined ? Number(existingCfg.surgePct) : 0);
+      const surgePct = (Number.isFinite(surgeRaw) && surgeRaw >= 0 && surgeRaw <= 50) ? +surgeRaw.toFixed(1) : 0;
+      const priceAlert = body.priceAlert !== undefined ? Boolean(body.priceAlert) : Boolean(existingCfg.priceAlert);
+      const chuAlert = body.chuAlert !== undefined ? Boolean(body.chuAlert) : Boolean(existingCfg.chuAlert);
+      const dailyReport = body.dailyReport !== undefined ? Boolean(body.dailyReport) : Boolean(existingCfg.dailyReport);
+      const econAlert = body.econAlert !== undefined ? Boolean(body.econAlert) : Boolean(existingCfg.econAlert);
+      const techKd60m = body.techKd60m !== undefined ? Boolean(body.techKd60m) : Boolean(existingCfg.techKd60m);
+      const techMa20 = body.techMa20 !== undefined ? Boolean(body.techMa20) : Boolean(existingCfg.techMa20);
+      const techMa60 = body.techMa60 !== undefined ? Boolean(body.techMa60) : Boolean(existingCfg.techMa60);
+      const techDailyKd = body.techDailyKd !== undefined ? Boolean(body.techDailyKd) : Boolean(existingCfg.techDailyKd);
       const quietEnabled = body.quietEnabled !== undefined
         ? Boolean(body.quietEnabled)
         : Boolean(existingCfg.quietEnabled);
@@ -3606,11 +3610,11 @@ async function _handlePost(request, env, ctx) {
       }
       await env.STOCK_KV.put("v11_alert_cfg", JSON.stringify({
         discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
-        cooldownMin, surgePct, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, priceAlert, chuAlert, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
       }));
       return _jsonResponse({
         ok: true, hasDiscord: !!dw, hasTelegram: !!(tt && tc),
-        cooldownMin, surgePct, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, priceAlert, chuAlert, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
       });
     }
 
@@ -3642,13 +3646,15 @@ async function _handlePost(request, env, ctx) {
         hasTelegram: !!(cfg.telegramToken && cfg.telegramChatId),
         maskedChatId,
         cooldownMin: Number(cfg.cooldownMin) || 60,
-        surgePct: cfg.surgePct !== undefined ? Number(cfg.surgePct) : 4,
-        dailyReport: cfg.dailyReport !== undefined ? Boolean(cfg.dailyReport) : true,
-        econAlert: cfg.econAlert !== undefined ? Boolean(cfg.econAlert) : true,
-        techKd60m: cfg.techKd60m !== undefined ? Boolean(cfg.techKd60m) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true),
-        techMa20: cfg.techMa20 !== undefined ? Boolean(cfg.techMa20) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true),
-        techMa60: cfg.techMa60 !== undefined ? Boolean(cfg.techMa60) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true),
-        techDailyKd: cfg.techDailyKd !== undefined ? Boolean(cfg.techDailyKd) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true),
+        surgePct: cfg.surgePct !== undefined ? Number(cfg.surgePct) : 0,
+        priceAlert: Boolean(cfg.priceAlert),
+        chuAlert: Boolean(cfg.chuAlert),
+        dailyReport: Boolean(cfg.dailyReport),
+        econAlert: Boolean(cfg.econAlert),
+        techKd60m: Boolean(cfg.techKd60m),
+        techMa20: Boolean(cfg.techMa20),
+        techMa60: Boolean(cfg.techMa60),
+        techDailyKd: Boolean(cfg.techDailyKd),
         quietEnabled: Boolean(cfg.quietEnabled),
         quietStart: cfg.quietStart || "00:30",
         quietEnd: cfg.quietEnd || "07:30",
@@ -3750,14 +3756,15 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
   }
   const hasChannel = !!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId));
   const stocks = Array.isArray(cloud.stocks) ? cloud.stocks : [];
-  const surgePct = cfg.surgePct !== undefined ? Number(cfg.surgePct) : 4;
+  const surgePct = cfg.surgePct !== undefined ? Number(cfg.surgePct) : 0;
+  const wantPriceAlert = force || Boolean(cfg.priceAlert);
   const activeSymSet = new Set();
   const twSyms = [], usSyms = [];
   stocks.forEach((s) => {
     const sym = String(s.symbol || "").trim().toUpperCase();
     if (!sym) return;
     activeSymSet.add(sym);
-    const hasRule = Number(s.targetPrice) > 0 || Number(s.stopPrice) > 0 || Number(s.trailPct) > 0 || surgePct > 0;
+    const hasRule = (wantPriceAlert && (Number(s.targetPrice) > 0 || Number(s.stopPrice) > 0 || Number(s.trailPct) > 0)) || surgePct > 0;
     if (!hasRule) return;
     const isCrypto = /-USD$/.test(sym);
     if (s.market === "TW") {
@@ -3819,7 +3826,7 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
     const tp = Number(s.targetPrice) || 0, sp = Number(s.stopPrice) || 0, trPct = Number(s.trailPct) || 0;
     const cur = isUsLike ? "$" : "";
 
-    if (tp > 0 && activePrice >= tp && !_inQuietHours) {
+    if (wantPriceAlert && tp > 0 && activePrice >= tp && !_inQuietHours) {
       const kH = sym + ":HIGH";
       if (bypassCooldown || !coolMap[kH] || nowMs - coolMap[kH] >= cooldownMs) {
         alerts.push("📈【達目標價】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≥ 目標 " + cur + tp);
@@ -3829,7 +3836,7 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
         skippedByCooldown.push(sym + " 達目標價（冷卻中）");
       }
     }
-    if (sp > 0 && activePrice <= sp && (!_inQuietHours || quietAllowStop)) {
+    if (wantPriceAlert && sp > 0 && activePrice <= sp && (!_inQuietHours || quietAllowStop)) {
       const kL = sym + ":LOW";
       if (bypassCooldown || !coolMap[kL] || nowMs - coolMap[kL] >= cooldownMs) {
         alerts.push("📉【觸及停損】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≤ 停損 " + cur + sp);
@@ -3839,7 +3846,7 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
         skippedByCooldown.push(sym + " 觸及停損（冷卻中）");
       }
     }
-    if (trPct > 0) {
+    if (wantPriceAlert && trPct > 0) {
       const kP = sym + ":PEAK";
       const prevPeak = Math.max(Number(s.trailPeak) || 0, Number(coolMap[kP]) || 0);
       const peak = Math.max(prevPeak, activePrice);
@@ -3907,7 +3914,8 @@ async function _checkChuBuySignals(env, ctx) {
   if (!cfgRaw) return;
   let cfg = null;
   try { cfg = JSON.parse(cfgRaw); } catch (_) { return; }
-  if (!cfg || typeof cfg !== "object") return;
+  if (!cfg || typeof cfg !== "object" || !cfg.chuAlert) return;
+  if (!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
 
   let extra = [];
   const stateRaw = await env.STOCK_KV.get("v11_cloud_state");
@@ -4045,11 +4053,10 @@ async function _checkDailyCloseReport(env, ctx) {
   if (!cfgRaw || !stateRaw || sentRaw === reportKey) return;
   let cfg = null, cloud = null;
   try { cfg = JSON.parse(cfgRaw); cloud = JSON.parse(stateRaw); } catch (_) { return; }
-  const wantDaily = cfg && cfg.dailyReport !== false;
-  const legacyT = cfg && cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true;
-  const wantMa20 = cfg && (cfg.techMa20 !== undefined ? Boolean(cfg.techMa20) : legacyT);
-  const wantMa60 = cfg && (cfg.techMa60 !== undefined ? Boolean(cfg.techMa60) : legacyT);
-  const wantDailyKd = cfg && (cfg.techDailyKd !== undefined ? Boolean(cfg.techDailyKd) : legacyT);
+  const wantDaily = Boolean(cfg && cfg.dailyReport);
+  const wantMa20 = Boolean(cfg && cfg.techMa20);
+  const wantMa60 = Boolean(cfg && cfg.techMa60);
+  const wantDailyKd = Boolean(cfg && cfg.techDailyKd);
   const wantTech = wantMa20 || wantMa60 || wantDailyKd;
   if (!cfg || (!wantDaily && !wantTech)) return;
   if (!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
@@ -4125,7 +4132,7 @@ async function _checkEconAlerts(env, ctx) {
   if (!cfgRaw) return;
   let cfg = null;
   try { cfg = JSON.parse(cfgRaw); } catch (_) { return; }
-  if (!cfg || cfg.econAlert === false) return;
+  if (!cfg || !cfg.econAlert) return;
   if (!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
 
   // 夜間靜音時段不發經濟數據預告（僅開盤/一般時段提醒）
@@ -4320,7 +4327,7 @@ async function _checkKd60mAlerts(env, ctx) {
   try { cfg = JSON.parse(cfgRaw); cloud = JSON.parse(stateRaw); } catch (_) { return; }
   if (!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
 
-  const globalCross = cfg && (cfg.techKd60m !== undefined ? Boolean(cfg.techKd60m) : (cfg.techAlert !== undefined ? Boolean(cfg.techAlert) : true));
+  const globalCross = Boolean(cfg && cfg.techKd60m);
   const curMin = new Date(nowMs).getUTCMinutes();
   const isCrossWindow = (curMin % 15) < 5;
 
@@ -4341,7 +4348,7 @@ async function _checkKd60mAlerts(env, ctx) {
     if (!isOpen) return false;
     const wantLow10 = Boolean(s.kd60Low10);
     const wantHigh90 = Boolean(s.kd60High90);
-    const wantCross = isCrossWindow && globalCross && (s.kd60Cross !== false);
+    const wantCross = isCrossWindow && ((globalCross && s.kd60Cross !== false) || Boolean(s.kd60Cross));
     return wantLow10 || wantHigh90 || wantCross;
   }).slice(0, 12);
   if (!candidates.length) return;
@@ -4357,7 +4364,7 @@ async function _checkKd60mAlerts(env, ctx) {
     const sym = String(s.symbol).trim().toUpperCase();
     const wantLow10 = Boolean(s.kd60Low10);
     const wantHigh90 = Boolean(s.kd60High90);
-    const wantCross = isCrossWindow && globalCross && (s.kd60Cross !== false);
+    const wantCross = isCrossWindow && ((globalCross && s.kd60Cross !== false) || Boolean(s.kd60Cross));
     const sigs = await _detect60mKdSignal(sym, s.market, nowMs, { wantCross, wantLow10, wantHigh90 });
     return sigs.length ? { s, sym, sigs } : null;
   }));

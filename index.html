@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.57</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.58</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -133,7 +133,7 @@
           </div>
 
           <!-- 操作列（手機為精簡第二排橫滑膠囊｜電腦為第一排右側） -->
-          <div class="w-full md:w-auto md:order-2 flex items-center gap-1 md:gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar pt-0.5 md:pt-0 shrink-0">
+          <div class="w-full md:w-auto md:order-2 md:ml-auto flex items-center gap-1 md:gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar pt-0.5 md:pt-0 shrink-0">
             <button id="pwa-install-btn" type="button" class="hidden inline-flex items-center gap-1 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition whitespace-nowrap shrink-0 cursor-pointer" title="安裝到電腦桌面或手機主畫面">
               <i data-lucide="monitor-down" class="w-3 h-3 md:w-3.5 md:h-3.5"></i>
               <span>安裝App</span>
@@ -6473,7 +6473,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.57',
+          version: 'v18.58',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

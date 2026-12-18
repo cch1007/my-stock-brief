@@ -663,6 +663,62 @@ await runTest("13. 台指期近月改走期交所 MIS 優先（0耗富果＋4秒
   failTaifex = false;
 });
 
+// =========================================================================
+// CHECK 14: Home Assistant 期交所推送（txf_ha_push）0 KV 寫入＋30 秒新鮮度與逾時自動降級
+// =========================================================================
+await runTest("14. Home Assistant 期交所推送（txf_ha_push）0 KV 寫入＋新鮮度驗證與斷線自動備援", async () => {
+  fakeNow = Date.UTC(2026, 11, 18, 2, 0, 0); // 10:00 TW 日盤
+  let kvPutCount = 0;
+  const kvHa = makeKV({});
+  const origPut = kvHa.put.bind(kvHa);
+  kvHa.put = async (k, v) => { if (k !== "v11_sync_key_hash") kvPutCount++; return origPut(k, v); };
+  const envHa = { ...envBase, STOCK_KV: kvHa };
+
+  // 1) 首次以正確 syncKey 推送 HA 期交所報價
+  const pushReq = new Request("https://example.com/", {
+    method: "POST",
+    body: JSON.stringify({
+      mode: "txf_ha_push",
+      syncKey: "my-secret-sync-key",
+      price: 39250,
+      change: 713,
+      pct: 1.85,
+      high: 39300,
+      low: 38600,
+      sessionTag: "日盤",
+      mktTs: Math.floor(fakeNow / 1000)
+    })
+  });
+  const pushResp = await (await workerMod.fetch(pushReq, envHa, ctxBase)).json();
+  assert.equal(pushResp.ok, true, "正確 syncKey 應接受 HA 推送");
+  assert.equal(pushResp.txfSrc, "taifex_ha");
+  assert.equal(kvPutCount, 0, "HA 推送必須 0 KV 寫入（避免超過免費 1,000 次/天額度）");
+
+  // 2) 錯誤 syncKey 必須被拒絕
+  const badReq = new Request("https://example.com/", {
+    method: "POST",
+    body: JSON.stringify({ mode: "txf_ha_push", syncKey: "wrong-key", price: 12345 })
+  });
+  const badResp = await (await workerMod.fetch(badReq, envHa, ctxBase)).json();
+  assert.equal(badResp.ok, false, "錯誤 syncKey 必須拒絕寫入");
+
+  // 3) 10 秒內查詢 lane=market&us=TXF 應直接回傳 taifex_ha（0 外網請求）
+  fakeNow += 10000;
+  calledUrls = [];
+  const q1 = await (await workerMod.fetch(new Request("https://example.com/?lane=market&us=TXF&nocache=1"), envHa, ctxBase)).json();
+  assert.equal(q1.quotes.TXF.price, 39250, "應優先採用 HA 推送的期交所秒級價");
+  assert.equal(q1.quotes.TXF.txfSrc, "taifex_ha");
+  assert.equal(calledUrls.length, 0, "命中新鮮 HA 報價時應 0 外網請求");
+
+  // 4) 超過 30 秒未更新（模擬家裡斷線）：自動無縫退回原本備援不卡住
+  fakeNow += 30000;
+  failTaifex = true;
+  calledUrls = [];
+  const q2 = await (await workerMod.fetch(new Request("https://example.com/?lane=market&us=TXF"), envHa, ctxBase)).json();
+  assert.equal(q2.quotes.TXF.txfSrc, "cnyes", "HA 超過 30 秒無更新應自動降級鉅亨網");
+  failTaifex = false;
+});
+
 Date.now = origNow;
 globalThis.fetch = origFetch;
-console.log(`\n🎉 回歸測試全數通過（${passed}/13 項）！可安心打包部署。`);
+console.log(`\n🎉 回歸測試全數通過（${passed}/14 項）！可安心打包部署。`);

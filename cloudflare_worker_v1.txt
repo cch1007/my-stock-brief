@@ -979,8 +979,20 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       }
     }
     if (mf.isTxfOpen && us.includes("TXF")) {
+      let haTxf = null;
+      try {
+        const rawHa = await _edgeCacheGet("v12:ha:txf", false);
+        if (rawHa) {
+          const parsedHa = typeof rawHa === "string" ? JSON.parse(rawHa) : rawHa;
+          if (parsedHa && Number(parsedHa.price) > 1000 && (Date.now() - Number(parsedHa.fetchedAt || 0)) <= 30000) {
+            haTxf = parsedHa;
+          }
+        }
+      } catch (_) {}
       const cachedTxf = !bypassCache ? _memGet("taifex:txf") : null;
-      if (cachedTxf) {
+      if (haTxf) {
+        q["TXF"] = { ...haTxf };
+      } else if (cachedTxf) {
         q["TXF"] = { ...cachedTxf, fetchedAt: Date.now() };
       } else {
         // v4.54：期交所 MIS（900ms 快速搶答）與鉅亨網並行發出，完全消除序列卡等；若期交所被 Cloudflare 節點阻擋則熔斷 30 分鐘
@@ -1156,8 +1168,20 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
     if ((mode === "full" || mf.isTxfOpen) && us.includes("TXF")) {
+      let haTxf = null;
+      try {
+        const rawHa = await _edgeCacheGet("v12:ha:txf", false);
+        if (rawHa) {
+          const parsedHa = typeof rawHa === "string" ? JSON.parse(rawHa) : rawHa;
+          if (parsedHa && Number(parsedHa.price) > 1000 && (Date.now() - Number(parsedHa.fetchedAt || 0)) <= 30000) {
+            haTxf = parsedHa;
+          }
+        }
+      } catch (_) {}
       const cachedTxf = (!bypassCache && !forceAll) ? _memGet("taifex:txf") : null;
-      if (cachedTxf) {
+      if (haTxf) {
+        q["TXF"] = { ...haTxf };
+      } else if (cachedTxf) {
         q["TXF"] = { ...cachedTxf, fetchedAt: Date.now() };
       } else {
         if (Date.now() >= _taifexSkipUntil) {
@@ -2805,7 +2829,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.54",
+      service: "每日股市&ETF Cloudflare Worker v4.55",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3524,6 +3548,30 @@ async function _handlePost(request, env, ctx) {
     const mode = String(body.mode || "").toLowerCase();
     const auth = await _verifyOrInitSyncKey(env, body.syncKey);
     if (!auth.ok) return _jsonResponse({ ok: false, error: auth.error });
+
+    if (mode === "txf_ha_push") {
+      const p = _num(body.price);
+      if (isNaN(p) || p <= 1000) return _jsonResponse({ ok: false, error: "invalid_price" });
+      const chg = _num(body.change);
+      const pct = _num(body.pct);
+      const hi = _num(body.high);
+      const lo = _num(body.low);
+      const nowMs = Date.now();
+      const txfObj = {
+        price: Math.round(p),
+        change: isNaN(chg) ? 0 : Math.round(chg),
+        pct: isNaN(pct) ? 0 : +pct.toFixed(2),
+        high: (!isNaN(hi) && hi > 0) ? Math.round(hi) : Math.round(p),
+        low: (!isNaN(lo) && lo > 0) ? Math.round(lo) : Math.round(p),
+        sessionTag: String(body.sessionTag || "").slice(0, 12),
+        txfSrc: "taifex_ha",
+        mktTs: Number(body.mktTs) > 1500000000 ? Math.floor(Number(body.mktTs)) : Math.floor(nowMs / 1000),
+        fetchedAt: nowMs
+      };
+      // 0 KV 寫入：存於 Worker 記憶體與 Cloudflare Edge Cache（35 秒 TTL）
+      _edgeCachePut("v12:ha:txf", JSON.stringify(txfObj), 35, ctx);
+      return _jsonResponse({ ok: true, price: txfObj.price, sessionTag: txfObj.sessionTag, txfSrc: "taifex_ha", storedAt: nowMs });
+    }
 
     if (mode === "sync_get") {
       const rawSync = await env.STOCK_KV.get("v11_cloud_state");

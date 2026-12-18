@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.59</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.60</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -3011,7 +3011,8 @@
           const idxLockFresh = typeof idx._localAppliedAt === "number" && (nowIdxMs - idx._localAppliedAt) < 20000;
           const idxSrc = q.twSrc || q.txfSrc || "";
           const idxSameSrc = !idxSrc || !idx._src || idxSrc === idx._src;
-          if (idxLockFresh && idxSameSrc && typeof q.mktTs === "number" && q.mktTs > 0 && typeof idx._mktTs === "number" && q.mktTs < idx._mktTs) {
+          const skipCnyesTxfLock = (idx.symbol === "TXF" && idxSrc === "cnyes");
+          if (!skipCnyesTxfLock && idxLockFresh && idxSameSrc && typeof q.mktTs === "number" && q.mktTs > 0 && typeof idx._mktTs === "number" && q.mktTs < idx._mktTs) {
             return;
           }
           if (idx.symbol === "TXF" && q.sessionTag) idx._txfSess = q.sessionTag;
@@ -6476,7 +6477,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.59',
+          version: 'v18.60',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

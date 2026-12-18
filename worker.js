@@ -979,17 +979,23 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       }
     }
     if (mf.isTxfOpen && us.includes("TXF")) {
-      if (canUseFugle && !_fugleFutUnsupported) {
-        // 富果期貨夜盤（15:00-05:00 及 05:00-08:45 夜盤收盤後）必須帶入 session=afterhours，否則會回傳已收盤的昨日日盤資料
-        const txfSessParam = liveFlags.txfUseNight ? "session=afterhours&" : "";
-        reqs.push({
-          url: "https://api.fugle.tw/marketdata/v1.0/futopt/intraday/quote/" + encodeURIComponent("TXF1!") + "?" + txfSessParam + "_=" + Date.now(),
-          opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
-          timeoutMs: 2400
-        });
-        tags.push({ t: "FUGLE_TXF", sessionTag: liveFlags.txfSessionTag });
-        needFugleTxf.push("TXF");
+      const cachedTxf = !bypassCache ? _memGet("taifex:txf") : null;
+      if (cachedTxf) {
+        q["TXF"] = { ...cachedTxf, fetchedAt: Date.now() };
       } else {
+        // v4.54：期交所 MIS（900ms 快速搶答）與鉅亨網並行發出，完全消除序列卡等；若期交所被 Cloudflare 節點阻擋則熔斷 30 分鐘
+        if (Date.now() >= _taifexSkipUntil) {
+          reqs.push({
+            url: "https://mis.taifex.com.tw/futures/api/getQuoteList",
+            opts: {
+              method: "POST",
+              headers: TAIFEX_HEADERS,
+              body: JSON.stringify({ MarketType: liveFlags.txfUseNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
+            },
+            timeoutMs: 900
+          });
+          tags.push({ t: "TXF", prio: 0, sessionTag: liveFlags.txfSessionTag });
+        }
         cnyesSyms.push("TWF:TXF:FUTURES");
       }
     }
@@ -1150,17 +1156,24 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
     if ((mode === "full" || mf.isTxfOpen) && us.includes("TXF")) {
-      if (canUseFugle && !_fugleFutUnsupported) {
-        const txfSessParam = liveFlags.txfUseNight ? "session=afterhours&" : "";
-        reqs.push({
-          url: "https://api.fugle.tw/marketdata/v1.0/futopt/intraday/quote/" + encodeURIComponent("TXF1!") + "?" + txfSessParam + "_=" + Date.now(),
-          opts: { headers: { "X-API-KEY": fugleKey, Accept: "application/json" } },
-          timeoutMs: 2400
-        });
-        tags.push({ t: "FUGLE_TXF", sessionTag: liveFlags.txfSessionTag });
-        needFugleTxf.push("TXF");
+      const cachedTxf = (!bypassCache && !forceAll) ? _memGet("taifex:txf") : null;
+      if (cachedTxf) {
+        q["TXF"] = { ...cachedTxf, fetchedAt: Date.now() };
+      } else {
+        if (Date.now() >= _taifexSkipUntil) {
+          reqs.push({
+            url: "https://mis.taifex.com.tw/futures/api/getQuoteList",
+            opts: {
+              method: "POST",
+              headers: TAIFEX_HEADERS,
+              body: JSON.stringify({ MarketType: liveFlags.txfUseNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
+            },
+            timeoutMs: 900
+          });
+          tags.push({ t: "TXF", prio: 0, sessionTag: liveFlags.txfSessionTag });
+        }
+        cnyesSyms.push("TWF:TXF:FUTURES");
       }
-      cnyesSyms.push("TWF:TXF:FUTURES");
     }
     if ((mode === "full" || mf.isKrOpen) && us.includes("^KS11")) {
       reqs.push({
@@ -1428,7 +1441,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           }
         });
       } else if (tg.t === "TXF") {
-        if (!txt) continue;
+        if (!resItem.ok || !txt) {
+          _taifexSkipUntil = Date.now() + 1800000;
+          continue;
+        }
         const tlist = ((JSON.parse(txt).RtData || {}).QuoteList) || [];
         const txfCands = tlist.filter((r) => {
           const sid = String(r.SymbolID || "").trim();
@@ -1453,7 +1469,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               txfSrc: "taifex",
               fetchedAt: Date.now()
             };
+            _memSet("taifex:txf", txfParsed[tg.prio], 4);
           }
+        } else {
+          _taifexSkipUntil = Date.now() + 1800000;
         }
       } else if (tg.t === "CNBC_US10Y") {
         if (!txt) continue;
@@ -1701,8 +1720,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
 
-  // 台指期最終選定：富果 TXF1! > 鉅亨網 > 期交所
-  let chosenTxf = txfParsed[0] || txfParsed[3] || txfParsed[1] || null;
+  // v4.53 台指期最終選定：期交所官方 MIS (0/1) > 鉅亨網 (3)
+  let chosenTxf = q["TXF"] || txfParsed[0] || txfParsed[1] || txfParsed[3] || null;
   if (!chosenTxf && (lane === "market" || lane === "") && mf.isTxfOpen && us.includes("TXF") && Date.now() >= _taifexSkipUntil) {
     try {
       const fbRes = await _fetchSafe("https://mis.taifex.com.tw/futures/api/getQuoteList", {
@@ -1726,7 +1745,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           }
         }
       } else {
-        _taifexSkipUntil = Date.now() + 180000;
+        _taifexSkipUntil = Date.now() + 1800000;
       }
     } catch (_) {}
   }
@@ -2786,7 +2805,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.52",
+      service: "每日股市&ETF Cloudflare Worker v4.54",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

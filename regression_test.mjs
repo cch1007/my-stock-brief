@@ -133,6 +133,7 @@ let calledUrls = [];
 let tgMessages = [];
 let twseMode = "ok";
 let failBinance = false;
+let failTaifex = false;
 let failCnbc = false;
 let activeLastClosedTs = 0;
 
@@ -171,6 +172,23 @@ globalThis.fetch = async (url, opts) => {
   if (u.includes("data-api.binance.vision")) {
     if (failBinance) return new Response("err", { status: 500 });
     return new Response(JSON.stringify({ lastPrice: "44600", priceChange: "400", priceChangePercent: "0.90", highPrice: "45000", lowPrice: "44000" }), { status: 200 });
+  }
+  if (u.includes("mis.taifex.com.tw/futures/api/getQuoteList")) {
+    if (failTaifex) return new Response("err", { status: 500 });
+    return new Response(JSON.stringify({
+      RtData: {
+        QuoteList: [
+          { SymbolID: "TXFL6-F", CLastPrice: "39120", CRefPrice: "38537", CDiff: "583", CDiffRate: "1.51", CHighPrice: "39200", CLowPrice: "38600" }
+        ]
+      }
+    }), { status: 200 });
+  }
+  if (u.includes("ws.api.cnyes.com/ws/api/v1/quote/quotes/")) {
+    if (u.includes("TWF:TXF:FUTURES")) {
+      return new Response(JSON.stringify({
+        data: [{ "0": "TWF:TXF:FUTURES", "6": 39089, "21": 38537, "11": 552, "56": 1.43, "12": 39150, "13": 38533, "200007": Math.floor(fakeNow / 1000) - 60 }]
+      }), { status: 200 });
+    }
   }
   if (u.includes("quote.cnbc.com")) {
     if (failCnbc) return new Response("err", { status: 500 });
@@ -601,6 +619,50 @@ await runTest("12. 個股獨立推播頻率（once 改價解鎖 / daily 跨日�
   assert.ok(tgMessages[0].includes("2330"), "改價後 2330 應觸發");
 });
 
+// =========================================================================
+// CHECK 13: 台指期近月改以期交所官方 MIS 優先（含 4 秒共用快取＋異常自動熔斷切鉅亨網）
+// =========================================================================
+await runTest("13. 台指期近月改走期交所 MIS 優先（0耗富果＋4秒快取＋失敗自動切鉅亨網）", async () => {
+  fakeNow = Date.UTC(2026, 11, 18, 1, 20, 0); // 09:20 TW 日盤
+  failTaifex = false;
+  calledUrls = [];
+  const r1 = await workerMod.fetch(new Request("https://example.com/?lane=market&us=TXF&nocache=1"), envBase, ctxBase);
+  const j1 = await r1.json();
+  assert.equal(j1.quotes.TXF.price, 39120, "應取得期交所 MIS 即時價");
+  assert.equal(j1.quotes.TXF.txfSrc, "taifex", "台指期主來源必須為 taifex");
+  assert.ok(calledUrls.some((u) => u.includes("mis.taifex.com.tw")), "應優先查詢期交所 MIS");
+  assert.ok(!calledUrls.some((u) => u.includes("futopt/intraday/quote")), "不可再呼叫收費的富果期權端點");
+
+  // 2 秒後再查（在 4 秒共用快取內）：0 外網請求
+  fakeNow += 2000;
+  calledUrls = [];
+  const r2 = await workerMod.fetch(new Request("https://example.com/?lane=market&us=TXF"), envBase, ctxBase);
+  const j2 = await r2.json();
+  assert.equal(j2.quotes.TXF.price, 39120);
+  assert.equal(j2.quotes.TXF.txfSrc, "taifex");
+  assert.equal(calledUrls.filter((u) => u.includes("mis.taifex.com.tw")).length, 0, "4 秒內應命中記憶體快取（0 重複打期交所）");
+
+  // 期交所異常時：同次請求自動無縫降級鉅亨網，且觸發 3 分鐘熔斷不再卡等
+  fakeNow += 6000;
+  failTaifex = true;
+  calledUrls = [];
+  const r3 = await workerMod.fetch(new Request("https://example.com/?lane=market&us=TXF"), envBase, ctxBase);
+  const j3 = await r3.json();
+  assert.equal(j3.quotes.TXF.price, 39089, "期交所異常時應同次請求無縫切鉅亨網");
+  assert.equal(j3.quotes.TXF.txfSrc, "cnyes");
+
+  assert.equal(calledUrls.filter((u) => u.includes("ws.api.cnyes.com")).length, 1, "應與期交所並行一次抓取鉅亨網，不可序列二次重打");
+
+  // 10 分鐘後（仍在 30 分鐘熔斷內）：直接走鉅亨網，不再反覆卡等期交所
+  fakeNow += 10 * 60000;
+  calledUrls = [];
+  const r4 = await workerMod.fetch(new Request("https://example.com/?lane=market&us=TXF"), envBase, ctxBase);
+  const j4 = await r4.json();
+  assert.equal(j4.quotes.TXF.txfSrc, "cnyes");
+  assert.equal(calledUrls.filter((u) => u.includes("mis.taifex.com.tw")).length, 0, "30 分鐘熔斷期間應直接走鉅亨網不卡等");
+  failTaifex = false;
+});
+
 Date.now = origNow;
 globalThis.fetch = origFetch;
-console.log(`\n🎉 回歸測試全數通過（${passed}/12 項）！可安心打包部署。`);
+console.log(`\n🎉 回歸測試全數通過（${passed}/13 項）！可安心打包部署。`);

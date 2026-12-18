@@ -907,13 +907,17 @@ function _calcTwEstVolYi(volYi, liveFlags) {
 
 // ==================== 核心報價與完整資料處理 ====================
 
-function _resolveHaTxfUrl(env) {
+function _resolveHaEntityUrl(env, entityId) {
   const raw = env && env.HA_TXF_URL ? String(env.HA_TXF_URL).trim() : "";
   const tok = env && env.HA_TOKEN ? String(env.HA_TOKEN).trim() : "";
   if (!raw || !tok) return null;
   const clean = raw.replace(/\/+$/, "");
-  const url = /\/api\/states\//i.test(clean) ? clean : (clean + "/api/states/sensor.taifex_txf");
-  return { url, token: tok };
+  const base = clean.replace(/\/api\/states\/[^/?#]+$/i, "");
+  return { url: `${base}/api/states/${entityId}`, token: tok };
+}
+
+function _resolveHaTxfUrl(env) {
+  return _resolveHaEntityUrl(env, "sensor.taifex_txf");
 }
 
 async function _handleQuotesAndFull(params, mode, ctx, env) {
@@ -976,8 +980,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           fugleStockKeys.push("^TWII");
         }
       } else {
-        // v4.57：親友端 0 耗富果極速升級：優先共用 4 秒熱快取 → 證交所官方 MIS 5 秒即時價 → 鉅亨網備援
-        const cachedTwseIdx = (!bypassCache && !forceAll) ? _memGet("twse:t00_quote") : null;
+        // v4.57/v4.61：親友端 0 耗富果極速升級：優先共用 4 秒熱快取 → 證交所官方 MIS 5 秒即時價 → HA 家用 IP 備援快取 → 鉅亨網備援
+        const cachedTwseIdx = (!bypassCache && !forceAll) ? (_memGet("twse:t00_quote") || _memGet("ha:twii_pull")) : null;
         if (cachedFugleTwii && !bypassCache && !forceAll) {
           q["^TWII"] = { ...cachedFugleTwii, fetchedAt: Date.now() };
         } else if (cachedTwseIdx) {
@@ -1780,6 +1784,63 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   });
   Object.keys(q).forEach((sym) => { if (q[sym] && "_hasTrade" in q[sym]) delete q[sym]._hasTrade; });
+  // v4.61：若盤中證交所直連失敗／逾時（無成交額或親友端退回鉅亨網），由 HA 台灣家用 IP 感測器 sensor.twse_twii 接力補上官方價與成交額（0 耗富果、平時 0 延遲）
+  if (lane === "market" && mf.isTwOpen && us.includes("^TWII")) {
+    const needHaQuote = !q["^TWII"] || q["^TWII"].twSrc === "cnyes";
+    const needHaVol = !(twseT00VolYi > 0);
+    if (needHaQuote || needHaVol) {
+      let haTwii = (!bypassCache && !forceAll) ? _memGet("ha:twii_pull") : null;
+      if (!haTwii) {
+        const haTwiiCfg = _resolveHaEntityUrl(env, "sensor.twse_twii");
+        if (haTwiiCfg) {
+          try {
+            const haRes = await _fetchSafe(
+              haTwiiCfg.url,
+              { headers: { Authorization: "Bearer " + haTwiiCfg.token, Accept: "application/json", "User-Agent": BASE_HEADERS["User-Agent"] } },
+              2000
+            );
+            if (haRes && haRes.ok && haRes.text) {
+              const hd = JSON.parse(haRes.text);
+              const attr = (hd && hd.attributes && typeof hd.attributes === "object") ? hd.attributes : {};
+              const hp = _num(hd && hd.state);
+              if (!isNaN(hp) && hp > 1000) {
+                let updMs = Number(attr.updatedAt || 0);
+                if (!(updMs > 1e12) && Number(attr.mktTs) > 1500000000) updMs = Number(attr.mktTs) * 1000;
+                if (!(updMs > 1e12) && hd && hd.last_updated) {
+                  const parsedLu = Date.parse(hd.last_updated);
+                  if (!isNaN(parsedLu)) updMs = parsedLu;
+                }
+                if (updMs > 0 && (Date.now() - updMs) <= 45000) {
+                  const hc = _num(attr.change), hpct = _num(attr.pct);
+                  const hhi = _num(attr.high), hlo = _num(attr.low);
+                  const hVol = _num(attr.volYi);
+                  haTwii = {
+                    price: +hp.toFixed(2),
+                    change: isNaN(hc) ? 0 : +hc.toFixed(2),
+                    pct: isNaN(hpct) ? 0 : +hpct.toFixed(2),
+                    high: (!isNaN(hhi) && hhi > 0) ? +hhi.toFixed(2) : +hp.toFixed(2),
+                    low: (!isNaN(hlo) && hlo > 0) ? +hlo.toFixed(2) : +hp.toFixed(2),
+                    ...(hVol > 0 ? { volYi: +hVol.toFixed(1) } : {}),
+                    twSrc: "twse_ha",
+                    mktTs: Number(attr.mktTs) > 1500000000 ? Math.floor(Number(attr.mktTs)) : Math.floor(updMs / 1000),
+                    fetchedAt: Date.now()
+                  };
+                  _memSet("ha:twii_pull", haTwii, 5);
+                }
+              }
+            }
+          } catch (_) {}
+        }
+      }
+      if (haTwii) {
+        if (needHaQuote) q["^TWII"] = { ...haTwii, fetchedAt: Date.now() };
+        if (needHaVol && haTwii.volYi > 0) {
+          twseT00VolYi = haTwii.volYi;
+          _memSet("twse:t00_vol", haTwii.volYi, 10);
+        }
+      }
+    }
+  }
   if (q["^TWII"]) {
     const bestVolYi = twseT00VolYi > 0 ? twseT00VolYi : (q["^TWII"].volYi || 0);
     if (bestVolYi > 0) {
@@ -2992,7 +3053,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.60",
+      service: "每日股市&ETF Cloudflare Worker v4.61",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

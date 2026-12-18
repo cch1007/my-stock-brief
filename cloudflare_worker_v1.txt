@@ -907,6 +907,15 @@ function _calcTwEstVolYi(volYi, liveFlags) {
 
 // ==================== 核心報價與完整資料處理 ====================
 
+function _resolveHaTxfUrl(env) {
+  const raw = env && env.HA_TXF_URL ? String(env.HA_TXF_URL).trim() : "";
+  const tok = env && env.HA_TOKEN ? String(env.HA_TOKEN).trim() : "";
+  if (!raw || !tok) return null;
+  const clean = raw.replace(/\/+$/, "");
+  const url = /\/api\/states\//i.test(clean) ? clean : (clean + "/api/states/sensor.taifex_txf");
+  return { url, token: tok };
+}
+
 async function _handleQuotesAndFull(params, mode, ctx, env) {
   const tw = String(params.get("tw") || "")
     .split(",")
@@ -968,75 +977,105 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       } else {
         cnyesSyms.push("TWS:TSE01:INDEX");
       }
-      // v4.51：證交所 tse_t00.tw 累計成交金額改 20 秒記憶體快取，避免每 5 秒被慢速 MIS 拖慢整個大盤專線
+      // v4.56：證交所 tse_t00.tw 累計成交金額維持 20 秒快取，逾時縮短至 900ms 避免拖慢大盤專線
       if (Date.now() >= _twseSkipUntil && !_memGet("twse:t00_vol")) {
         reqs.push({
           url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0&_=" + Date.now(),
           opts: { headers: TWSE_HEADERS },
-          timeoutMs: 1800
+          timeoutMs: 900
         });
         tags.push({ t: "TWSE_T00_VOL" });
       }
     }
     if (mf.isTxfOpen && us.includes("TXF")) {
-      let haTxf = null;
-      try {
-        const rawHa = await _edgeCacheGet("v12:ha:txf", false);
-        if (rawHa) {
-          const parsedHa = typeof rawHa === "string" ? JSON.parse(rawHa) : rawHa;
-          if (parsedHa && Number(parsedHa.price) > 1000 && (Date.now() - Number(parsedHa.fetchedAt || 0)) <= 30000) {
-            haTxf = parsedHa;
-          }
-        }
-      } catch (_) {}
-      const cachedTxf = !bypassCache ? _memGet("taifex:txf") : null;
-      if (haTxf) {
-        q["TXF"] = { ...haTxf };
-      } else if (cachedTxf) {
-        q["TXF"] = { ...cachedTxf, fetchedAt: Date.now() };
+      const haCfg = _resolveHaTxfUrl(env);
+      const cachedHaPull = (!bypassCache && haCfg) ? _memGet("ha:txf_pull") : null;
+      if (cachedHaPull) {
+        q["TXF"] = { ...cachedHaPull, fetchedAt: Date.now() };
+      } else if (haCfg) {
+        // v4.56：直接拉取 Home Assistant 感測器（Nabu Casa），徹底解決 workers.dev 多節點快取不一致問題
+        reqs.push({
+          url: haCfg.url,
+          opts: { headers: { Authorization: "Bearer " + haCfg.token, Accept: "application/json", "User-Agent": BASE_HEADERS["User-Agent"] } },
+          timeoutMs: 1100
+        });
+        tags.push({ t: "HA_SENSOR_TXF", sessionTag: liveFlags.txfSessionTag });
+        needFugleTxf.push("TXF");
       } else {
-        // v4.54：期交所 MIS（900ms 快速搶答）與鉅亨網並行發出，完全消除序列卡等；若期交所被 Cloudflare 節點阻擋則熔斷 30 分鐘
-        if (Date.now() >= _taifexSkipUntil) {
-          reqs.push({
-            url: "https://mis.taifex.com.tw/futures/api/getQuoteList",
-            opts: {
-              method: "POST",
-              headers: TAIFEX_HEADERS,
-              body: JSON.stringify({ MarketType: liveFlags.txfUseNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
-            },
-            timeoutMs: 900
-          });
-          tags.push({ t: "TXF", prio: 0, sessionTag: liveFlags.txfSessionTag });
+        let haTxf = null;
+        try {
+          const rawHa = await _edgeCacheGet("v12:ha:txf", false);
+          if (rawHa) {
+            const parsedHa = typeof rawHa === "string" ? JSON.parse(rawHa) : rawHa;
+            if (parsedHa && Number(parsedHa.price) > 1000 && (Date.now() - Number(parsedHa.fetchedAt || 0)) <= 30000) {
+              haTxf = parsedHa;
+            }
+          }
+        } catch (_) {}
+        const cachedTxf = !bypassCache ? _memGet("taifex:txf") : null;
+        if (haTxf) {
+          q["TXF"] = { ...haTxf };
+        } else if (cachedTxf) {
+          q["TXF"] = { ...cachedTxf, fetchedAt: Date.now() };
+        } else {
+          // v4.54：期交所 MIS（900ms 快速搶答）與鉅亨網並行發出，完全消除序列卡等；若期交所被 Cloudflare 節點阻擋則熔斷 30 分鐘
+          if (Date.now() >= _taifexSkipUntil) {
+            reqs.push({
+              url: "https://mis.taifex.com.tw/futures/api/getQuoteList",
+              opts: {
+                method: "POST",
+                headers: TAIFEX_HEADERS,
+                body: JSON.stringify({ MarketType: liveFlags.txfUseNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
+              },
+              timeoutMs: 900
+            });
+            tags.push({ t: "TXF", prio: 0, sessionTag: liveFlags.txfSessionTag });
+          }
+          cnyesSyms.push("TWF:TXF:FUTURES");
         }
-        cnyesSyms.push("TWF:TXF:FUTURES");
       }
     }
     if (mf.isKrOpen && us.includes("^KS11")) {
-      reqs.push({
-        url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI?_=" + Date.now(),
-        opts: { headers: BASE_HEADERS },
-        timeoutMs: 1800
-      });
-      tags.push({ t: "KR" });
+      const cachedKr = (!bypassCache && !forceAll) ? _memGet("market:kr") : null;
+      if (cachedKr) {
+        q["^KS11"] = { ...cachedKr, fetchedAt: Date.now() };
+      } else {
+        reqs.push({
+          url: "https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI?_=" + Date.now(),
+          opts: { headers: BASE_HEADERS },
+          timeoutMs: 1400
+        });
+        tags.push({ t: "KR" });
+      }
     }
     if (us.includes("BTC-USD")) {
-      // v4.51：BTC 優先純走 Binance，不再每 5 秒並發 Yahoo 再丟棄；僅在 Binance 失敗時於下方補查 Yahoo
-      reqs.push({
-        url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
-        opts: { headers: BASE_HEADERS },
-        timeoutMs: 2000
-      });
-      tags.push({ t: "BTC_BINANCE", s: "BTC-USD" });
+      const cachedBtc = (!bypassCache && !forceAll) ? _memGet("market:btc") : null;
+      if (cachedBtc) {
+        q["BTC-USD"] = { ...cachedBtc, fetchedAt: Date.now() };
+      } else {
+        // v4.56：BTC 10 秒快取＋單源 Binance 主發，避免每 5 秒拖慢大盤專線
+        reqs.push({
+          url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
+          opts: { headers: BASE_HEADERS },
+          timeoutMs: 1500
+        });
+        tags.push({ t: "BTC_BINANCE", s: "BTC-USD" });
+      }
     }
     us.forEach((s) => {
       if (s === "TWD=X" || s === "^TNX" || s === "^VIX") {
         if (!mf.isMacroOpen) return;
+        const cachedMacro = (!bypassCache && !forceAll) ? _memGet("macro:" + s) : null;
+        if (cachedMacro) {
+          q[s] = { ...cachedMacro, fetchedAt: Date.now() };
+          return;
+        }
         if (s === "^TNX") {
-          // v4.51：^TNX 優先純走 CNBC，僅失敗時才於下方補查 Yahoo
+          // v4.56：總經 30 秒快取，^TNX 優先純走 CNBC，僅失敗時才於下方補查 Yahoo
           reqs.push({
             url: "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=US10Y&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&_t=" + Date.now(),
             opts: { headers: BASE_HEADERS },
-            timeoutMs: 2400
+            timeoutMs: 1800
           });
           tags.push({ t: "CNBC_US10Y", s: "^TNX" });
           return;
@@ -1044,7 +1083,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         reqs.push({
           url: "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?interval=1d&range=5d&_t=" + Date.now(),
           opts: { headers: BASE_HEADERS },
-          timeoutMs: 2600
+          timeoutMs: 1800
         });
         tags.push({ t: "US", s, isM: true, wantExt: false });
       }
@@ -1168,35 +1207,49 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       tw.forEach((s) => cnyesSyms.push("TWS:" + s + ":STOCK"));
     }
     if ((mode === "full" || mf.isTxfOpen) && us.includes("TXF")) {
-      let haTxf = null;
-      try {
-        const rawHa = await _edgeCacheGet("v12:ha:txf", false);
-        if (rawHa) {
-          const parsedHa = typeof rawHa === "string" ? JSON.parse(rawHa) : rawHa;
-          if (parsedHa && Number(parsedHa.price) > 1000 && (Date.now() - Number(parsedHa.fetchedAt || 0)) <= 30000) {
-            haTxf = parsedHa;
-          }
-        }
-      } catch (_) {}
-      const cachedTxf = (!bypassCache && !forceAll) ? _memGet("taifex:txf") : null;
-      if (haTxf) {
-        q["TXF"] = { ...haTxf };
-      } else if (cachedTxf) {
-        q["TXF"] = { ...cachedTxf, fetchedAt: Date.now() };
+      const haCfg = _resolveHaTxfUrl(env);
+      const cachedHaPull = (!bypassCache && !forceAll && haCfg) ? _memGet("ha:txf_pull") : null;
+      if (cachedHaPull) {
+        q["TXF"] = { ...cachedHaPull, fetchedAt: Date.now() };
+      } else if (haCfg) {
+        reqs.push({
+          url: haCfg.url,
+          opts: { headers: { Authorization: "Bearer " + haCfg.token, Accept: "application/json", "User-Agent": BASE_HEADERS["User-Agent"] } },
+          timeoutMs: 1100
+        });
+        tags.push({ t: "HA_SENSOR_TXF", sessionTag: liveFlags.txfSessionTag });
+        needFugleTxf.push("TXF");
       } else {
-        if (Date.now() >= _taifexSkipUntil) {
-          reqs.push({
-            url: "https://mis.taifex.com.tw/futures/api/getQuoteList",
-            opts: {
-              method: "POST",
-              headers: TAIFEX_HEADERS,
-              body: JSON.stringify({ MarketType: liveFlags.txfUseNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
-            },
-            timeoutMs: 900
-          });
-          tags.push({ t: "TXF", prio: 0, sessionTag: liveFlags.txfSessionTag });
+        let haTxf = null;
+        try {
+          const rawHa = await _edgeCacheGet("v12:ha:txf", false);
+          if (rawHa) {
+            const parsedHa = typeof rawHa === "string" ? JSON.parse(rawHa) : rawHa;
+            if (parsedHa && Number(parsedHa.price) > 1000 && (Date.now() - Number(parsedHa.fetchedAt || 0)) <= 30000) {
+              haTxf = parsedHa;
+            }
+          }
+        } catch (_) {}
+        const cachedTxf = (!bypassCache && !forceAll) ? _memGet("taifex:txf") : null;
+        if (haTxf) {
+          q["TXF"] = { ...haTxf };
+        } else if (cachedTxf) {
+          q["TXF"] = { ...cachedTxf, fetchedAt: Date.now() };
+        } else {
+          if (Date.now() >= _taifexSkipUntil) {
+            reqs.push({
+              url: "https://mis.taifex.com.tw/futures/api/getQuoteList",
+              opts: {
+                method: "POST",
+                headers: TAIFEX_HEADERS,
+                body: JSON.stringify({ MarketType: liveFlags.txfUseNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
+              },
+              timeoutMs: 900
+            });
+            tags.push({ t: "TXF", prio: 0, sessionTag: liveFlags.txfSessionTag });
+          }
+          cnyesSyms.push("TWF:TXF:FUTURES");
         }
-        cnyesSyms.push("TWF:TXF:FUTURES");
       }
     }
     if ((mode === "full" || mf.isKrOpen) && us.includes("^KS11")) {
@@ -1410,6 +1463,35 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             }
           }
         });
+      } else if (tg.t === "HA_SENSOR_TXF") {
+        if (!resItem.ok || !txt) continue;
+        const hd = JSON.parse(txt);
+        const attr = (hd && hd.attributes && typeof hd.attributes === "object") ? hd.attributes : {};
+        const hp = _num(hd && hd.state);
+        if (!isNaN(hp) && hp > 1000) {
+          let updMs = Number(attr.updatedAt || 0);
+          if (!(updMs > 1e12) && Number(attr.mktTs) > 1500000000) updMs = Number(attr.mktTs) * 1000;
+          if (!(updMs > 1e12) && hd && hd.last_updated) {
+            const parsedLu = Date.parse(hd.last_updated);
+            if (!isNaN(parsedLu)) updMs = parsedLu;
+          }
+          if (updMs > 0 && (Date.now() - updMs) <= 35000) {
+            const hc = _num(attr.change), hpct = _num(attr.pct);
+            const hhi = _num(attr.high), hlo = _num(attr.low);
+            txfParsed[0] = {
+              price: Math.round(hp),
+              change: isNaN(hc) ? 0 : Math.round(hc),
+              pct: isNaN(hpct) ? 0 : +hpct.toFixed(2),
+              high: (!isNaN(hhi) && hhi > 0) ? Math.round(hhi) : Math.round(hp),
+              low: (!isNaN(hlo) && hlo > 0) ? Math.round(hlo) : Math.round(hp),
+              sessionTag: String(attr.sessionTag || tg.sessionTag || ""),
+              txfSrc: "taifex_ha",
+              mktTs: Number(attr.mktTs) > 1500000000 ? Math.floor(Number(attr.mktTs)) : Math.floor(updMs / 1000),
+              fetchedAt: Date.now()
+            };
+            _memSet("ha:txf_pull", txfParsed[0], 2);
+          }
+        }
       } else if (tg.t === "KR") {
         if (!txt) continue;
         const kd = (JSON.parse(txt).datas || [])[0];
@@ -1424,6 +1506,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               low: _num(kd.lowPrice) || kp,
               fetchedAt: Date.now()
             };
+            _memSet("market:kr", q["^KS11"], 10);
           }
         }
       } else if (tg.t === "CNYES_BATCH") {
@@ -1518,6 +1601,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               src: "cnbc",
               fetchedAt: Date.now()
             };
+            _memSet("macro:^TNX", q["^TNX"], 30);
           }
         }
       } else if (tg.t === "BTC_BINANCE") {
@@ -1538,6 +1622,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             src: "binance",
             fetchedAt: Date.now()
           };
+          _memSet("market:btc", q[tg.s], 10);
         }
       } else if (tg.t === "US") {
         if (tg.s === "^TNX" && q["^TNX"] && q["^TNX"].src === "cnbc") continue;
@@ -1625,6 +1710,9 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             }
           }
           q[tg.s] = item;
+          if (tg.isM && (tg.s === "TWD=X" || tg.s === "^TNX" || tg.s === "^VIX")) {
+            _memSet("macro:" + tg.s, item, 30);
+          }
         }
       }
     } catch (_) {}
@@ -1847,6 +1935,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             mktTs: typeof meta.regularMarketTime === "number" && meta.regularMarketTime > 0 ? Math.floor(meta.regularMarketTime) : 0,
             fetchedAt: Date.now()
           };
+          if (sym === "^TNX") _memSet("macro:^TNX", q[sym], 30);
+          if (sym === "BTC-USD") _memSet("market:btc", q[sym], 10);
         }
       } catch (_) {}
     });
@@ -2829,7 +2919,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.55",
+      service: "每日股市&ETF Cloudflare Worker v4.56",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

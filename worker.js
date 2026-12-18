@@ -1015,7 +1015,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         reqs.push({
           url: haCfg.url,
           opts: { headers: { Authorization: "Bearer " + haCfg.token, Accept: "application/json", "User-Agent": BASE_HEADERS["User-Agent"] } },
-          timeoutMs: 1100
+          timeoutMs: 2200
         });
         tags.push({ t: "HA_SENSOR_TXF", sessionTag: liveFlags.txfSessionTag });
         needFugleTxf.push("TXF");
@@ -1233,7 +1233,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         reqs.push({
           url: haCfg.url,
           opts: { headers: { Authorization: "Bearer " + haCfg.token, Accept: "application/json", "User-Agent": BASE_HEADERS["User-Agent"] } },
-          timeoutMs: 1100
+          timeoutMs: 2200
         });
         tags.push({ t: "HA_SENSOR_TXF", sessionTag: liveFlags.txfSessionTag });
         needFugleTxf.push("TXF");
@@ -2992,7 +2992,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.59",
+      service: "每日股市&ETF Cloudflare Worker v4.60",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

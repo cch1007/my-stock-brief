@@ -1,6 +1,7 @@
 {
   "name": "my-stock-api",
   "main": "worker.js",
+  "keep_vars": true,
   "compatibility_date": "2026-12-14",
   "kv_namespaces": [
     {

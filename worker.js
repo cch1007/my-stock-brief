@@ -3119,6 +3119,48 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
 
+  // v4.65：自動補齊個股與 ETF 中文名稱（優先讀記憶體／全市場收盤總表快取，0 額外外部請求）
+  try {
+    const qKeys = Object.keys(q || {});
+    if (qKeys.length > 0) {
+      const hasTwKey = qKeys.some((k) => /^[0-9]{4,6}[A-Z]?$/.test(k));
+      let twNames = (hasTwKey && !bypassCache) ? _memGet("v12:tw_name_map") : null;
+      if (hasTwKey && !twNames) {
+        let rawSnap = await _edgeCacheGet("v12:tw_all_daily", bypassCache);
+        if (!rawSnap && env && env.STOCK_KV) {
+          try { rawSnap = await env.STOCK_KV.get("tw_all_daily_snap"); } catch (_) {}
+        }
+        if (rawSnap) {
+          try {
+            const parsedSnap = JSON.parse(rawSnap);
+            if (parsedSnap && parsedSnap.stocks) {
+              const nm = {};
+              Object.entries(parsedSnap.stocks).forEach(([code, row]) => {
+                if (Array.isArray(row) && row[0]) nm[code] = String(row[0]).trim();
+              });
+              twNames = nm;
+              _memSet("v12:tw_name_map", nm, 21600000);
+            }
+          } catch (_) {}
+        }
+      }
+      const US_NAMES = {
+        NVDA: "NVIDIA 輝達", TSM: "台積電 ADR", AAPL: "Apple 蘋果", MSFT: "Microsoft 微軟",
+        AMZN: "Amazon 亞馬遜", GOOGL: "Alphabet", META: "Meta Platforms", TSLA: "Tesla 特斯拉",
+        AMD: "AMD 超微", AVGO: "Broadcom 博通", NFLX: "Netflix", PLTR: "Palantir",
+        INTC: "Intel 英特爾", MU: "Micron 美光", ARM: "Arm Holdings", QQQ: "Nasdaq 100 ETF",
+        SPY: "S&P 500 ETF", VOO: "Vanguard S&P 500", SOXX: "費城半導體 ETF", SMH: "VanEck 半導體 ETF"
+      };
+      qKeys.forEach((k) => {
+        const item = q[k];
+        if (!item || typeof item !== "object" || item.name) return;
+        const cleanK = String(k).replace(/\.TW$/i, "").toUpperCase();
+        if (twNames && twNames[cleanK]) item.name = twNames[cleanK];
+        else if (US_NAMES[cleanK]) item.name = US_NAMES[cleanK];
+      });
+    }
+  } catch (_) {}
+
   const outMain = JSON.stringify({ quotes: q, chips, tech, news, sentiment, calendar });
   if (Object.keys(q).length > 0 || Object.keys(chips).length > 0) {
     if (mode === "full") _edgeCachePut(ckMain, outMain, 180, ctx);
@@ -3138,7 +3180,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.64",
+      service: "每日股市&ETF Cloudflare Worker v4.65",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

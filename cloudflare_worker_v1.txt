@@ -2786,7 +2786,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.51",
+      service: "每日股市&ETF Cloudflare Worker v4.52",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3630,13 +3630,15 @@ async function _handlePost(request, env, ctx) {
       try { if (cronRaw) cronStatus = JSON.parse(cronRaw) || null; } catch (_) {}
       const stocks = Array.isArray(cloud.stocks) ? cloud.stocks : [];
       const monitored = stocks
-        .filter((s) => s && s.symbol && (Number(s.targetPrice) > 0 || Number(s.stopPrice) > 0))
+        .filter((s) => s && s.symbol && (Number(s.targetPrice) > 0 || Number(s.stopPrice) > 0 || Number(s.trailPct) > 0))
         .map((s) => ({
           symbol: String(s.symbol).toUpperCase(),
           name: s.name || s.symbol,
           market: s.market || "TW",
           targetPrice: Number(s.targetPrice) || 0,
-          stopPrice: Number(s.stopPrice) || 0
+          stopPrice: Number(s.stopPrice) || 0,
+          trailPct: Number(s.trailPct) || 0,
+          alertRepeat: (s.alertRepeat === "once" || s.alertRepeat === "daily") ? s.alertRepeat : "repeat"
         }));
       const rawChat = String(cfg.telegramChatId || "");
       const maskedChatId = rawChat.length > 4 ? (rawChat.slice(0, 2) + "***" + rawChat.slice(-2)) : (rawChat ? "***" : "");
@@ -3788,10 +3790,20 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
   let coolMap = {};
   try { coolMap = JSON.parse((await env.STOCK_KV.get("v11_alert_cooldown")) || "{}"); } catch (_) {}
   const nowMs = Date.now();
-  // v4.37：自動清理超過 7 天或已從自選刪除的舊冷卻紀錄，維持 KV 最小體積
+  // v4.52：自動清理已移除標的或過期冷卻紀錄（:ONCE: 保留 180 天，:PEAK 隨標的保留）
+  const twYmd = new Date(nowMs + 8 * 3600000).toISOString().slice(0, 10);
   for (const [ck, cTs] of Object.entries(coolMap)) {
     const baseSym = ck.split(":")[0];
-    if (!Number(cTs) || (nowMs - Number(cTs)) > 7 * 86400000 || (baseSym && !activeSymSet.has(baseSym))) {
+    if (baseSym && !activeSymSet.has(baseSym)) {
+      delete coolMap[ck];
+      continue;
+    }
+    if (ck.endsWith(":PEAK")) {
+      if (!(Number(cTs) > 0)) delete coolMap[ck];
+      continue;
+    }
+    const maxAgeMs = ck.includes(":ONCE:") ? (180 * 86400000) : (7 * 86400000);
+    if (!Number(cTs) || (nowMs - Number(cTs)) > maxAgeMs) {
       delete coolMap[ck];
     }
   }
@@ -3814,6 +3826,40 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
   const skippedByCooldown = [];
   let coolDirty = false;
 
+  const _checkNotifyGate = (baseKey, repeatMode, thresholdSig, minCooldownMs) => {
+    if (bypassCooldown) {
+      const lk = repeatMode === "once" ? (baseKey + ":ONCE:" + thresholdSig) : repeatMode === "daily" ? (baseKey + ":DAY:" + twYmd) : baseKey;
+      return { ok: true, lockKey: lk };
+    }
+    if (repeatMode === "once") {
+      const onceKey = baseKey + ":ONCE:" + thresholdSig;
+      if (coolMap[onceKey]) return { ok: false, reason: "已通知一次", lockKey: onceKey };
+      return { ok: true, lockKey: onceKey };
+    }
+    if (repeatMode === "daily") {
+      const dayKey = baseKey + ":DAY:" + twYmd;
+      if (coolMap[dayKey]) return { ok: false, reason: "今日已通知", lockKey: dayKey };
+      return { ok: true, lockKey: dayKey };
+    }
+    if (!coolMap[baseKey] || nowMs - coolMap[baseKey] >= minCooldownMs) {
+      return { ok: true, lockKey: baseKey };
+    }
+    return { ok: false, reason: "冷卻中", lockKey: baseKey };
+  };
+  const _recordNotified = (baseKey, lockKey) => {
+    coolMap[baseKey] = nowMs;
+    if (lockKey && lockKey !== baseKey) {
+      if (lockKey.includes(":ONCE:")) {
+        const prefix = baseKey + ":ONCE:";
+        for (const ck of Object.keys(coolMap)) {
+          if (ck.startsWith(prefix) && ck !== lockKey) delete coolMap[ck];
+        }
+      }
+      coolMap[lockKey] = nowMs;
+    }
+    coolDirty = true;
+  };
+
   stocks.forEach((s) => {
     const sym = String(s.symbol || "").trim().toUpperCase();
     const q = quotes[sym];
@@ -3824,26 +3870,27 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
     const activePct = useExt && typeof q.extPct === "number" ? q.extPct : Number(q.pct);
     const tag = useExt ? "（" + (q.extLabel || "盤後") + "）" : "";
     const tp = Number(s.targetPrice) || 0, sp = Number(s.stopPrice) || 0, trPct = Number(s.trailPct) || 0;
+    const repeatMode = (s.alertRepeat === "once" || s.alertRepeat === "daily") ? s.alertRepeat : "repeat";
     const cur = isUsLike ? "$" : "";
 
     if (wantPriceAlert && tp > 0 && activePrice >= tp && !_inQuietHours) {
       const kH = sym + ":HIGH";
-      if (bypassCooldown || !coolMap[kH] || nowMs - coolMap[kH] >= cooldownMs) {
+      const gate = _checkNotifyGate(kH, repeatMode, String(tp), cooldownMs);
+      if (gate.ok) {
         alerts.push("📈【達目標價】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≥ 目標 " + cur + tp);
-        coolMap[kH] = nowMs;
-        coolDirty = true;
+        _recordNotified(kH, gate.lockKey);
       } else {
-        skippedByCooldown.push(sym + " 達目標價（冷卻中）");
+        skippedByCooldown.push(sym + " 達目標價（" + gate.reason + "）");
       }
     }
     if (wantPriceAlert && sp > 0 && activePrice <= sp && (!_inQuietHours || quietAllowStop)) {
       const kL = sym + ":LOW";
-      if (bypassCooldown || !coolMap[kL] || nowMs - coolMap[kL] >= cooldownMs) {
+      const gate = _checkNotifyGate(kL, repeatMode, String(sp), cooldownMs);
+      if (gate.ok) {
         alerts.push("📉【觸及停損】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≤ 停損 " + cur + sp);
-        coolMap[kL] = nowMs;
-        coolDirty = true;
+        _recordNotified(kL, gate.lockKey);
       } else {
-        skippedByCooldown.push(sym + " 觸及停損（冷卻中）");
+        skippedByCooldown.push(sym + " 觸及停損（" + gate.reason + "）");
       }
     }
     if (wantPriceAlert && trPct > 0) {
@@ -3857,23 +3904,25 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
       if (peak > 0 && activePrice <= peak * (1 - trPct / 100) && (!_inQuietHours || quietAllowStop)) {
         const kT = sym + ":TRAIL";
         const dropPct = (((peak - activePrice) / peak) * 100).toFixed(2);
-        if (bypassCooldown || !coolMap[kT] || nowMs - coolMap[kT] >= cooldownMs) {
+        const gate = _checkNotifyGate(kT, repeatMode, String(trPct), cooldownMs);
+        if (gate.ok) {
           alerts.push("🔻【移動停利】" + (s.name || sym) + " (" + sym + ") 自高點 " + cur + peak.toFixed(2) + " 回落 " + dropPct + "% → 現價 " + cur + activePrice.toFixed(2) + tag);
-          coolMap[kT] = nowMs;
-          coolDirty = true;
+          _recordNotified(kT, gate.lockKey);
         } else {
-          skippedByCooldown.push(sym + " 移動停利（冷卻中）");
+          skippedByCooldown.push(sym + " 移動停利（" + gate.reason + "）");
         }
       }
     }
     if (surgePct > 0 && Number.isFinite(activePct) && Math.abs(activePct) >= surgePct && !_inQuietHours) {
       const dir = activePct >= 0 ? "UP" : "DN";
       const kS = sym + ":SURGE:" + dir;
-      if (bypassCooldown || !coolMap[kS] || nowMs - coolMap[kS] >= Math.max(cooldownMs, 4 * 3600000)) {
+      const gate = _checkNotifyGate(kS, repeatMode, twYmd, Math.max(cooldownMs, 4 * 3600000));
+      if (gate.ok) {
         const icon = activePct >= 0 ? "🚀【盤中急漲】" : "⚡【盤中急跌】";
         alerts.push(icon + (s.name || sym) + " (" + sym + ") " + (activePct >= 0 ? "+" : "") + activePct.toFixed(2) + "% 現價 " + cur + activePrice.toFixed(2) + tag);
-        coolMap[kS] = nowMs;
-        coolDirty = true;
+        _recordNotified(kS, gate.lockKey);
+      } else {
+        skippedByCooldown.push(sym + " 盤中急漲急跌（" + gate.reason + "）");
       }
     }
   });

@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.58</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.59</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1688,7 +1688,8 @@
                 <div><label class="block text-[10px] text-indigo-600">持股(股)</label><input type="number" inputmode="decimal" step="any" data-ef="shares" value="${stk.shares || ""}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
                 <div><label class="block text-[10px] text-indigo-600">均價成本</label><input type="number" inputmode="decimal" step="any" data-ef="avgCost" value="${stk.avgCost || ""}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
                 <div><label class="block text-[10px] text-amber-600">移動停利(%)</label><input type="number" inputmode="decimal" step="0.5" min="0" max="50" placeholder="例如 5" data-ef="trailPct" value="${stk.trailPct || ""}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
-                <div><label class="block text-[10px] text-slate-500">操作紀律備忘</label><input type="text" maxlength="60" placeholder="如：季線之上續抱" data-ef="note" value="${escapeHtml(stk.note || "")}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
+                <div><label class="block text-[10px] text-sky-600 dark:text-sky-400">推播頻率</label><select data-ef="alertRepeat" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs"><option value="repeat"${(!stk.alertRepeat || stk.alertRepeat === "repeat") ? " selected" : ""}>重複通知（依冷卻）</option><option value="once"${stk.alertRepeat === "once" ? " selected" : ""}>僅通知一次（直到改價）</option><option value="daily"${stk.alertRepeat === "daily" ? " selected" : ""}>每日僅通知一次</option></select></div>
+                <div class="col-span-2"><label class="block text-[10px] text-slate-500">操作紀律備忘</label><input type="text" maxlength="60" placeholder="如：季線之上續抱" data-ef="note" value="${escapeHtml(stk.note || "")}" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs" /></div>
               </div>
               <button type="button" data-save-stk="${escapeHtml(stk.id)}" class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 cursor-pointer">儲存設定</button>
             </div>
@@ -1794,7 +1795,7 @@
               </div>
               ${iopvHtml}
               ${holdHtml}
-              ${(stk.targetPrice || stk.stopPrice || stk.trailPct) ? `<div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums"><span>${stk.targetPrice ? `🎯${cur}${stk.targetPrice}` : ""} ${stk.stopPrice ? `🛡️${cur}${stk.stopPrice}` : ""} ${stk.trailPct ? `🔻移動停利-${stk.trailPct}%` : ""}</span></div>` : ""}
+              ${(stk.targetPrice || stk.stopPrice || stk.trailPct) ? `<div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 tabular-nums"><span>${stk.targetPrice ? `🎯${cur}${stk.targetPrice}` : ""} ${stk.stopPrice ? `🛡️${cur}${stk.stopPrice}` : ""} ${stk.trailPct ? `🔻移動停利-${stk.trailPct}%` : ""}</span><span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${stk.alertRepeat === "once" ? "bg-sky-500/15 text-sky-400" : stk.alertRepeat === "daily" ? "bg-amber-500/15 text-amber-400" : "bg-slate-500/15 text-slate-400"}">${stk.alertRepeat === "once" ? "🔔僅一次" : stk.alertRepeat === "daily" ? "🔔每日1次" : "🔁重複"}</span></div>` : ""}
               ${noteHtml}
             </div>
           </div>
@@ -3625,6 +3626,8 @@
             const raw = String(inp.value || "").trim();
             if (k === "note") {
               stk.note = raw.slice(0, 60);
+            } else if (k === "alertRepeat") {
+              stk.alertRepeat = (raw === "once" || raw === "daily") ? raw : "repeat";
             } else if (raw === "") {
               stk[k] = (k === "shares" || k === "avgCost") ? 0 : "";
             } else {
@@ -6473,7 +6476,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.58',
+          version: 'v18.59',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -6628,7 +6631,7 @@
           ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold">Discord 已綁定</span>'
           : '';
         const monList = Array.isArray(resp.monitoredStocks) && resp.monitoredStocks.length
-          ? resp.monitoredStocks.map((m) => `${escEtf(m.symbol)}(${m.targetPrice ? '目標' + m.targetPrice : ''}${m.targetPrice && m.stopPrice ? '/' : ''}${m.stopPrice ? '停損' + m.stopPrice : ''})`).join('、')
+          ? resp.monitoredStocks.map((m) => { const pts = []; if (m.targetPrice) pts.push('目標' + m.targetPrice); if (m.stopPrice) pts.push('停損' + m.stopPrice); if (m.trailPct) pts.push('移動-' + m.trailPct + '%'); const rp = m.alertRepeat === 'once' ? '·僅一次' : m.alertRepeat === 'daily' ? '·每日1次' : ''; return `${escEtf(m.symbol)}(${pts.join('/')}${rp})`; }).join('、')
           : '尚無設定目標價／停損價的雲端自選股';
         const cs = resp.cronStatus;
         const cronLine = cs && cs.lastRunAt

@@ -542,6 +542,65 @@ await runTest("11. 親友端 guest=1 完全 0 耗富果＋大盤 IX0001 4 秒共
   assert.equal(fugleHits2, 0, "4 秒內第二台裝置查大盤必須命中記憶體快取（0 耗富果）");
 });
 
+// =========================================================================
+// CHECK 12: 個股獨立推播頻率（僅一次 / 每日一次 / 重複冷卻）
+// =========================================================================
+await runTest("12. 個股獨立推播頻率（once 改價解鎖 / daily 跨日重置 / repeat 依冷卻）", async () => {
+  const mkState = (tpA = 10) => ({
+    stocks: [
+      { symbol: "2330", name: "台積電", market: "TW", targetPrice: tpA, alertRepeat: "once" },
+      { symbol: "00663L", name: "國泰臺灣加權正2", market: "TW", targetPrice: 10, alertRepeat: "daily" },
+      { symbol: "00631L", name: "元大台灣50正2", market: "TW", targetPrice: 10, alertRepeat: "repeat" }
+    ]
+  });
+  const kv12 = makeKV({
+    v11_alert_cfg: JSON.stringify({
+      telegramToken: "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345",
+      telegramChatId: "12345",
+      priceAlert: true,
+      cooldownMin: 60
+    }),
+    v11_cloud_state: JSON.stringify(mkState(10))
+  });
+  // 第 1 次（2026-12-17 09:30 TW 週四）：三檔皆超過目標價 10，皆應觸發
+  fakeNow = Date.UTC(2026, 11, 17, 1, 30, 0);
+  tgMessages = [];
+  await runScheduled({ ...envBase, STOCK_KV: kv12 });
+  assert.equal(tgMessages.length, 1, "首次觸發應推播 1 則彙整通知");
+  assert.ok(tgMessages[0].includes("2330") && tgMessages[0].includes("00663L") && tgMessages[0].includes("00631L"), "首次三檔都應出現在通知內");
+
+  // 第 2 次（30 分鐘後，未滿 60 分冷卻）：三檔皆不應重複觸發
+  fakeNow += 30 * 60000;
+  tgMessages = [];
+  await runScheduled({ ...envBase, STOCK_KV: kv12 });
+  assert.equal(tgMessages.length, 0, "冷卻期間三檔皆不得重複推播");
+
+  // 第 3 次（再過 40 分鐘，總計 70 分鐘 > 60 分冷卻，同一天）：只有 repeat (00631L) 應再次觸發
+  fakeNow += 40 * 60000;
+  tgMessages = [];
+  await runScheduled({ ...envBase, STOCK_KV: kv12 });
+  assert.equal(tgMessages.length, 1, "超過冷卻後應只有 repeat 標的再次推播");
+  assert.ok(tgMessages[0].includes("00631L"), "repeat 模式 (00631L) 應重複推播");
+  assert.ok(!tgMessages[0].includes("2330"), "once 模式 (2330) 不得重複推播");
+  assert.ok(!tgMessages[0].includes("00663L"), "daily 模式 (00663L) 同一天不得重複推播");
+
+  // 第 4 次（隔天 2026-12-18 09:30 TW 週五）：daily (00663L) 與 repeat (00631L) 應觸發，once (2330) 仍鎖定
+  fakeNow = Date.UTC(2026, 11, 18, 1, 30, 0);
+  tgMessages = [];
+  await runScheduled({ ...envBase, STOCK_KV: kv12 });
+  assert.equal(tgMessages.length, 1, "隔天應推播 daily 與 repeat 標的");
+  assert.ok(tgMessages[0].includes("00663L") && tgMessages[0].includes("00631L"), "隔天 daily 與 repeat 應觸發");
+  assert.ok(!tgMessages[0].includes("2330"), "隔天 once 未改價前仍應保持鎖定");
+
+  // 第 5 次（使用者修改 2330 目標價為 15）：once (2330) 應自動解鎖並推播一次
+  await kv12.put("v11_cloud_state", JSON.stringify(mkState(15)));
+  fakeNow += 10 * 60000;
+  tgMessages = [];
+  await runScheduled({ ...envBase, STOCK_KV: kv12 });
+  assert.equal(tgMessages.length, 1, "修改目標價後 once 應解鎖並推播一次");
+  assert.ok(tgMessages[0].includes("2330"), "改價後 2330 應觸發");
+});
+
 Date.now = origNow;
 globalThis.fetch = origFetch;
-console.log(`\n🎉 回歸測試全數通過（${passed}/11 項）！可安心打包部署。`);
+console.log(`\n🎉 回歸測試全數通過（${passed}/12 項）！可安心打包部署。`);

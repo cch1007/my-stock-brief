@@ -3138,7 +3138,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.62",
+      service: "每日股市&ETF Cloudflare Worker v4.64",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3440,7 +3440,8 @@ async function _handleGet(request, env, ctx) {
       yieldPct: realYieldPct,
       fetchedAt: Date.now()
     };
-    await _edgeCachePut(ckDet, outDet, 900, ctx);
+    const detTtl = _getMarketSessionFlags(false).isTwOpen ? 900 : 46800;
+    await _edgeCachePut(ckDet, outDet, detTtl, ctx);
     return _jsonResponse(outDet);
   }
 
@@ -3489,7 +3490,9 @@ async function _handleGet(request, env, ctx) {
     }
     const kBars = Object.keys(barMap).sort().map((k) => barMap[k]);
     const outKl = JSON.stringify({ ok: true, sym: kSym, period: cfgP.iv, bars: kBars });
-    if (kBars.length >= 5) _edgeCachePut(ckKl, outKl, 300, ctx);
+    const klFlags = _getMarketSessionFlags(false);
+    const klTtl = kMkt === "TW" ? (klFlags.isTwOpen ? 300 : 46800) : (klFlags.usSession === "regular" ? 300 : 14400);
+    if (kBars.length >= 5) _edgeCachePut(ckKl, outKl, klTtl, ctx);
     return _jsonResponse(outKl);
   }
 
@@ -3516,8 +3519,157 @@ async function _handleGet(request, env, ctx) {
       });
     } catch (_) {}
     const outList = JSON.stringify({ etfList, updated: new Date().toISOString() });
-    if (etfList.length > 0) _edgeCachePut(ckList, outList, 300, ctx);
+    const listTtl = _getMarketSessionFlags(false).isTwOpen ? 300 : 46800;
+    if (etfList.length > 0) _edgeCachePut(ckList, outList, listTtl, ctx);
     return _jsonResponse(outList);
+  }
+
+  // Helper (v4.64): 取得或建立全市場 1,850+ 檔台股每日收盤總表（上市+上櫃+本益比/殖利率，打包存單一 KV 鍵，每日僅 1 次 KV 寫入）
+  const _getOrBuildTwAllDaily = async (forceRefresh = false) => {
+    const ckAll = "v12:tw_all_daily";
+    const twDate = _fmtYmdUtc(new Date(Date.now() + 8 * 3600000));
+    if (!forceRefresh) {
+      const hitEdge = await _edgeCacheGet(ckAll, false);
+      if (hitEdge) {
+        try { return JSON.parse(hitEdge); } catch (_) {}
+      }
+      if (env && env.STOCK_KV) {
+        try {
+          const hitKv = await env.STOCK_KV.get("tw_all_daily_snap");
+          if (hitKv) {
+            const kvObj = JSON.parse(hitKv);
+            if (kvObj && kvObj.count > 0) {
+              const ttl = _getMarketSessionFlags(false).isTwOpen ? 300 : 46800;
+              _edgeCachePut(ckAll, hitKv, ttl, ctx);
+              return kvObj;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+    const [rTw, rOtc, rVal] = await Promise.all([
+      _fetchSafe("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", { headers: BASE_HEADERS }, 10000),
+      _fetchSafe("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes", { headers: BASE_HEADERS }, 10000),
+      _fetchSafe("https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL", { headers: BASE_HEADERS }, 10000)
+    ]);
+    const valMap = {};
+    try {
+      (JSON.parse(rVal.text) || []).forEach((r) => {
+        const c = String(r.Code || "").trim();
+        if (c) valMap[c] = [_num(r.PEratio), _num(r.DividendYield), _num(r.PBratio)];
+      });
+    } catch (_) {}
+    const stocksMap = {};
+    const turnoverRank = [];
+    const _cleanN = (v) => (isNaN(v) ? null : +Number(v).toFixed(2));
+    try {
+      (JSON.parse(rTw.text) || []).forEach((r) => {
+        const c = String(r.Code || "").trim();
+        if (!/^[0-9]{4,6}[A-Z]?$/.test(c)) return;
+        const p = _num(r.ClosingPrice);
+        if (isNaN(p) || p <= 0) return;
+        const chg = _num(r.Change);
+        const op = _num(r.OpeningPrice), hi = _num(r.HighestPrice), lo = _num(r.LowestPrice);
+        const volLots = Math.round((_num(r.TradeVolume) || 0) / 1000);
+        const vArr = valMap[c] || [NaN, NaN, NaN];
+        stocksMap[c] = [String(r.Name || c).trim().slice(0, 16), "上市", _cleanN(p), _cleanN(chg), _cleanN(op), _cleanN(hi), _cleanN(lo), volLots, _cleanN(vArr[0]), _cleanN(vArr[1]), _cleanN(vArr[2])];
+        if (/^[1-9][0-9]{3}$/.test(c) && volLots > 0) turnoverRank.push({ sym: c, market: "TW", tv: p * volLots });
+      });
+    } catch (_) {}
+    try {
+      (JSON.parse(rOtc.text) || []).forEach((r) => {
+        const c = String(r.SecuritiesCompanyCode || "").trim();
+        if (!/^[0-9]{4,6}[A-Z]?$/.test(c) || stocksMap[c]) return;
+        const p = _num(r.Close);
+        if (isNaN(p) || p <= 0) return;
+        const chg = _num(r.Change);
+        const op = _num(r.Open), hi = _num(r.High), lo = _num(r.Low);
+        const volLots = Math.round((_num(r.TradingShares) || 0) / 1000);
+        stocksMap[c] = [String(r.CompanyName || c).trim().slice(0, 16), "上櫃", _cleanN(p), _cleanN(chg), _cleanN(op), _cleanN(hi), _cleanN(lo), volLots, null, null, null];
+        if (/^[1-9][0-9]{3}$/.test(c) && volLots > 0) turnoverRank.push({ sym: c, market: "TW", tv: p * volLots });
+      });
+    } catch (_) {}
+    turnoverRank.sort((a, b) => b.tv - a.tv);
+    const hot150 = turnoverRank.slice(0, 150).map((x) => ({ sym: x.sym, market: x.market }));
+    const count = Object.keys(stocksMap).length;
+    const snap = { ok: true, date: twDate, updated: new Date().toISOString(), count, hot150, stocks: stocksMap };
+    if (count > 0) {
+      const snapStr = JSON.stringify(snap);
+      const ttl = _getMarketSessionFlags(false).isTwOpen ? 300 : 46800;
+      _edgeCachePut(ckAll, snapStr, ttl, ctx);
+      if (env && env.STOCK_KV) {
+        try { await env.STOCK_KV.put("tw_all_daily_snap", snapStr); } catch (_) {}
+      }
+    }
+    return snap;
+  };
+
+  // Mode: tw_all_daily (v4.64) -> 全市場 ~1,850+ 檔台股每日收盤總表（上市+上櫃+估值，1 次 KV 寫入）
+  if (mode === "tw_all_daily") {
+    const forceRef = params.get("refresh") === "1" || bypassCache;
+    const snap = await _getOrBuildTwAllDaily(forceRef);
+    const qSym = String(params.get("sym") || "").trim().toUpperCase();
+    if (qSym) {
+      const row = snap && snap.stocks ? snap.stocks[qSym] : null;
+      if (!row) return _jsonResponse({ ok: false, sym: qSym, error: "not_found", date: snap ? snap.date : "" });
+      return _jsonResponse({
+        ok: true,
+        sym: qSym,
+        date: snap.date,
+        updated: snap.updated,
+        data: { name: row[0], market: row[1], price: row[2], change: row[3], open: row[4], high: row[5], low: row[6], volLots: row[7], pe: row[8], dy: row[9], pb: row[10] }
+      });
+    }
+    if (params.get("summary") === "1") {
+      return _jsonResponse({ ok: true, date: snap.date, updated: snap.updated, count: snap.count, hot150Count: (snap.hot150 || []).length });
+    }
+    return _jsonResponse(snap);
+  }
+
+  // Mode: warm_targets (v4.64) -> 供 HA 每日 21:00 預載：自選股(日/週/月K) + 台股前150熱門股(日K) + 全市場ETF詳情
+  if (mode === "warm_targets") {
+    const stocks = [];
+    const seenStk = new Set();
+    try {
+      if (env && env.STOCK_KV) {
+        const rawSt = await env.STOCK_KV.get("v11_cloud_state");
+        const stObj = rawSt ? JSON.parse(rawSt) : null;
+        if (stObj && Array.isArray(stObj.stocks)) {
+          stObj.stocks.forEach((it) => {
+            const sym = String(it && it.symbol || "").trim().toUpperCase();
+            const mkt = String(it && it.market || (/^[0-9]{4,6}[A-Z]?$/.test(sym) ? "TW" : "US")).trim().toUpperCase();
+            if (sym && !seenStk.has(sym)) { seenStk.add(sym); stocks.push({ sym, market: mkt }); }
+          });
+        }
+      }
+    } catch (_) {}
+    let hotStocks = [];
+    let allMarketCount = 0;
+    let etfs = [];
+    try {
+      const snap = await _getOrBuildTwAllDaily(false);
+      if (snap && snap.count > 0) {
+        allMarketCount = snap.count;
+        hotStocks = (snap.hot150 || []).filter((h) => h && h.sym && !seenStk.has(h.sym));
+        const seenE = new Set();
+        Object.entries(snap.stocks || {}).forEach(([c, row]) => {
+          if (/^00\d{2,4}[A-Z]?$/.test(c) && !seenE.has(c)) {
+            seenE.add(c);
+            etfs.push({ code: c, market: (row && row[1]) || "上市" });
+          }
+        });
+      }
+    } catch (_) {}
+    if (!etfs.length) {
+      try {
+        const hitList = await _edgeCacheGet("v12:etf_list", false);
+        const listObj = hitList ? JSON.parse(hitList) : null;
+        if (listObj && Array.isArray(listObj.etfList) && listObj.etfList.length) {
+          etfs = listObj.etfList.map((e) => ({ code: e.code, market: e.market || "上市" }));
+        }
+      } catch (_) {}
+    }
+    return _jsonResponse({ ok: true, stocks, hotStocks, etfs, allMarketCount });
   }
 
   // Mode: etf_detail -> 單檔 ETF 近10日三大法人買賣超與配息（FinMind）

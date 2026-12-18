@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.62</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.63</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -231,6 +231,12 @@
 
       <!-- 新增自選股表單 -->
       <form id="stock-form" class="hidden mb-3.5 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5" novalidate>
+        <div class="relative">
+          <label class="block text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 mb-0.5">🔍 快速搜尋全市場台股／ETF（打代號或中文名稱，自動帶入名稱與收盤價）</label>
+          <input id="stock-quick-search" type="text" autocomplete="off" placeholder="例如：2317、鴻海、0050、正2..." class="w-full rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs outline-none focus:border-indigo-500" />
+          <div id="stock-quick-results" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg divide-y divide-slate-100 dark:divide-slate-800"></div>
+          <div id="stock-quick-meta" class="hidden mt-1 text-[11px] text-slate-500 dark:text-slate-400"></div>
+        </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div><label class="block text-[11px] text-slate-500 mb-0.5">代號 *</label><input id="stock-symbol-input" type="text" placeholder="2330 / AAPL" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500" /></div>
           <div><label class="block text-[11px] text-slate-500 mb-0.5">名稱 *</label><input id="stock-name-input" type="text" placeholder="台積電" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500" /></div>
@@ -3578,7 +3584,115 @@
       }
     });
 
-    document.getElementById("toggle-stock-form-btn").addEventListener("click", () => document.getElementById("stock-form").classList.toggle("hidden"));
+    let _twAllDailyList = null;
+    let _twAllDailyLoading = false;
+    async function ensureTwAllDailyCache() {
+      if (_twAllDailyList || _twAllDailyLoading) return _twAllDailyList;
+      _twAllDailyLoading = true;
+      try {
+        const base = (gasBridgeUrl || "").trim();
+        if (!base) return null;
+        const sep = base.includes("?") ? "&" : "?";
+        const data = await fetchJsonWithTimeout(`${base}${sep}mode=tw_all_daily`, 8000);
+        if (data && data.stocks && typeof data.stocks === "object") {
+          _twAllDailyList = Object.entries(data.stocks).map(([code, r]) => ({
+            code,
+            name: String((r && r[0]) || code),
+            market: String((r && r[1]) || "上市"),
+            price: r && r[2] != null ? Number(r[2]) : 0,
+            change: r && r[3] != null ? Number(r[3]) : 0,
+            volLots: r && r[7] != null ? Number(r[7]) : 0,
+            pe: r && r[8] != null ? Number(r[8]) : null,
+            dy: r && r[9] != null ? Number(r[9]) : null,
+            pb: r && r[10] != null ? Number(r[10]) : null
+          }));
+        }
+      } catch (_) {}
+      finally { _twAllDailyLoading = false; }
+      return _twAllDailyList;
+    }
+
+    function renderQuickStockSearch(qStr) {
+      const box = document.getElementById("stock-quick-results");
+      if (!box) return;
+      const q = String(qStr || "").trim().toUpperCase();
+      if (!q || !_twAllDailyList || !_twAllDailyList.length) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+      const hits = _twAllDailyList
+        .filter((it) => it.code.includes(q) || it.name.toUpperCase().includes(q))
+        .sort((a, b) => {
+          const aExact = a.code === q ? 2 : (a.code.startsWith(q) ? 1 : 0);
+          const bExact = b.code === q ? 2 : (b.code.startsWith(q) ? 1 : 0);
+          if (bExact !== aExact) return bExact - aExact;
+          return (b.volLots || 0) - (a.volLots || 0);
+        })
+        .slice(0, 8);
+      if (!hits.length) {
+        box.innerHTML = `<div class="px-3 py-2 text-xs text-slate-400">查無符合「${escapeHtml(qStr)}」的台股，美股請直接填下方代號</div>`;
+        box.classList.remove("hidden");
+        return;
+      }
+      box.innerHTML = hits.map((it) => {
+        const chgCls = it.change > 0 ? "text-red-500" : it.change < 0 ? "text-emerald-500" : "text-slate-400";
+        const sign = it.change > 0 ? "+" : "";
+        const valStr = [it.pe ? `PE ${it.pe}` : "", it.dy ? `殖利率 ${it.dy}%` : ""].filter(Boolean).join(" · ");
+        return `<button type="button" data-pick-tw="${escapeHtml(it.code)}" class="w-full text-left px-3 py-2 hover:bg-indigo-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-xs cursor-pointer">
+          <div class="min-w-0 flex items-center gap-1.5">
+            <span class="font-mono font-bold text-slate-900 dark:text-white">${escapeHtml(it.code)}</span>
+            <span class="font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(it.name)}</span>
+            <span class="px-1 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500">${escapeHtml(it.market)}</span>
+          </div>
+          <div class="shrink-0 text-right tabular-nums">
+            <span class="font-bold ${chgCls}">${it.price.toFixed(2)} (${sign}${it.change.toFixed(2)})</span>
+            ${valStr ? `<div class="text-[10px] text-slate-400">${escapeHtml(valStr)}</div>` : ""}
+          </div>
+        </button>`;
+      }).join("");
+      box.classList.remove("hidden");
+    }
+
+    document.getElementById("toggle-stock-form-btn").addEventListener("click", () => {
+      const f = document.getElementById("stock-form");
+      f.classList.toggle("hidden");
+      if (!f.classList.contains("hidden")) {
+        ensureTwAllDailyCache();
+        const qi = document.getElementById("stock-quick-search");
+        if (qi) setTimeout(() => qi.focus(), 60);
+      }
+    });
+    const quickSearchEl = document.getElementById("stock-quick-search");
+    const quickResultsEl = document.getElementById("stock-quick-results");
+    if (quickSearchEl && quickResultsEl) {
+      quickSearchEl.addEventListener("input", async (e) => {
+        if (!_twAllDailyList) await ensureTwAllDailyCache();
+        renderQuickStockSearch(e.target.value);
+      });
+      quickResultsEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-pick-tw]");
+        if (!btn || !_twAllDailyList) return;
+        const code = btn.getAttribute("data-pick-tw");
+        const it = _twAllDailyList.find((x) => x.code === code);
+        if (!it) return;
+        document.getElementById("stock-symbol-input").value = it.code;
+        document.getElementById("stock-name-input").value = it.name;
+        document.getElementById("stock-market-input").value = "TW";
+        if (it.price > 0) document.getElementById("stock-price-input").value = it.price;
+        quickSearchEl.value = `${it.code} ${it.name}`;
+        quickResultsEl.classList.add("hidden");
+        const metaEl = document.getElementById("stock-quick-meta");
+        if (metaEl) {
+          const parts = [`已帶入 ${it.code} ${it.name}（${it.market}）`, `收盤 ${it.price.toFixed(2)}`];
+          if (it.pe) parts.push(`本益比 ${it.pe}`);
+          if (it.dy) parts.push(`殖利率 ${it.dy}%`);
+          if (it.pb) parts.push(`PB ${it.pb}`);
+          metaEl.textContent = parts.join("｜");
+          metaEl.classList.remove("hidden");
+        }
+      });
+    }
     document.getElementById("cancel-stock-form-btn").addEventListener("click", () => document.getElementById("stock-form").classList.add("hidden"));
     document.getElementById("stock-form").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -6482,7 +6596,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.62',
+          version: 'v18.63',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

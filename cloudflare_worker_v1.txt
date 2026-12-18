@@ -961,10 +961,11 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
   // 專線 3 (lane=etf): ETF 圖鑑純走鉅亨網批次 (0 消耗富果額度)
   if (lane === "market") {
     if (mf.isTwOpen && us.includes("^TWII")) {
+      const cachedFugleTwii = _memGet("fugle:ix0001");
+      let pushedTwseT00 = false;
       if (canUseFugle) {
-        const cachedTwii = _memGet("fugle:ix0001");
-        if (cachedTwii && !bypassCache && !forceAll) {
-          q["^TWII"] = { ...cachedTwii, fetchedAt: Date.now() };
+        if (cachedFugleTwii && !bypassCache && !forceAll) {
+          q["^TWII"] = { ...cachedFugleTwii, fetchedAt: Date.now() };
         } else {
           reqs.push({
             url: "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/IX0001?_=" + Date.now(),
@@ -975,10 +976,27 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           fugleStockKeys.push("^TWII");
         }
       } else {
-        cnyesSyms.push("TWS:TSE01:INDEX");
+        // v4.57：親友端 0 耗富果極速升級：優先共用 4 秒熱快取 → 證交所官方 MIS 5 秒即時價 → 鉅亨網備援
+        const cachedTwseIdx = (!bypassCache && !forceAll) ? _memGet("twse:t00_quote") : null;
+        if (cachedFugleTwii && !bypassCache && !forceAll) {
+          q["^TWII"] = { ...cachedFugleTwii, fetchedAt: Date.now() };
+        } else if (cachedTwseIdx) {
+          q["^TWII"] = { ...cachedTwseIdx, fetchedAt: Date.now() };
+        } else {
+          if (Date.now() >= _twseSkipUntil) {
+            reqs.push({
+              url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0&_=" + Date.now(),
+              opts: { headers: TWSE_HEADERS },
+              timeoutMs: 900
+            });
+            tags.push({ t: "TWSE_T00_VOL", wantQuote: true });
+            pushedTwseT00 = true;
+          }
+          cnyesSyms.push("TWS:TSE01:INDEX");
+        }
       }
-      // v4.56：證交所 tse_t00.tw 累計成交金額維持 20 秒快取，逾時縮短至 900ms 避免拖慢大盤專線
-      if (Date.now() >= _twseSkipUntil && !_memGet("twse:t00_vol")) {
+      // v4.57：證交所 tse_t00.tw 累計成交金額縮短為 10 秒快取，逾時維持 900ms 避免拖慢大盤專線
+      if (!pushedTwseT00 && Date.now() >= _twseSkipUntil && !_memGet("twse:t00_vol")) {
         reqs.push({
           url: "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0&_=" + Date.now(),
           opts: { headers: TWSE_HEADERS },
@@ -1398,9 +1416,33 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       } else if (tg.t === "TWSE_T00_VOL") {
         if (!resItem.ok || !txt) continue;
         const t00 = ((JSON.parse(txt).msgArray || [])[0]) || null;
-        if (t00 && t00.v) {
-          const vYi = _normTwValYi(t00.v);
-          if (vYi > 0) { twseT00VolYi = vYi; _memSet("twse:t00_vol", vYi, 20); }
+        if (t00) {
+          if (t00.v) {
+            const vYi = _normTwValYi(t00.v);
+            if (vYi > 0) { twseT00VolYi = vYi; _memSet("twse:t00_vol", vYi, 10); }
+          }
+          const tp = _num(t00.z);
+          if (!isNaN(tp) && tp > 0) {
+            const pv = _num(t00.y);
+            const chg = !isNaN(pv) && pv > 0 ? +(tp - pv).toFixed(2) : 0;
+            const pct = !isNaN(pv) && pv > 0 ? +((chg / pv) * 100).toFixed(2) : 0;
+            const rawTlong = _num(t00.tlong);
+            const mktTs = (!isNaN(rawTlong) && rawTlong > 1e12) ? Math.floor(rawTlong / 1000) : 0;
+            const twseIdx = {
+              price: +tp.toFixed(2),
+              change: chg,
+              pct,
+              high: _num(t00.h) || +tp.toFixed(2),
+              low: _num(t00.l) || +tp.toFixed(2),
+              ...(twseT00VolYi > 0 ? { volYi: twseT00VolYi } : {}),
+              twSrc: "twse",
+              _hasTrade: true,
+              mktTs,
+              fetchedAt: Date.now()
+            };
+            _memSet("twse:t00_quote", twseIdx, 5);
+            if (tg.wantQuote && !q["^TWII"]) q["^TWII"] = twseIdx;
+          }
         }
       } else if (tg.t === "TWSE_ETF_IOPV") {
         if (resItem.ok && txt) {
@@ -1662,35 +1704,40 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             const closes = (((resObj.indicators || {}).quote || [])[0] || {}).close || [];
             const ctp = meta.currentTradingPeriod || {};
             const postP = ctp.post || {}, preP = ctp.pre || {};
+            // v4.58：防呆鎖 — 盤前／盤後／夜盤時間戳不可早於正規盤收盤時間 (mktTs - 60)，徹底過濾 Yahoo 殘留的前一日舊盤後價
+            const _isFreshExtTs = (tSec) => !(tSec > 0 && mktTs > 0 && tSec < mktTs - 60);
             if (curSess === "pre") {
-              if (typeof meta.preMarketPrice === "number" && meta.preMarketPrice > 0) {
+              const preT = typeof meta.preMarketTime === "number" ? meta.preMarketTime : 0;
+              if (typeof meta.preMarketPrice === "number" && meta.preMarketPrice > 0 && _isFreshExtTs(preT)) {
                 extPrice = meta.preMarketPrice;
-                extTs = typeof meta.preMarketTime === "number" ? meta.preMarketTime : 0;
+                extTs = preT;
                 extLabel = "盤前";
               }
               if (extPrice <= 0) {
                 for (let k = ts.length - 1; k >= 0; k--) {
                   const cv = closes[k];
                   if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
-                  if (preP.start && preP.end && ts[k] >= preP.start && ts[k] <= preP.end) { extPrice = cv; extTs = ts[k] || 0; extLabel = "盤前"; break; }
+                  if (preP.start && preP.end && ts[k] >= preP.start && ts[k] <= preP.end && _isFreshExtTs(ts[k])) { extPrice = cv; extTs = ts[k] || 0; extLabel = "盤前"; break; }
                 }
               }
             } else if (curSess !== "regular") {
-              if (curSess === "overnight" && typeof meta.overnightMarketPrice === "number" && meta.overnightMarketPrice > 0) {
+              const ovnT = typeof meta.overnightMarketTime === "number" ? meta.overnightMarketTime : 0;
+              if (curSess === "overnight" && typeof meta.overnightMarketPrice === "number" && meta.overnightMarketPrice > 0 && _isFreshExtTs(ovnT)) {
                 extPrice = meta.overnightMarketPrice;
-                extTs = typeof meta.overnightMarketTime === "number" ? meta.overnightMarketTime : 0;
+                extTs = ovnT;
                 extLabel = "夜盤";
               }
-              if (extPrice <= 0 && typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0) {
+              const postT = typeof meta.postMarketTime === "number" ? meta.postMarketTime : 0;
+              if (extPrice <= 0 && typeof meta.postMarketPrice === "number" && meta.postMarketPrice > 0 && _isFreshExtTs(postT)) {
                 extPrice = meta.postMarketPrice;
-                extTs = typeof meta.postMarketTime === "number" ? meta.postMarketTime : 0;
+                extTs = postT;
                 extLabel = "盤後";
               }
               if (extPrice <= 0) {
                 for (let k = ts.length - 1; k >= 0; k--) {
                   const cv = closes[k];
                   if (typeof cv !== "number" || isNaN(cv) || cv <= 0) continue;
-                  if (postP.start && postP.end && ts[k] >= postP.start && ts[k] <= postP.end) { extPrice = cv; extTs = ts[k] || 0; extLabel = "盤後"; break; }
+                  if (postP.start && postP.end && ts[k] >= postP.start && ts[k] <= postP.end && _isFreshExtTs(ts[k])) { extPrice = cv; extTs = ts[k] || 0; extLabel = "盤後"; break; }
                 }
               }
             }
@@ -1743,7 +1790,15 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
-  // v4.7：美股盤前／盤後 Nasdaq 官方 API 備援（當 Yahoo 未回傳 extPrice 時自動補齊）
+  // v4.59：美股盤前／盤後 Nasdaq 官方 API 備援（嚴格驗證時間戳，杜絕 secondaryData 帶入前一日舊盤前／盤後價）
+  const _parseNasdaqEtTs = (tsStr) => {
+    const m = String(tsStr || "").match(/([A-Za-z]{3})\s+(\d{1,2}),\s*(\d{4})(?:\s+(\d{1,2}):(\d{2})\s*(AM|PM))?/i);
+    if (!m || !m[4]) return 0;
+    const isEdt = /EDT/i.test(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "short" }).format(new Date()));
+    const tzOff = isEdt ? "-0400" : "-0500";
+    const parsed = Date.parse(`${m[1]} ${m[2]}, ${m[3]} ${m[4]}:${m[5]} ${m[6]} GMT${tzOff}`);
+    return !isNaN(parsed) && parsed > 1500000000000 ? Math.floor(parsed / 1000) : 0;
+  };
   if (liveFlags.usSession !== "regular" && usEquitySyms.length) {
     const needNasdaq = usEquitySyms.filter((s) => q[s] && (!q[s].extPrice || q[s].extPrice <= 0)).slice(0, 6);
     if (needNasdaq.length) {
@@ -1774,10 +1829,19 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             extObj = nd.primaryData;
             extLbl = "盤後";
           } else if (nd.secondaryData && nd.secondaryData.lastSalePrice) {
-            extObj = nd.secondaryData;
-            extLbl = /pre/i.test(String(nd.secondaryData.lastTradeTimestamp || "")) ? "盤前" : "盤後";
+            const secTsStr = String(nd.secondaryData.lastTradeTimestamp || "");
+            const secTs = _parseNasdaqEtTs(secTsStr);
+            const regTs = Number(q[sym] && q[sym].mktTs) || 0;
+            // v4.59：secondaryData 必須具備明確時間戳且晚於最新正規盤收盤時間，否則一律視為過期舊價丟棄
+            if (secTs > 0 && (regTs <= 0 || secTs >= regTs - 60)) {
+              extObj = nd.secondaryData;
+              extLbl = /pre|AM/i.test(secTsStr) && !/PM/i.test(secTsStr) ? "盤前" : "盤後";
+            }
           }
           if (!extObj) return;
+          const parsedExtTs = _parseNasdaqEtTs(extObj.lastTradeTimestamp);
+          const regTs = Number(q[sym] && q[sym].mktTs) || 0;
+          if (parsedExtTs > 0 && regTs > 0 && parsedExtTs < regTs - 60) return;
           const np = _num(String(extObj.lastSalePrice || "").replace(/[$,]/g, ""));
           if (isNaN(np) || np <= 0) return;
           const baseP = q[sym] && q[sym].price > 0 ? q[sym].price : 0;
@@ -1787,11 +1851,20 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           q[sym].extChange = ec;
           q[sym].extPct = ep;
           q[sym].extLabel = extLbl;
-          q[sym].extTs = Math.floor(Date.now() / 1000);
+          q[sym].extTs = parsedExtTs > 0 ? parsedExtTs : Math.floor(Date.now() / 1000);
           q[sym].extSrc = "nasdaq";
         } catch (_) {}
       });
     }
+    // v4.59：若 Yahoo 與 Nasdaq 皆無有效新鮮盤外價，明確回傳 extPrice: 0 通知前端清除瀏覽器快取的舊盤後價
+    usEquitySyms.forEach((s) => {
+      if (q[s] && (!q[s].extPrice || q[s].extPrice <= 0)) {
+        q[s].extPrice = 0;
+        q[s].extLabel = "";
+        q[s].extTs = 0;
+        q[s].extSrc = "";
+      }
+    });
   }
 
   // 富果單次補查備援：若富果某檔（含 ^TWII 或 TXF1!）逾時、429 或無期權權限，僅對缺漏標的補查一次鉅亨網
@@ -2919,7 +2992,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.56",
+      service: "每日股市&ETF Cloudflare Worker v4.59",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -4022,7 +4095,9 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
     const q = quotes[sym];
     if (!q || typeof q.price !== "number" || q.price <= 0) return;
     const isUsLike = s.market === "US" || /-USD$/.test(sym);
-    const useExt = isUsLike && !mf.isUsRegularOpen && typeof q.extPrice === "number" && q.extPrice > 0;
+    const extFreshVsReg = !(Number(q.extTs) > 0 && Number(q.mktTs) > 0 && Number(q.extTs) < Number(q.mktTs) - 60);
+    const extRecentForAlert = !(Number(q.extTs) > 0 && (Math.floor(nowMs / 1000) - Number(q.extTs)) > 3600);
+    const useExt = isUsLike && !mf.isUsRegularOpen && typeof q.extPrice === "number" && q.extPrice > 0 && extFreshVsReg && extRecentForAlert;
     const activePrice = useExt ? q.extPrice : q.price;
     const activePct = useExt && typeof q.extPct === "number" ? q.extPct : Number(q.pct);
     const tag = useExt ? "（" + (q.extLabel || "盤後") + "）" : "";

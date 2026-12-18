@@ -920,6 +920,72 @@ function _resolveHaTxfUrl(env) {
   return _resolveHaEntityUrl(env, "sensor.taifex_txf");
 }
 
+async function _fetchHaEtfIopv(env, isTwOpen) {
+  const haCfg = _resolveHaEntityUrl(env, "sensor.twse_etf_iopv");
+  if (!haCfg) return null;
+  try {
+    const res = await _fetchSafe(
+      haCfg.url,
+      { headers: { Authorization: "Bearer " + haCfg.token, Accept: "application/json", "User-Agent": BASE_HEADERS["User-Agent"] } },
+      2200
+    );
+    if (!res || !res.ok || !res.text) return null;
+    const hd = JSON.parse(res.text);
+    const attr = (hd && hd.attributes && typeof hd.attributes === "object") ? hd.attributes : {};
+    const rawMap = attr.map;
+    if (!rawMap || typeof rawMap !== "object") return null;
+    if (isTwOpen) {
+      let updMs = Number(attr.updatedAt || 0);
+      if (!(updMs > 1e12) && hd && hd.last_updated) {
+        const parsedLu = Date.parse(hd.last_updated);
+        if (!isNaN(parsedLu)) updMs = parsedLu;
+      }
+      if (updMs > 0 && (Date.now() - updMs) > 900000) return null;
+    }
+    const out = {};
+    for (const [code, pair] of Object.entries(rawMap)) {
+      if (Array.isArray(pair) && Number(pair[0]) > 0) {
+        out[code] = { estNav: +Number(pair[0]).toFixed(2), premPct: isNaN(Number(pair[1])) ? 0 : +Number(pair[1]).toFixed(2) };
+      }
+    }
+    if (Object.keys(out).length) {
+      _memSet("twse:etf_iopv", out, isTwOpen ? 30 : 300);
+      return out;
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function _fetchHaChips(env) {
+  const cached = _memGet("ha:chips_pull");
+  if (cached) return cached;
+  const haCfg = _resolveHaEntityUrl(env, "sensor.twse_chips");
+  if (!haCfg) return null;
+  try {
+    const res = await _fetchSafe(
+      haCfg.url,
+      { headers: { Authorization: "Bearer " + haCfg.token, Accept: "application/json", "User-Agent": BASE_HEADERS["User-Agent"] } },
+      2200
+    );
+    if (!res || !res.ok || !res.text) return null;
+    const hd = JSON.parse(res.text);
+    const attr = (hd && hd.attributes && typeof hd.attributes === "object") ? hd.attributes : {};
+    const out = {};
+    if (typeof attr.instForeign === "number" && !isNaN(attr.instForeign)) out.instForeign = +attr.instForeign.toFixed(2);
+    if (typeof attr.instTrust === "number" && !isNaN(attr.instTrust)) out.instTrust = +attr.instTrust.toFixed(2);
+    if (typeof attr.instDealer === "number" && !isNaN(attr.instDealer)) out.instDealer = +attr.instDealer.toFixed(2);
+    if (attr.instDate) out.instDate = String(attr.instDate);
+    if (typeof attr.foreignOiNet === "number" && !isNaN(attr.foreignOiNet)) out.foreignOiNet = Math.round(attr.foreignOiNet);
+    if (typeof attr.foreignOiChange === "number" && !isNaN(attr.foreignOiChange)) out.foreignOiChange = Math.round(attr.foreignOiChange);
+    if (attr.foreignOiDate) out.foreignOiDate = String(attr.foreignOiDate);
+    if (Object.keys(out).length) {
+      _memSet("ha:chips_pull", out, 300);
+      return out;
+    }
+  } catch (_) {}
+  return null;
+}
+
 async function _handleQuotesAndFull(params, mode, ctx, env) {
   const tw = String(params.get("tw") || "")
     .split(",")
@@ -2210,9 +2276,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
-  // v4.39：將即時/收盤預估淨值 (IOPV/NAV) 與折溢價幅度附加到台股 ETF 報價上（涵蓋自選、ETF 圖鑑與全量模式）
+  // v4.39/v4.62：將即時/收盤預估淨值 (IOPV/NAV) 與折溢價幅度附加到台股 ETF 報價上；若證交所直連失敗則自動改拉 HA 家用 IP 中繼
   if ((lane === "watchlist" || lane === "etf" || mode === "full") && tw.some((s) => /^00/.test(s))) {
-    const iopvMap = _memGet("twse:etf_iopv");
+    let iopvMap = _memGet("twse:etf_iopv");
+    if (!iopvMap) iopvMap = await _fetchHaEtfIopv(env, mf.isTwOpen);
     if (iopvMap) {
       tw.forEach((s) => {
         if (/^00/.test(s) && q[s] && q[s].price > 0 && iopvMap[s] && iopvMap[s].estNav > 0) {
@@ -2597,6 +2664,24 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           chips.foreignOiNet = oiCands[0].net;
           chips.foreignOiChange = oiCands[0].chg;
           chips.foreignOiSource = oiCands[0].src;
+        }
+        // v4.62：若證交所三大法人或期交所外資未平倉直連被限流，自動由 HA 台灣家用 IP 感測器 sensor.twse_chips 補齊
+        if (chips.instForeign === undefined || chips.foreignOiNet === undefined) {
+          const haChips = await _fetchHaChips(env);
+          if (haChips) {
+            if (chips.instForeign === undefined && typeof haChips.instForeign === "number") {
+              chips.instForeign = haChips.instForeign;
+              if (typeof haChips.instTrust === "number") chips.instTrust = haChips.instTrust;
+              if (typeof haChips.instDealer === "number") chips.instDealer = haChips.instDealer;
+              if (haChips.instDate) chips.instDate = haChips.instDate;
+              chips.instSource = "twse_ha";
+            }
+            if (chips.foreignOiNet === undefined && typeof haChips.foreignOiNet === "number") {
+              chips.foreignOiNet = haChips.foreignOiNet;
+              chips.foreignOiChange = typeof haChips.foreignOiChange === "number" ? haChips.foreignOiChange : 0;
+              chips.foreignOiSource = "taifex_ha";
+            }
+          }
         }
         // v4.11：精算小台(MTX)與微台(TMF)散戶多空比（各資料源獨立 try/catch + FinMind 法人/日成交雙源為主 + 期交所 OpenAPI）
         let oaArr2 = [], futDailyArr = [];
@@ -3053,7 +3138,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.61",
+      service: "每日股市&ETF Cloudflare Worker v4.62",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3260,6 +3345,7 @@ async function _handleGet(request, env, ctx) {
         } catch (_) {}
       }
     }
+    if (!iopvMap) iopvMap = await _fetchHaEtfIopv(env, false);
     const etfInfo = (iopvMap && iopvMap[dCode]) ? iopvMap[dCode] : null;
 
     // 3. 近 10 個交易日三大法人真實買賣超（上市：TWSE T86 selectType=0099P；上櫃：TPEx dailyTrade sect=EE）

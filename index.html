@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.67</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.68</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2068,7 +2068,7 @@
         }
         if (j && j.ok) {
           if (j.signal) { _macroSignalData = j.signal; renderMacroSignalCard(j.signal); }
-          if (typeof showToast === "function") showToast("已發送大盤三態預警快報推播");
+          if (typeof showToast === "function") showToast("已發送正2 買賣燈號推播");
         } else {
           if (typeof showToast === "function") showToast("推播未送出：" + ((j && j.error) || "請先設定推播通道"));
         }
@@ -2076,6 +2076,9 @@
         if (typeof showToast === "function") showToast("推播發送失敗，請稍後再試");
       }
     }
+    window.loadMacroSignal = loadMacroSignal;
+    window.renderMacroSignalCard = renderMacroSignalCard;
+    window.sendTestMacroSignalPush = sendTestMacroSignalPush;
 
     function renderChips() {
       const c = getCurrentDay().chips;
@@ -6783,7 +6786,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.67',
+          version: 'v18.68',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

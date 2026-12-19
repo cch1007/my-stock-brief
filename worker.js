@@ -3180,7 +3180,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.67",
+      service: "每日股市&ETF Cloudflare Worker v4.68",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -4164,6 +4164,11 @@ async function _handlePost(request, env, ctx) {
       const surgePct = (Number.isFinite(surgeRaw) && surgeRaw >= 0 && surgeRaw <= 50) ? +surgeRaw.toFixed(1) : 0;
       const priceAlert = body.priceAlert !== undefined ? Boolean(body.priceAlert) : Boolean(existingCfg.priceAlert);
       const chuAlert = body.chuAlert !== undefined ? Boolean(body.chuAlert) : Boolean(existingCfg.chuAlert);
+      const macroSignalAlert = body.macroSignalAlert !== undefined ? Boolean(body.macroSignalAlert) : Boolean(existingCfg.macroSignalAlert);
+      const validMacroFreqs = new Set(["switch_only", "daily", "repeat"]);
+      const macroSignalFreq = validMacroFreqs.has(String(body.macroSignalFreq || ""))
+        ? String(body.macroSignalFreq)
+        : (validMacroFreqs.has(String(existingCfg.macroSignalFreq || "")) ? String(existingCfg.macroSignalFreq) : "switch_only");
       const dailyReport = body.dailyReport !== undefined ? Boolean(body.dailyReport) : Boolean(existingCfg.dailyReport);
       const econAlert = body.econAlert !== undefined ? Boolean(body.econAlert) : Boolean(existingCfg.econAlert);
       const techKd60m = body.techKd60m !== undefined ? Boolean(body.techKd60m) : Boolean(existingCfg.techKd60m);
@@ -4188,11 +4193,11 @@ async function _handlePost(request, env, ctx) {
       }
       await env.STOCK_KV.put("v11_alert_cfg", JSON.stringify({
         discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
-        cooldownMin, surgePct, priceAlert, chuAlert, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, priceAlert, chuAlert, macroSignalAlert, macroSignalFreq, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
       }));
       return _jsonResponse({
         ok: true, hasDiscord: !!dw, hasTelegram: !!(tt && tc),
-        cooldownMin, surgePct, priceAlert, chuAlert, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, priceAlert, chuAlert, macroSignalAlert, macroSignalFreq, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
       });
     }
 
@@ -4229,6 +4234,8 @@ async function _handlePost(request, env, ctx) {
         surgePct: cfg.surgePct !== undefined ? Number(cfg.surgePct) : 0,
         priceAlert: Boolean(cfg.priceAlert),
         chuAlert: Boolean(cfg.chuAlert),
+        macroSignalAlert: Boolean(cfg.macroSignalAlert),
+        macroSignalFreq: ["switch_only", "daily", "repeat"].includes(String(cfg.macroSignalFreq || "")) ? String(cfg.macroSignalFreq) : "switch_only",
         dailyReport: Boolean(cfg.dailyReport),
         econAlert: Boolean(cfg.econAlert),
         techKd60m: Boolean(cfg.techKd60m),
@@ -5380,13 +5387,52 @@ function _formatMacroSignalPushMessage(sig, isTransition) {
 
 async function _checkMacroSignalAlert(env, ctx) {
   if (!env || !env.STOCK_KV) return;
+  const cfgRaw = await env.STOCK_KV.get("v11_alert_cfg");
+  if (!cfgRaw) return;
+  let cfg = null;
+  try { cfg = JSON.parse(cfgRaw); } catch (_) { return; }
+  // 嚴格遵守預設全關原則：僅使用者明確勾選 macroSignalAlert 時才推播
+  if (!cfg || !cfg.macroSignalAlert) return;
+  if (!(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
+
+  const freq = ["switch_only", "daily", "repeat"].includes(String(cfg.macroSignalFreq || ""))
+    ? String(cfg.macroSignalFreq)
+    : "switch_only";
+
   const nowTw = new Date(Date.now() + 8 * 3600000);
   const dow = nowTw.getUTCDay();
   const twMin = nowTw.getUTCHours() * 60 + nowTw.getUTCMinutes();
   const ymd = _fmtYmdUtc(nowTw);
-  // 台股交易日 15:40–17:59（法人與期貨籌碼收齊後）每日自動巡檢一次
-  if (dow === 0 || dow === 6 || TW_HOLIDAYS[ymd] || twMin < 940 || twMin > 1079) return;
+  if (dow === 0 || dow === 6 || TW_HOLIDAYS[ymd]) return;
 
+  if (freq === "repeat") {
+    // 盤中＋盤後（09:05–18:00）依冷卻時間重複提醒，每日上限 6 次
+    if (twMin < 545 || twMin > 1080) return;
+    const cdMs = Math.max(15, Number(cfg.cooldownMin) || 60) * 60000;
+    let meta = { date: ymd, count: 0, lastSentTs: 0 };
+    try {
+      const mRaw = await env.STOCK_KV.get("v18_macro_signal_repeat_meta");
+      if (mRaw) {
+        const parsed = JSON.parse(mRaw);
+        if (parsed && parsed.date === ymd) meta = parsed;
+      }
+    } catch (_) {}
+    if (meta.count >= 6 || (Date.now() - Number(meta.lastSentTs || 0)) < cdMs) return;
+
+    const sig = await _computeMacroSignal3State(env, true);
+    if (!sig || !sig.ok) return;
+    const msg = _formatMacroSignalPushMessage(sig, Boolean(sig.stateChanged));
+    const sent = await _sendPushNotification(cfg, msg);
+    if (sent.some((x) => x.ok)) {
+      meta.count = (meta.count || 0) + 1;
+      meta.lastSentTs = Date.now();
+      await env.STOCK_KV.put("v18_macro_signal_repeat_meta", JSON.stringify(meta), { expirationTtl: 172800 });
+    }
+    return;
+  }
+
+  // switch_only / daily：台股交易日 15:40–17:59（籌碼收齊後）自動巡檢一次
+  if (twMin < 940 || twMin > 1079) return;
   const checkedDate = await env.STOCK_KV.get("v18_macro_signal_checked_date");
   if (checkedDate === ymd) return;
 
@@ -5394,15 +5440,8 @@ async function _checkMacroSignalAlert(env, ctx) {
   if (!sig || !sig.ok) return;
   await env.STOCK_KV.put("v18_macro_signal_checked_date", ymd, { expirationTtl: 172800 });
 
-  if (!sig.stateChanged) return;
-
-  const cfgRaw = await env.STOCK_KV.get("v11_alert_cfg");
-  if (!cfgRaw) return;
-  let cfg = null;
-  try { cfg = JSON.parse(cfgRaw); } catch (_) { return; }
-  if (!cfg || !(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
-
-  const msg = _formatMacroSignalPushMessage(sig, true);
+  if (freq === "switch_only" && !sig.stateChanged) return;
+  const msg = _formatMacroSignalPushMessage(sig, Boolean(sig.stateChanged));
   await _sendPushNotification(cfg, msg);
 }
 

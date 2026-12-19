@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.65</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.66</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1910,7 +1910,7 @@
       const sc = Number(d.score || 0);
       const pct = Math.max(0, Math.min(100, (sc + 100) / 2));
       const barColor = sc >= 30 ? "bg-red-500" : sc <= -30 ? "bg-emerald-500" : "bg-amber-500";
-      const isPro = (typeof IS_PRO_MODE !== "undefined" && IS_PRO_MODE);
+      const isPro = !(typeof isGuestMode !== "undefined" && isGuestMode);
       const factors = Array.isArray(d.factors) ? d.factors : [];
 
       const lightBoxCls = isBuy
@@ -2021,11 +2021,12 @@
       _macroSignalLoading = true;
       renderMacroSignalCard(null);
       try {
-        const baseUrl = (typeof getApiBaseUrl === "function" ? getApiBaseUrl() : (typeof DEFAULT_CLOUD_API_URL !== "undefined" ? DEFAULT_CLOUD_API_URL : ""));
-        if (!baseUrl) return;
-        const url = baseUrl + (baseUrl.includes("?") ? "&" : "?") + "mode=macro_signal" + (forceRefresh ? "&refresh=1" : "");
-        const resp = await fetch(url);
-        const json = await resp.json();
+        const baseUrl = (typeof gasBridgeUrl === "string" && gasBridgeUrl.trim()) ? gasBridgeUrl.trim() : "https://my-stock-api.cch1007.workers.dev";
+        const sep = baseUrl.includes("?") ? "&" : "?";
+        const url = `${baseUrl}${sep}mode=macro_signal${forceRefresh ? "&refresh=1" : ""}`;
+        const json = (typeof fetchJsonWithTimeout === "function")
+          ? await fetchJsonWithTimeout(url, 12000)
+          : await (await fetch(url)).json();
         if (json && json.ok) {
           _macroSignalData = json;
           try { localStorage.setItem("v18_macro_signal_planb_local", JSON.stringify({ ...json, _savedAt: Date.now() })); } catch (_) {}
@@ -2040,15 +2041,20 @@
 
     async function sendTestMacroSignalPush() {
       try {
-        const baseUrl = (typeof getApiBaseUrl === "function" ? getApiBaseUrl() : "");
-        const key = (typeof getApiKey === "function" ? getApiKey() : "");
-        if (!baseUrl) return;
-        const resp = await fetch(baseUrl + (baseUrl.includes("?") ? "&" : "?") + "mode=test_macro_signal", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...(key ? { "X-API-Key": key } : {}) },
-          body: JSON.stringify({ mode: "test_macro_signal" })
-        });
-        const j = await resp.json();
+        const baseUrl = (typeof gasBridgeUrl === "string" && gasBridgeUrl.trim()) ? gasBridgeUrl.trim() : "https://my-stock-api.cch1007.workers.dev";
+        const sk = (typeof syncKey === "string" && syncKey.trim()) ? syncKey.trim() : (localStorage.getItem("stock_brief_sync_key") || localStorage.getItem("cloud_sync_key") || "").trim();
+        let j = null;
+        if (typeof postToGas === "function" && sk) {
+          j = await postToGas({ mode: "test_macro_signal", syncKey: sk });
+        } else {
+          const sep = baseUrl.includes("?") ? "&" : "?";
+          const resp = await fetch(`${baseUrl}${sep}mode=test_macro_signal`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mode: "test_macro_signal", syncKey: sk })
+          });
+          j = await resp.json();
+        }
         if (j && j.ok) {
           if (j.signal) { _macroSignalData = j.signal; renderMacroSignalCard(j.signal); }
           if (typeof showToast === "function") showToast("已發送大盤三態預警快報推播");
@@ -6766,7 +6772,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.65',
+          version: 'v18.66',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

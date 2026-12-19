@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.63</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.65</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -180,6 +180,7 @@
       <div id="sec-indices" class="scroll-anchor">
     <!-- ========== 置頂看板：台灣加權・韓國KOSPI・台指期近月 ========== -->
     <section aria-label="台韓大盤與台指期即時指數">
+      <div id="home-macro-light-pill" class="mb-2.5 px-1.5 md:px-0"></div>
       <div id="market-indices-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 px-1.5 md:px-0"></div>
     </section>
 
@@ -423,6 +424,7 @@
 
       <!-- 6 因子多空總評 -->
       <div id="market-signal-bar" class="mb-3.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700"></div>
+      <div id="macro-signal-card" class="mb-3.5 p-3.5 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 shadow-sm"></div>
 
       <!-- 籌碼與總經 6 格卡片 -->
       <div id="chips-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4"></div>
@@ -1536,6 +1538,7 @@
     // ========== 渲染置頂大盤指數（手機雙欄報價磚｜電腦三欄寬版） ==========
     let _lastIndicesHtml = "";
     function renderMarketIndices() {
+      if (typeof loadMacroSignal === "function") loadMacroSignal(false);
       const grid = document.getElementById("market-indices-grid");
       const order = ["twii", "txf", "ks11", "btc"];
       const sorted = [...marketIndices].sort((a, b) => {
@@ -1891,6 +1894,172 @@
     }
 
     // ========== 渲染籌碼與總經看板 ＋ 趨勢圖 ==========
+    let _macroSignalLoading = false;
+    let _macroSignalData = null;
+
+    function renderMacroSignalCard(d) {
+      const box = document.getElementById("macro-signal-card");
+      const homePill = document.getElementById("home-macro-light-pill");
+      if (!d || !d.ok) {
+        if (box) {
+          box.innerHTML = `<div class="flex items-center justify-between text-xs text-slate-500"><span>正2 預警買賣燈號（方案 B：100% 正2 / 0% 現金）載入中...</span><button type="button" onclick="loadMacroSignal(true)" class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold">重試</button></div>`;
+        }
+        return;
+      }
+      const isBuy = d.state === "BUY";
+      const sc = Number(d.score || 0);
+      const pct = Math.max(0, Math.min(100, (sc + 100) / 2));
+      const barColor = sc >= 30 ? "bg-red-500" : sc <= -30 ? "bg-emerald-500" : "bg-amber-500";
+      const isPro = (typeof IS_PRO_MODE !== "undefined" && IS_PRO_MODE);
+      const factors = Array.isArray(d.factors) ? d.factors : [];
+
+      const lightBoxCls = isBuy
+        ? "bg-red-50 dark:bg-red-950/50 border-red-300 dark:border-red-800 text-red-800 dark:text-red-200"
+        : "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200";
+      const dotCls = isBuy
+        ? "bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.85)]"
+        : "bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.85)]";
+      const lightActionText = isBuy ? "建議買進／續抱正2 (100%)" : "建議賣出／空手避險 (0% 現金)";
+
+      // 1. 首頁頂部精簡版「建議買進／賣出燈號條」（點擊直達完整 8 因子明細）
+      if (homePill) {
+        homePill.innerHTML = `
+          <button type="button" onclick="const el=document.getElementById('macro-signal-card'); if(el){ el.scrollIntoView({behavior:'smooth', block:'center'}); }"
+            class="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border ${lightBoxCls} transition hover:opacity-95 text-left">
+            <div class="flex items-center gap-2.5">
+              <span class="relative flex h-3.5 w-3.5 shrink-0">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 ${isBuy ? "bg-red-400" : "bg-emerald-400"}"></span>
+                <span class="relative inline-flex rounded-full h-3.5 w-3.5 ${dotCls}"></span>
+              </span>
+              <span class="text-xs sm:text-sm font-black tracking-tight">正2 訊號燈：${escapeHtml(d.actionTag || lightActionText)}</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs font-bold tabular-nums">
+              <span class="px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/70 border border-current/20">分數 ${sc > 0 ? "+" : ""}${sc}</span>
+              <span class="text-[11px] opacity-80">看 8 因子明細 ›</span>
+            </div>
+          </button>
+        `;
+      }
+
+      // 2. 完整大盤／正2 預警燈號卡片
+      if (!box) return;
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">正2 專屬預警燈號（方案 B：100% 正2 / 0% 現金）</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="loadMacroSignal(true)" title="重新計算最新8因子" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">更新</button>
+            ${isPro ? `<button type="button" onclick="sendTestMacroSignalPush()" title="發送目前燈號至 Telegram / Discord" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 hover:bg-sky-200 dark:hover:bg-sky-900">推播</button>` : ""}
+          </div>
+        </div>
+        <div id="macro-signal-light" class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${lightBoxCls} mb-2.5">
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700">
+              <span class="h-3.5 w-3.5 rounded-full ${isBuy ? "bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.95)]" : "bg-red-950/60 opacity-30"}" title="買進燈"></span>
+              <span class="h-3.5 w-3.5 rounded-full ${!isBuy ? "bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.95)]" : "bg-emerald-950/60 opacity-30"}" title="賣出燈"></span>
+            </div>
+            <div>
+              <div class="text-sm sm:text-base font-black leading-tight">${escapeHtml(d.actionTag || lightActionText)}</div>
+              <div class="text-xs font-semibold opacity-90 mt-0.5">建議倉位：${escapeHtml(d.allocationHint || "")}</div>
+            </div>
+          </div>
+          <div class="text-right tabular-nums">
+            <div class="text-xl font-black">${sc > 0 ? "+" : ""}${sc} 分</div>
+            <div class="text-[10px] opacity-80">資料日 ${escapeHtml(d.dataDate || "--")}</div>
+          </div>
+        </div>
+        <div class="relative h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden mb-1">
+          <div class="absolute inset-y-0 left-0 ${barColor} transition-all duration-300" style="width:${pct}%"></div>
+          <div class="absolute inset-y-0 w-0.5 bg-emerald-600/80" style="left:35%" title="賣出空手門檻 -30"></div>
+          <div class="absolute inset-y-0 w-0.5 bg-red-600/80" style="left:65%" title="買進滿倉門檻 +30"></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-slate-400 tabular-nums mb-2.5">
+          <span>-100</span><span>-30 賣出空手</span><span>0</span><span>+30 買進正2</span><span>+100</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2">
+          ${factors.map((f) => {
+            const cCls = f.pts > 0
+              ? "bg-red-50/80 dark:bg-red-950/40 border-red-200 dark:border-red-900/70 text-red-700 dark:text-red-300"
+              : f.pts < 0
+                ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/70 text-emerald-700 dark:text-emerald-300"
+                : "bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300";
+            return `<div class="px-2 py-1.5 rounded-lg border text-[11px] ${cCls}">
+              <div class="flex items-center justify-between font-bold"><span>${escapeHtml(f.label)}</span><span class="tabular-nums">${f.pts > 0 ? "+" : ""}${f.pts}</span></div>
+              <div class="text-[10px] opacity-85 truncate mt-0.5" title="${escapeHtml(f.val + "｜" + f.desc)}">${escapeHtml(f.desc)}</div>
+            </div>`;
+          }).join("")}
+        </div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+          💡 ${escapeHtml(d.nextTriggerHint || "")}
+        </div>
+      `;
+    }
+
+    async function loadMacroSignal(forceRefresh = false) {
+      const box = document.getElementById("macro-signal-card");
+      const homePill = document.getElementById("home-macro-light-pill");
+      if (!box && !homePill) return;
+      if (!forceRefresh && _macroSignalData) {
+        renderMacroSignalCard(_macroSignalData);
+        return;
+      }
+      if (!forceRefresh) {
+        try {
+          const raw = localStorage.getItem("v18_macro_signal_planb_local");
+          if (raw) {
+            const c = JSON.parse(raw);
+            if (c && c.ok && c._savedAt && (Date.now() - c._savedAt) < 1800 * 1000) {
+              _macroSignalData = c;
+              renderMacroSignalCard(c);
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+      if (_macroSignalLoading) return;
+      _macroSignalLoading = true;
+      renderMacroSignalCard(null);
+      try {
+        const baseUrl = (typeof getApiBaseUrl === "function" ? getApiBaseUrl() : (typeof DEFAULT_CLOUD_API_URL !== "undefined" ? DEFAULT_CLOUD_API_URL : ""));
+        if (!baseUrl) return;
+        const url = baseUrl + (baseUrl.includes("?") ? "&" : "?") + "mode=macro_signal" + (forceRefresh ? "&refresh=1" : "");
+        const resp = await fetch(url);
+        const json = await resp.json();
+        if (json && json.ok) {
+          _macroSignalData = json;
+          try { localStorage.setItem("v18_macro_signal_planb_local", JSON.stringify({ ...json, _savedAt: Date.now() })); } catch (_) {}
+          renderMacroSignalCard(json);
+        }
+      } catch (_) {
+        renderMacroSignalCard(null);
+      } finally {
+        _macroSignalLoading = false;
+      }
+    }
+
+    async function sendTestMacroSignalPush() {
+      try {
+        const baseUrl = (typeof getApiBaseUrl === "function" ? getApiBaseUrl() : "");
+        const key = (typeof getApiKey === "function" ? getApiKey() : "");
+        if (!baseUrl) return;
+        const resp = await fetch(baseUrl + (baseUrl.includes("?") ? "&" : "?") + "mode=test_macro_signal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(key ? { "X-API-Key": key } : {}) },
+          body: JSON.stringify({ mode: "test_macro_signal" })
+        });
+        const j = await resp.json();
+        if (j && j.ok) {
+          if (j.signal) { _macroSignalData = j.signal; renderMacroSignalCard(j.signal); }
+          if (typeof showToast === "function") showToast("已發送大盤三態預警快報推播");
+        } else {
+          if (typeof showToast === "function") showToast("推播未送出：" + ((j && j.error) || "請先設定推播通道"));
+        }
+      } catch (_) {
+        if (typeof showToast === "function") showToast("推播發送失敗，請稍後再試");
+      }
+    }
+
     function renderChips() {
       const c = getCurrentDay().chips;
       const hasTodayInst = typeof c.instForeign === "number" || typeof c.instTrust === "number" || typeof c.instDealer === "number";
@@ -1931,6 +2100,7 @@
       `;
 
       const sgn = (v) => (v > 0 ? "+" : "");
+      if (typeof loadMacroSignal === "function") loadMacroSignal(false);
       document.getElementById("chips-cards-grid").innerHTML = `
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 md:p-4">
           <div class="flex items-center justify-between gap-2 text-sm font-semibold text-slate-500"><span>三大法人買賣超</span>${!hasTodayInst ? (hasInst ? `<span class="text-[11px] font-medium text-amber-600 dark:text-amber-400 tabular-nums">前日 ${escapeHtml(instDateShort)}（今日待公布）</span>` : '<span class="text-[11px] font-medium text-slate-400">未公布</span>') : ''}</div>
@@ -6596,7 +6766,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.63',
+          version: 'v18.65',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

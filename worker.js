@@ -3180,7 +3180,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.65",
+      service: "每日股市&ETF Cloudflare Worker v4.67",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3666,6 +3666,13 @@ async function _handleGet(request, env, ctx) {
       return _jsonResponse({ ok: true, date: snap.date, updated: snap.updated, count: snap.count, hot150Count: (snap.hot150 || []).length });
     }
     return _jsonResponse(snap);
+  }
+
+  // Mode: macro_signal (v4.66) -> 大盤三態預警訊號（短逃＋60日恐慌見底正2加速）
+  if (mode === "macro_signal") {
+    const forceRef = params.get("refresh") === "1" || bypassCache;
+    const sigRes = await _computeMacroSignal3State(env, forceRef);
+    return _jsonResponse(sigRes);
   }
 
   // Mode: warm_targets (v4.64) -> 供 HA 每日 21:00 預載：自選股(日/週/月K) + 台股前150熱門股(日K) + 全市場ETF詳情
@@ -4260,6 +4267,16 @@ async function _handlePost(request, env, ctx) {
       const resC = await _sendPushNotification(cfgC, msgC);
       if (!resC.length) return _jsonResponse({ ok: false, error: "no_channel_configured" });
       return _jsonResponse({ ok: resC.some((x) => x.ok), results: resC, buyCount: scanC.buySignals.length, scannedCount: scanC.scannedCount });
+    }
+
+    if (mode === "test_macro_signal") {
+      const cfgRawM = await env.STOCK_KV.get("v11_alert_cfg");
+      const cfgM = cfgRawM ? JSON.parse(cfgRawM) : {};
+      const sigM = await _computeMacroSignal3State(env, true);
+      const msgM = _formatMacroSignalPushMessage(sigM, false);
+      const resM = await _sendPushNotification(cfgM, msgM);
+      if (!resM.length) return _jsonResponse({ ok: false, error: "no_channel_configured" });
+      return _jsonResponse({ ok: resM.some((x) => x.ok), results: resM, signal: sigM });
     }
 
     return _jsonResponse({ ok: false, error: "unknown_mode" });
@@ -5018,6 +5035,377 @@ async function _checkKd60mAlerts(env, ctx) {
   }
 }
 
+// ==================== 大盤三態預警訊號引擎 v4.66（短逃＋60日恐慌見底正2加速） ====================
+
+function _msSma(arr, n) {
+  if (!arr || arr.length < n) return null;
+  let s = 0;
+  for (let i = arr.length - n; i < arr.length; i++) s += arr[i];
+  return s / n;
+}
+
+async function _fetchMacroYahooSeries(sym) {
+  const urls = [
+    `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=6mo&interval=1d`,
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=6mo&interval=1d`
+  ];
+  for (const url of urls) {
+    try {
+      const r = await _fetchSafe(url, { headers: { "User-Agent": "Mozilla/5.0" } }, 9000);
+      if (!r.ok || !r.text) continue;
+      const j = JSON.parse(r.text);
+      const res = j && j.chart && j.chart.result && j.chart.result[0];
+      if (!res || !res.timestamp || !res.indicators || !res.indicators.quote || !res.indicators.quote[0]) continue;
+      const ts = res.timestamp;
+      const cl = res.indicators.quote[0].close || [];
+      const out = [];
+      for (let i = 0; i < ts.length; i++) {
+        const v = cl[i];
+        if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+          const d = new Date(ts[i] * 1000).toISOString().slice(0, 10);
+          out.push({ date: d, close: v });
+        }
+      }
+      if (out.length >= 20) return out;
+    } catch (_) {}
+  }
+  return [];
+}
+
+async function _fetchMacroFinMind(dataset, dataId, startDate) {
+  try {
+    const qs = new URLSearchParams({ dataset, start_date: startDate });
+    if (dataId) qs.set("data_id", dataId);
+    const url = "https://api.finmindtrade.com/api/v4/data?" + qs.toString();
+    const r = await _fetchSafe(url, { headers: { "Accept": "application/json" } }, 9000);
+    if (!r.ok || !r.text) return [];
+    const j = JSON.parse(r.text);
+    return Array.isArray(j && j.data) ? j.data : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function _evaluateMacroScoreAndState(inputs, prevState) {
+  const factors = [];
+  let score = 0;
+
+  // 1. 台股中期趨勢 (TWII vs 60MA: +/-15)
+  const twTrendPts = (inputs.tw != null && inputs.twMa60 != null) ? (inputs.tw > inputs.twMa60 ? 15 : -15) : 0;
+  score += twTrendPts;
+  factors.push({
+    key: "tw_trend", label: "加權季線", pts: twTrendPts,
+    val: inputs.tw != null ? `${Math.round(inputs.tw).toLocaleString()} (季線 ${inputs.twMa60 != null ? Math.round(inputs.twMa60).toLocaleString() : "--"})` : "--",
+    desc: twTrendPts > 0 ? "站上季線" : twTrendPts < 0 ? "跌破季線" : "資料不足"
+  });
+
+  // 2. 費半領先確認 (SOX vs 60MA: +/-15)
+  const soxTrendPts = (inputs.sox != null && inputs.soxMa60 != null) ? (inputs.sox > inputs.soxMa60 ? 15 : -15) : 0;
+  score += soxTrendPts;
+  factors.push({
+    key: "sox_trend", label: "費半季線", pts: soxTrendPts,
+    val: inputs.sox != null ? `${inputs.sox.toFixed(0)} (季線 ${inputs.soxMa60 != null ? inputs.soxMa60.toFixed(0) : "--"})` : "--",
+    desc: soxTrendPts > 0 ? "半導體多頭" : soxTrendPts < 0 ? "半導體轉弱" : "資料不足"
+  });
+
+  // 3. VIX 恐慌與反轉 (+30 / -25 / +10 / 0)
+  const vixStress = inputs.vix != null && inputs.vixMa20 != null && inputs.vix > 22 && inputs.vix > inputs.vixMa20 * 1.12;
+  const vixBottom = inputs.vix != null && inputs.vixHi5 != null && inputs.vixHi5 > 25 && inputs.vix < inputs.vixHi5 * 0.90;
+  const vixPts = vixBottom ? 30 : (vixStress ? -25 : (inputs.vix != null && inputs.vix < 18 ? 10 : 0));
+  score += vixPts;
+  factors.push({
+    key: "vix_regime", label: "VIX恐慌", pts: vixPts,
+    val: inputs.vix != null ? `${inputs.vix.toFixed(2)} (5日高 ${inputs.vixHi5 != null ? inputs.vixHi5.toFixed(2) : "--"})` : "--",
+    desc: vixBottom ? "恐慌見底反轉" : vixStress ? "風險急升警戒" : (vixPts > 0 ? "平穩低波動" : "中性觀望")
+  });
+
+  // 4. 匯率資金流 (USDTWD vs 20MA: +/-10)
+  const fxPts = (inputs.fx != null && inputs.fxMa20 != null) ? (inputs.fx < inputs.fxMa20 ? 10 : -10) : 0;
+  score += fxPts;
+  factors.push({
+    key: "fx_flow", label: "台幣匯率", pts: fxPts,
+    val: inputs.fx != null ? `${inputs.fx.toFixed(2)} (月線 ${inputs.fxMa20 != null ? inputs.fxMa20.toFixed(2) : "--"})` : "--",
+    desc: fxPts > 0 ? "台幣偏升(匯入)" : fxPts < 0 ? "台幣偏貶(流出)" : "資料不足"
+  });
+
+  // 5. 比特幣流動性 (BTC vs 60MA & 20d ret: +10 / -10 / 0)
+  let btcPts = 0;
+  if (inputs.btc != null && inputs.btcMa60 != null) {
+    if (inputs.btc > inputs.btcMa60) btcPts = 10;
+    else if (inputs.btcR20 != null && inputs.btcR20 < -0.10) btcPts = -10;
+  }
+  score += btcPts;
+  factors.push({
+    key: "btc_risk", label: "BTC流動性", pts: btcPts,
+    val: inputs.btc != null ? `$${Math.round(inputs.btc).toLocaleString()} (20日 ${inputs.btcR20 != null ? (inputs.btcR20 * 100).toFixed(1) + "%" : "--"})` : "--",
+    desc: btcPts > 0 ? "風險偏好佳" : btcPts < 0 ? "流動性收縮" : "低檔盤整"
+  });
+
+  // 6. 外資現貨力道 (+12 / -12 / 0)
+  let instPts = 0;
+  if (inputs.instF5 != null) {
+    if ((inputs.instF1 != null && inputs.instF1 > 300) || inputs.instF5 > 400) instPts = 12;
+    else if (inputs.instF5 < -600) instPts = -12;
+  }
+  score += instPts;
+  factors.push({
+    key: "inst_cash", label: "外資現貨", pts: instPts,
+    val: inputs.instF5 != null ? `近5日 ${inputs.instF5 >= 0 ? "+" : ""}${Math.round(inputs.instF5)}億` : "待公布",
+    desc: instPts > 0 ? "大舉回補" : instPts < 0 ? "連續重賣" : "中性進出"
+  });
+
+  // 7. 外資台指期 5 日增減 (+8 / -8 / 0)
+  let txPts = 0;
+  if (inputs.txOiChg5 != null) {
+    if (inputs.txOiChg5 > 6000) txPts = 8;
+    else if (inputs.txOiChg5 < -6000) txPts = -8;
+  }
+  score += txPts;
+  factors.push({
+    key: "tx_chg5", label: "外資期貨5日", pts: txPts,
+    val: inputs.txOiChg5 != null ? `${inputs.txOiChg5 >= 0 ? "+" : ""}${Math.round(inputs.txOiChg5).toLocaleString()}口` : "待公布",
+    desc: txPts > 0 ? "空單回補/加多" : txPts < 0 ? "避險加空" : "變動平緩"
+  });
+
+  // 8. 散戶小台反指標 (+10 / -10 / 0)
+  let retailPts = 0;
+  if (inputs.retailMtx != null) {
+    if (inputs.retailMtx < -10) retailPts = 10;
+    else if (inputs.retailMtx > 18 && inputs.tw != null && inputs.twMa20 != null && inputs.tw < inputs.twMa20) retailPts = -10;
+  }
+  score += retailPts;
+  factors.push({
+    key: "retail_mtx", label: "散戶小台", pts: retailPts,
+    val: inputs.retailMtx != null ? `${inputs.retailMtx >= 0 ? "+" : ""}${inputs.retailMtx.toFixed(1)}%` : "待公布",
+    desc: retailPts > 0 ? "散戶偏空(軋空燃料)" : retailPts < 0 ? "散戶套牢過熱" : "籌碼中性"
+  });
+
+  score = Math.max(-100, Math.min(100, Math.round(score)));
+
+  // Plan B 正2專屬空手避險狀態機：BUY (100% 正2) / SELL (0% 現金空手)，門檻 ±30 分，無冷卻期
+  const dataDate = inputs.dataDate || new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  const hasPrev = prevState && (prevState.state === "BUY" || prevState.state === "SELL");
+  let state = hasPrev ? prevState.state : (score <= -30 ? "SELL" : "BUY");
+  const prevEffective = state;
+
+  if (state === "BUY" && score <= -30) {
+    state = "SELL";
+  } else if (state === "SELL" && score >= 30) {
+    state = "BUY";
+  }
+
+  const stateChanged = hasPrev && state !== prevEffective;
+  const targetExposure = state === "BUY" ? 100 : 0;
+  const signalLight = state; // "BUY" (紅燈：買進/續抱正2) | "SELL" (綠燈：賣出/空手避險)
+  const stateLabel = state === "BUY" ? "建議買進／續抱正2 (100%)" : "建議賣出／空手避險 (0%)";
+  const actionTag = stateChanged
+    ? (state === "BUY" ? "🚨 今日觸發：建議買進正2 (100%)" : "🚨 今日觸發：建議賣出清空 (0%)")
+    : stateLabel;
+  const allocationHint = state === "BUY"
+    ? "100% 正2 持股（00663L / 00631L）"
+    : "0% 正2（全數轉現金空手避險，切斷下跌耗損）";
+  const nextTriggerHint = state === "SELL"
+    ? "目前亮「賣出／空手綠燈」，分數回升至 +30 分以上即轉「買進紅燈」買回 100% 正2。"
+    : "目前亮「買進／續抱紅燈」，分數跌破 -30 分即轉「賣出綠燈」立刻清空轉現金。";
+
+  const nextStateObj = {
+    state,
+    targetExposure,
+    lastDate: dataDate,
+    lastSwitchDate: stateChanged ? dataDate : ((prevState && prevState.lastSwitchDate) || dataDate),
+    lastSwitchFrom: stateChanged ? prevEffective : ((prevState && prevState.lastSwitchFrom) || null),
+    lastSwitchTo: stateChanged ? state : ((prevState && prevState.lastSwitchTo) || state),
+    lastSwitchScore: stateChanged ? score : ((prevState && prevState.lastSwitchScore) ?? score),
+    lastSwitchTwii: stateChanged ? inputs.tw : ((prevState && prevState.lastSwitchTwii) ?? inputs.tw)
+  };
+
+  return {
+    ok: true,
+    version: "v4.67",
+    model: "etf2x_plan_b_100_0",
+    dataDate,
+    updatedAt: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19).replace("T", " "),
+    score,
+    state,
+    signalLight,
+    stateLabel,
+    actionTag,
+    targetExposure,
+    vixBottomNow: vixBottom,
+    stateChanged,
+    prevState: prevEffective,
+    allocationHint,
+    nextTriggerHint,
+    lastSwitchDate: nextStateObj.lastSwitchDate,
+    factors,
+    nextStateObj
+  };
+}
+
+async function _computeMacroSignal3State(env, forceRefresh = false) {
+  const cacheKey = "v18_macro_signal_planb_cache";
+  const stateKey = "v18_macro_signal_planb_state";
+  if (!forceRefresh && env && env.STOCK_KV) {
+    try {
+      const cachedRaw = await env.STOCK_KV.get(cacheKey);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && cached.ok && cached._ts && (Date.now() - cached._ts) < 7200 * 1000) {
+          return cached;
+        }
+      }
+    } catch (_) {}
+  }
+
+  const start25 = new Date(Date.now() - 25 * 86400000).toISOString().slice(0, 10);
+  const [twArr, soxArr, vixArr, fxArr, btcArr, instRaw, txRaw, mtxInstRaw, mtxDailyRaw] = await Promise.all([
+    _fetchMacroYahooSeries("^TWII"),
+    _fetchMacroYahooSeries("^SOX"),
+    _fetchMacroYahooSeries("^VIX"),
+    _fetchMacroYahooSeries("TWD=X"),
+    _fetchMacroYahooSeries("BTC-USD"),
+    _fetchMacroFinMind("TaiwanStockTotalInstitutionalInvestors", null, start25),
+    _fetchMacroFinMind("TaiwanFuturesInstitutionalInvestors", "TX", start25),
+    _fetchMacroFinMind("TaiwanFuturesInstitutionalInvestors", "MTX", start25),
+    _fetchMacroFinMind("TaiwanFuturesDaily", "MTX", start25)
+  ]);
+
+  const twCl = twArr.map((x) => x.close);
+  const soxCl = soxArr.map((x) => x.close);
+  const vixCl = vixArr.map((x) => x.close);
+  const fxCl = fxArr.map((x) => x.close);
+  const btcCl = btcArr.map((x) => x.close);
+
+  // Foreign cash 1d & 5d net buy (in 億 TWD)
+  const instByDate = {};
+  for (const row of instRaw) {
+    if (String(row.name || "").includes("Foreign")) {
+      const d = row.date;
+      instByDate[d] = (instByDate[d] || 0) + ((Number(row.buy) || 0) - (Number(row.sell) || 0)) / 1e8;
+    }
+  }
+  const instDates = Object.keys(instByDate).sort();
+  const instF1 = instDates.length >= 1 ? instByDate[instDates[instDates.length - 1]] : null;
+  const instF5 = instDates.length >= 5 ? instDates.slice(-5).reduce((a, d) => a + instByDate[d], 0) : null;
+
+  // Foreign TX net OI 5d change
+  const txByDate = {};
+  for (const row of txRaw) {
+    if (String(row.institutional_investors || "").includes("外資")) {
+      const d = row.date;
+      txByDate[d] = (txByDate[d] || 0) + ((Number(row.long_open_interest_balance_volume) || 0) - (Number(row.short_open_interest_balance_volume) || 0));
+    }
+  }
+  const txDates = Object.keys(txByDate).sort();
+  const txOiChg5 = txDates.length >= 6 ? (txByDate[txDates[txDates.length - 1]] - txByDate[txDates[txDates.length - 6]]) : null;
+
+  // Retail MTX long/short ratio (%)
+  const mtxInstByDate = {};
+  for (const row of mtxInstRaw) {
+    const d = row.date;
+    mtxInstByDate[d] = (mtxInstByDate[d] || 0) + ((Number(row.long_open_interest_balance_volume) || 0) - (Number(row.short_open_interest_balance_volume) || 0));
+  }
+  const mtxTotByDate = {};
+  for (const row of mtxDailyRaw) {
+    if (row.trading_session === "position" && !String(row.contract_date || "").includes("/")) {
+      const d = row.date;
+      mtxTotByDate[d] = (mtxTotByDate[d] || 0) + (Number(row.open_interest) || 0);
+    }
+  }
+  const mtxDates = Object.keys(mtxInstByDate).filter((d) => mtxTotByDate[d] > 0).sort();
+  let retailMtx = null;
+  if (mtxDates.length >= 1) {
+    const ld = mtxDates[mtxDates.length - 1];
+    retailMtx = (-mtxInstByDate[ld] / mtxTotByDate[ld]) * 100;
+  }
+
+  const inputs = {
+    dataDate: twArr.length ? twArr[twArr.length - 1].date : new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10),
+    tw: twCl.length ? twCl[twCl.length - 1] : null,
+    twMa20: _msSma(twCl, 20),
+    twMa60: _msSma(twCl, 60),
+    sox: soxCl.length ? soxCl[soxCl.length - 1] : null,
+    soxMa60: _msSma(soxCl, 60),
+    vix: vixCl.length ? vixCl[vixCl.length - 1] : null,
+    vixMa20: _msSma(vixCl, 20),
+    vixHi5: vixCl.length >= 5 ? Math.max(...vixCl.slice(-5)) : (vixCl.length ? Math.max(...vixCl) : null),
+    fx: fxCl.length ? fxCl[fxCl.length - 1] : null,
+    fxMa20: _msSma(fxCl, 20),
+    btc: btcCl.length ? btcCl[btcCl.length - 1] : null,
+    btcMa60: _msSma(btcCl, 60),
+    btcR20: btcCl.length >= 21 ? (btcCl[btcCl.length - 1] / btcCl[btcCl.length - 21] - 1) : null,
+    instF1, instF5, txOiChg5, retailMtx
+  };
+
+  let prevState = null;
+  if (env && env.STOCK_KV) {
+    try {
+      const rawS = await env.STOCK_KV.get(stateKey);
+      if (rawS) prevState = JSON.parse(rawS);
+    } catch (_) {}
+  }
+
+  const result = _evaluateMacroScoreAndState(inputs, prevState);
+  const { nextStateObj, ...publicRes } = result;
+  publicRes._ts = Date.now();
+
+  if (env && env.STOCK_KV) {
+    try {
+      await env.STOCK_KV.put(stateKey, JSON.stringify(nextStateObj));
+      await env.STOCK_KV.put(cacheKey, JSON.stringify(publicRes), { expirationTtl: 14400 });
+    } catch (_) {}
+  }
+  return publicRes;
+}
+
+function _formatMacroSignalPushMessage(sig, isTransition) {
+  const icon = sig.state === "BUY" ? "🔴" : "🟢";
+  const title = isTransition
+    ? `${icon}【正2 預警燈號切換通知】${sig.actionTag}`
+    : `${icon}【正2 預警燈號快報】${sig.stateLabel}`;
+  const lines = [
+    title,
+    `資料日期：${sig.dataDate}｜綜合分數：${sig.score >= 0 ? "+" : ""}${sig.score} 分`,
+    `建議倉位：${sig.allocationHint}`,
+    "",
+    "📊 8 因子明細："
+  ];
+  for (const f of (sig.factors || [])) {
+    const ps = f.pts > 0 ? `+${f.pts}` : `${f.pts}`;
+    lines.push(`• ${f.label} (${ps})：${f.val}｜${f.desc}`);
+  }
+  lines.push("", `💡 下一步觀察：${sig.nextTriggerHint}`);
+  return lines.join("\n");
+}
+
+async function _checkMacroSignalAlert(env, ctx) {
+  if (!env || !env.STOCK_KV) return;
+  const nowTw = new Date(Date.now() + 8 * 3600000);
+  const dow = nowTw.getUTCDay();
+  const twMin = nowTw.getUTCHours() * 60 + nowTw.getUTCMinutes();
+  const ymd = _fmtYmdUtc(nowTw);
+  // 台股交易日 15:40–17:59（法人與期貨籌碼收齊後）每日自動巡檢一次
+  if (dow === 0 || dow === 6 || TW_HOLIDAYS[ymd] || twMin < 940 || twMin > 1079) return;
+
+  const checkedDate = await env.STOCK_KV.get("v18_macro_signal_checked_date");
+  if (checkedDate === ymd) return;
+
+  const sig = await _computeMacroSignal3State(env, true);
+  if (!sig || !sig.ok) return;
+  await env.STOCK_KV.put("v18_macro_signal_checked_date", ymd, { expirationTtl: 172800 });
+
+  if (!sig.stateChanged) return;
+
+  const cfgRaw = await env.STOCK_KV.get("v11_alert_cfg");
+  if (!cfgRaw) return;
+  let cfg = null;
+  try { cfg = JSON.parse(cfgRaw); } catch (_) { return; }
+  if (!cfg || !(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
+
+  const msg = _formatMacroSignalPushMessage(sig, true);
+  await _sendPushNotification(cfg, msg);
+}
+
 export default {
   async fetch(request, env, ctx) {
     try {
@@ -5041,6 +5429,7 @@ export default {
         await _checkKd60mAlerts(env, ctx);
         await _checkDailyCloseReport(env, ctx);
         await _checkChuBuySignals(env, ctx);
+        await _checkMacroSignalAlert(env, ctx);
       })()
     );
   }

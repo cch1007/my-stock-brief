@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.69</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.70</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1431,7 +1431,7 @@
         const pro = isProSpeedDevice();
         const saved = Number(localStorage.getItem("daily_market_brief_refresh_sec"));
         if (!pro) return 15;
-        return (saved === 5 || saved === 10 || saved === 15) ? saved : 5;
+        return (saved === 3 || saved === 5 || saved === 10 || saved === 15) ? saved : 5;
       } catch (_) { return 15; }
     })();
     let autoRefreshTimer = null;
@@ -3146,7 +3146,7 @@
           const ageMs = typeof stk._localAppliedAt === "number" ? (nowApplyMs - stk._localAppliedAt) : Infinity;
           const sameSrc = !q.twSrc || !stk._twSrc || q.twSrc === stk._twSrc;
           const hasBothTs = typeof q.mktTs === "number" && q.mktTs > 0 && typeof stk._mktTs === "number" && stk._mktTs > 0;
-          if (sameSrc && ageMs < 20000 && hasBothTs && q.mktTs < stk._mktTs) {
+          if (sameSrc && ageMs < 120000 && hasBothTs && q.mktTs < stk._mktTs) {
             return;
           }
           if (!sameSrc && ageMs < 300000 && hasBothTs && (stk._mktTs - q.mktTs) > 5) {
@@ -3208,7 +3208,7 @@
             idx._mktTs = 0;
             idx._src = "";
           }
-          // v18.69 台指期強化防舊價覆蓋鎖：
+          // v18.70 台指期強化防舊價覆蓋鎖：
           // 1) TXF 同盤別 120 秒內，不論同源或跨源，凡 mktTs 倒退（如鉅亨網多節點 60s 舊包）一律攔截
           // 2) TXF 20 秒內禁止低優先級 cnyes 降級覆蓋高優先級 taifex_ha / taifex
           // 3) 其他大盤維持 20 秒內同來源攔截亂序舊包
@@ -3222,6 +3222,13 @@
               return;
             }
             if (idxAgeMs < 20000 && idxSrc === "cnyes" && (idx._src === "taifex_ha" || idx._src === "taifex")) {
+              return;
+            }
+          } else if (idx.symbol === "^TWII") {
+            if (idxAgeMs < 120000 && hasBothIdxTs && q.mktTs < idx._mktTs) {
+              return;
+            }
+            if (idxAgeMs < 20000 && (idxSrc === "cnyes" || idxSrc === "yahoo") && (idx._src === "fugle" || idx._src === "twse" || idx._src === "twse_ha")) {
               return;
             }
           } else if (idxAgeMs < 20000 && idxSameSrc && hasBothIdxTs && q.mktTs < idx._mktTs) {
@@ -3702,13 +3709,15 @@
         autoRefreshTimer = setInterval(() => {
           if (!document.hidden) refreshMarketLane({ silent: true });
         }, autoRefreshSec * 1000);
-        // 專線 2：自選報價區（5s 鉅亨網台股批次＋Yahoo 美股，0 耗富果額度）
+        // 專線 2：自選報價區（最低 5s，避免 3s 極速檔造成自選重複查詢）
+        const wlSec = Math.max(5, autoRefreshSec);
         watchlistRefreshTimer = setInterval(() => {
           if (!document.hidden) refreshWatchlistLane({ silent: true });
-        }, autoRefreshSec * 1000);
+        }, wlSec * 1000);
         if (!silentToast) {
           const tierLbl = isProSpeedDevice() ? "極速專線" : "親友節流模式";
-          showToast(`${tierLbl}開啟：大盤期貨與自選股皆每 ${autoRefreshSec} 秒更新（切離分頁自動暫停）`);
+          const desc = autoRefreshSec < wlSec ? `大盤期貨每 ${autoRefreshSec} 秒、自選股每 ${wlSec} 秒更新` : `大盤期貨與自選股皆每 ${autoRefreshSec} 秒更新`;
+          showToast(`${tierLbl}開啟：${desc}（切離分頁自動暫停）`);
         }
       } else {
         lbl.textContent = "自動 關";
@@ -3723,7 +3732,8 @@
         else setAutoRefresh(0, false);
         return;
       }
-      if (!isAutoRefreshOn) setAutoRefresh(5, false);
+      if (!isAutoRefreshOn) setAutoRefresh(3, false);
+      else if (autoRefreshSec === 3) setAutoRefresh(5, false);
       else if (autoRefreshSec === 5) setAutoRefresh(10, false);
       else if (autoRefreshSec === 10) setAutoRefresh(15, false);
       else setAutoRefresh(0, false);
@@ -6797,7 +6807,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.69',
+          version: 'v18.70',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

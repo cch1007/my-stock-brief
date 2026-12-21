@@ -144,6 +144,8 @@ let _fugleStockCooldownUntil = 0;
 let _fugleCallTimes = [];
 const FUGLE_STOCK_MAX_PER_MIN = 56;
 let _twseSkipUntil = 0;
+let _twseIopvSkipUntil = 0;
+let _binanceSkipUntil = 0;
 
 function _fugleUsedLastMin(nowMs = Date.now()) {
   const cutoff = nowMs - 60000;
@@ -1141,13 +1143,15 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (cachedBtc) {
         q["BTC-USD"] = { ...cachedBtc, fetchedAt: Date.now() };
       } else {
-        // v4.56：BTC 10 秒快取＋單源 Binance 主發，避免每 5 秒拖慢大盤專線
-        reqs.push({
-          url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
-          opts: { headers: BASE_HEADERS },
-          timeoutMs: 1500
-        });
-        tags.push({ t: "BTC_BINANCE", s: "BTC-USD" });
+        // v4.70：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
+        if (Date.now() >= _binanceSkipUntil) {
+          reqs.push({
+            url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
+            opts: { headers: BASE_HEADERS },
+            timeoutMs: 1200
+          });
+          tags.push({ t: "BTC_BINANCE", s: "BTC-USD" });
+        }
       }
     }
     us.forEach((s) => {
@@ -1178,11 +1182,11 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     });
   } else if (lane === "watchlist") {
     // 專線 2（v4.28 零延遲去鉅亨網版）：台股自選完全移除延遲嚴重的鉅亨網，改走「富果官方即時逐筆（9 秒微快取防 429）」＋「證交所官方即時 MIS（5 秒並行）」
-    if (tw.some((s) => /^00/.test(s)) && Date.now() >= _twseSkipUntil && !_memGet("twse:etf_iopv")) {
+    if (tw.some((s) => /^00/.test(s)) && Date.now() >= _twseSkipUntil && Date.now() >= _twseIopvSkipUntil && !_memGet("twse:etf_iopv")) {
       reqs.push({
         url: "https://mis.twse.com.tw/stock/data/all_etf.txt?_=" + Date.now(),
         opts: { headers: TWSE_HEADERS },
-        timeoutMs: 2200
+        timeoutMs: 1200
       });
       tags.push({ t: "TWSE_ETF_IOPV" });
     }
@@ -1515,7 +1519,9 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           }
         }
       } else if (tg.t === "TWSE_ETF_IOPV") {
-        if (resItem.ok && txt) {
+        if (!resItem.ok || !txt) {
+          _twseIopvSkipUntil = Date.now() + 600000;
+        } else {
           const jIopv = JSON.parse(txt);
           const iopvMap = {};
           (jIopv.a1 || []).forEach((grp) => {
@@ -1717,9 +1723,10 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           }
         }
       } else if (tg.t === "BTC_BINANCE") {
-        if (!txt) continue;
+        if (!resItem.ok || !txt) { _binanceSkipUntil = Date.now() + 600000; continue; }
         const bd = JSON.parse(txt);
         const lp = _num(bd && bd.lastPrice);
+        if (isNaN(lp) || lp <= 0) { _binanceSkipUntil = Date.now() + 600000; continue; }
         const pc = _num(bd && bd.priceChange);
         const pp = _num(bd && bd.priceChangePercent);
         const hi = _num(bd && bd.highPrice);
@@ -1908,6 +1915,22 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
   if (q["^TWII"]) {
+    // v4.70 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
+    const lkgTwii = _memGet("twii:lkg");
+    if (lkgTwii && lkgTwii.price > 1000) {
+      const curT = q["^TWII"];
+      const hasBothTs = Number(curT.mktTs) > 0 && Number(lkgTwii.mktTs) > 0;
+      const sameSrc = !curT.twSrc || !lkgTwii.twSrc || curT.twSrc === lkgTwii.twSrc;
+      const isDowngrade = (curT.twSrc === "cnyes" || curT.twSrc === "yahoo") && (lkgTwii.twSrc === "fugle" || lkgTwii.twSrc === "twse" || lkgTwii.twSrc === "twse_ha");
+      const lkgRecent = (Date.now() - Number(lkgTwii.fetchedAt || 0)) < 20000;
+      if ((sameSrc && hasBothTs && Number(curT.mktTs) < Number(lkgTwii.mktTs)) || (isDowngrade && (lkgRecent || (hasBothTs && Number(curT.mktTs) < Number(lkgTwii.mktTs))))) {
+        q["^TWII"] = { ...lkgTwii };
+      } else {
+        _memSet("twii:lkg", curT, 120);
+      }
+    } else {
+      _memSet("twii:lkg", q["^TWII"], 120);
+    }
     const bestVolYi = twseT00VolYi > 0 ? twseT00VolYi : (q["^TWII"].volYi || 0);
     if (bestVolYi > 0) {
       const estObj = _calcTwEstVolYi(bestVolYi, liveFlags);
@@ -2062,7 +2085,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
   if (chosenTxf) {
-    // v4.69 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
+    // v4.70 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
     const lkgTxf = _memGet("txf:lkg");
     if (lkgTxf && lkgTxf.price > 1000 && (!chosenTxf.sessionTag || !lkgTxf.sessionTag || chosenTxf.sessionTag === lkgTxf.sessionTag)) {
       const hasBothTs = Number(chosenTxf.mktTs) > 0 && Number(lkgTxf.mktTs) > 0;
@@ -3196,7 +3219,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.69",
+      service: "每日股市&ETF Cloudflare Worker v4.70",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

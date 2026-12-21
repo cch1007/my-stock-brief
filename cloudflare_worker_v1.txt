@@ -1143,7 +1143,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (cachedBtc) {
         q["BTC-USD"] = { ...cachedBtc, fetchedAt: Date.now() };
       } else {
-        // v4.75：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
+        // v4.76：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
         if (Date.now() >= _binanceSkipUntil) {
           reqs.push({
             url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
@@ -1915,7 +1915,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
   if (q["^TWII"]) {
-    // v4.75 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
+    // v4.76 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
     const lkgTwii = _memGet("twii:lkg");
     if (lkgTwii && lkgTwii.price > 1000) {
       const curT = q["^TWII"];
@@ -2085,7 +2085,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
   if (chosenTxf) {
-    // v4.75 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
+    // v4.76 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
     const lkgTxf = _memGet("txf:lkg");
     if (lkgTxf && lkgTxf.price > 1000 && (!chosenTxf.sessionTag || !lkgTxf.sessionTag || chosenTxf.sessionTag === lkgTxf.sessionTag)) {
       const hasBothTs = Number(chosenTxf.mktTs) > 0 && Number(lkgTxf.mktTs) > 0;
@@ -2484,7 +2484,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (B2) v4.75 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
+      // (B2) v4.76 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
       // 依序備援：凱基證券(10) → 玉山證券(9) → 永豐金證券(8) → 統一綜合證券(7) → 證交所官方同日精算(6) → 獨立保底備援
       try {
         const marginBundleCands = [];
@@ -2585,11 +2585,58 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           return false;
         };
 
-        // 第 1~4 順位（券商同列原子 3 合 1）：凱基 → 玉山 → 永豐金 → 統一綜合
-        _parseSysjustMargin(fMap.kgiMaint && fMap.kgiMaint.text, "凱基證券", 10);
-        _parseSysjustMargin(fMap.esunMaint && fMap.esunMaint.text, "玉山證券", 9);
-        _parseSinoMargin(fMap.sinoMaint && fMap.sinoMaint.text, "永豐金證券", 8);
-        _parseSysjustMargin(fMap.pscMaint && fMap.pscMaint.text, "統一綜合證券", 7);
+        // v4.76 自動跟隨券商頁面內嵌 iframe（四家官網外層殼皆回傳 HTTP 200 並透過 iframe 載入實際表格）
+        const _extractMarginIframes = (rawHtml, baseUrl) => {
+          const out = [];
+          try {
+            const s = String(rawHtml || "");
+            const re = /<iframe[^>]+(?:src|data-src)=["']([^"']+)["']/gi;
+            let m;
+            while ((m = re.exec(s)) !== null && out.length < 6) {
+              const raw = m[1].replace(/&amp;/g, "&").trim();
+              if (!raw || raw.startsWith("javascript:") || raw === "about:blank") continue;
+              if (/googletagmanager|facebook|doubleclick|youtube|recaptcha|chat/i.test(raw)) continue;
+              try {
+                const abs = new URL(raw, baseUrl).href;
+                if (!out.includes(abs)) out.push(abs);
+              } catch (_) {}
+            }
+          } catch (_) {}
+          return out;
+        };
+        const _brokerSpecs = [
+          { key: "kgiMaint", name: "凱基證券", prio: 10, base: "https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=5D48401A7CE148CD8ABAC965F9B5AFBF", parser: _parseSysjustMargin },
+          { key: "esunMaint", name: "玉山證券", prio: 9, base: "https://www.esunsec.com.tw/tw-stock/margin-trading", parser: _parseSysjustMargin },
+          { key: "sinoMaint", name: "永豐金證券", prio: 8, base: "https://www.sinotrade.com.tw/newweb/TradingCenter_TWStocks_Taiex/", parser: _parseSinoMargin },
+          { key: "pscMaint", name: "統一綜合證券", prio: 7, base: "https://www.pscnet.com.tw/pscnetStock/menuMain.do?main_id=386032846c000000ccd145898ac293b6", parser: _parseSysjustMargin },
+        ];
+        const _brokerIframes = {};
+        const _iframeJobs = [];
+        for (const sp of _brokerSpecs) {
+          const raw = fMap[sp.key] && fMap[sp.key].text;
+          const ok = sp.parser(raw, sp.name, sp.prio);
+          if (!ok && raw) {
+            const urls = _extractMarginIframes(raw, sp.base);
+            _brokerIframes[sp.key] = urls;
+            // 僅對最相關的 iframe（最多 2 個）並發補抓，控制總耗時
+            urls.slice(0, 2).forEach((u) => {
+              _iframeJobs.push({ sp, url: u });
+            });
+          }
+        }
+        if (_iframeJobs.length > 0) {
+          await Promise.allSettled(_iframeJobs.map(async (job) => {
+            try {
+              const r = await _fetchSafe(job.url, { headers: { ...BASE_HEADERS, Referer: job.sp.base } }, 2800);
+              if (r && r.text) {
+                job.sp.parser(r.text, job.sp.name, job.sp.prio);
+                if (wantDebug) {
+                  _brokerIframes[job.sp.key + "_fetched"] = { status: r.status, len: r.text.length, snip: _cleanBrokerText(r.text).slice(0, 120) };
+                }
+              }
+            } catch (_) {}
+          }));
+        }
 
         // 第 5 順位（原子 3 合 1）：證交所官方 MI_MARGN（餘額＋增減）＋同日 STOCK_DAY_ALL 官方精算維持率
         try {
@@ -2733,7 +2780,8 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             kgiInfo: _snipBroker(fMap.kgiMaint && fMap.kgiMaint.text),
             esunInfo: _snipBroker(fMap.esunMaint && fMap.esunMaint.text),
             sinoInfo: _snipBroker(fMap.sinoMaint && fMap.sinoMaint.text),
-            pscInfo: _snipBroker(fMap.pscMaint && fMap.pscMaint.text)
+            pscInfo: _snipBroker(fMap.pscMaint && fMap.pscMaint.text),
+            brokerIframes: _brokerIframes
           };
         }
       } catch (_) {}
@@ -3373,7 +3421,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.75",
+      service: "每日股市&ETF Cloudflare Worker v4.76",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -5062,7 +5110,7 @@ async function _detect60mKdSignal(sym, market, nowMs, opts = {}) {
           const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
           const barH = Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl);
           const barL = Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl);
-          // v4.75 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
+          // v4.76 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
           const hourBucket = Math.floor(tsVal / 3600);
           const prevBar = tmp.length ? tmp[tmp.length - 1] : null;
           if (prevBar && Math.floor(prevBar.ts / 3600) === hourBucket) {

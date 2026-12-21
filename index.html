@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.68</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.69</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -3206,14 +3206,25 @@
           // 台指期日盤／夜盤切換時重置盤別時間鎖，避免 15:00 切換夜盤被日盤時間戳擋下
           if (idx.symbol === "TXF" && q.sessionTag && idx._txfSess && idx._txfSess !== q.sessionTag) {
             idx._mktTs = 0;
+            idx._src = "";
           }
-          // v18.36 智慧時間鎖：20 秒內且同來源才攔截亂序舊包，避免切換備援源或節點時鐘微差造成大盤/期貨卡價
+          // v18.69 台指期強化防舊價覆蓋鎖：
+          // 1) TXF 同盤別 120 秒內，不論同源或跨源，凡 mktTs 倒退（如鉅亨網多節點 60s 舊包）一律攔截
+          // 2) TXF 20 秒內禁止低優先級 cnyes 降級覆蓋高優先級 taifex_ha / taifex
+          // 3) 其他大盤維持 20 秒內同來源攔截亂序舊包
           const nowIdxMs = Date.now();
-          const idxLockFresh = typeof idx._localAppliedAt === "number" && (nowIdxMs - idx._localAppliedAt) < 20000;
+          const idxAgeMs = typeof idx._localAppliedAt === "number" ? (nowIdxMs - idx._localAppliedAt) : Infinity;
           const idxSrc = q.twSrc || q.txfSrc || "";
           const idxSameSrc = !idxSrc || !idx._src || idxSrc === idx._src;
-          const skipCnyesTxfLock = (idx.symbol === "TXF" && idxSrc === "cnyes");
-          if (!skipCnyesTxfLock && idxLockFresh && idxSameSrc && typeof q.mktTs === "number" && q.mktTs > 0 && typeof idx._mktTs === "number" && q.mktTs < idx._mktTs) {
+          const hasBothIdxTs = typeof q.mktTs === "number" && q.mktTs > 0 && typeof idx._mktTs === "number" && idx._mktTs > 0;
+          if (idx.symbol === "TXF") {
+            if (idxAgeMs < 120000 && hasBothIdxTs && q.mktTs < idx._mktTs) {
+              return;
+            }
+            if (idxAgeMs < 20000 && idxSrc === "cnyes" && (idx._src === "taifex_ha" || idx._src === "taifex")) {
+              return;
+            }
+          } else if (idxAgeMs < 20000 && idxSameSrc && hasBothIdxTs && q.mktTs < idx._mktTs) {
             return;
           }
           if (idx.symbol === "TXF" && q.sessionTag) idx._txfSess = q.sessionTag;
@@ -6786,7 +6797,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.68',
+          version: 'v18.69',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

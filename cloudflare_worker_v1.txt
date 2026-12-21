@@ -1085,7 +1085,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         reqs.push({
           url: haCfg.url,
           opts: { headers: { Authorization: "Bearer " + haCfg.token, Accept: "application/json", "User-Agent": BASE_HEADERS["User-Agent"] } },
-          timeoutMs: 2200
+          timeoutMs: 2800
         });
         tags.push({ t: "HA_SENSOR_TXF", sessionTag: liveFlags.txfSessionTag });
         needFugleTxf.push("TXF");
@@ -1303,7 +1303,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         reqs.push({
           url: haCfg.url,
           opts: { headers: { Authorization: "Bearer " + haCfg.token, Accept: "application/json", "User-Agent": BASE_HEADERS["User-Agent"] } },
-          timeoutMs: 2200
+          timeoutMs: 2800
         });
         tags.push({ t: "HA_SENSOR_TXF", sessionTag: liveFlags.txfSessionTag });
         needFugleTxf.push("TXF");
@@ -2061,7 +2061,23 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       }
     } catch (_) {}
   }
-  if (chosenTxf) q["TXF"] = chosenTxf;
+  if (chosenTxf) {
+    // v4.69 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
+    const lkgTxf = _memGet("txf:lkg");
+    if (lkgTxf && lkgTxf.price > 1000 && (!chosenTxf.sessionTag || !lkgTxf.sessionTag || chosenTxf.sessionTag === lkgTxf.sessionTag)) {
+      const hasBothTs = Number(chosenTxf.mktTs) > 0 && Number(lkgTxf.mktTs) > 0;
+      const sameTxfSrc = !chosenTxf.txfSrc || !lkgTxf.txfSrc || chosenTxf.txfSrc === lkgTxf.txfSrc;
+      const isOlderTs = sameTxfSrc && hasBothTs && Number(chosenTxf.mktTs) < Number(lkgTxf.mktTs);
+      if (isOlderTs) {
+        chosenTxf = { ...lkgTxf };
+      } else {
+        _memSet("txf:lkg", chosenTxf, 120);
+      }
+    } else {
+      _memSet("txf:lkg", chosenTxf, 120);
+    }
+    q["TXF"] = chosenTxf;
+  }
 
   // 台股冷門代號最後備援（僅在富果與鉅亨網皆無值時才補查證交所 MIS）
   if (mf.isTwOpen && (lane === "etf" || lane === "")) {
@@ -3180,7 +3196,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.68",
+      service: "每日股市&ETF Cloudflare Worker v4.69",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),

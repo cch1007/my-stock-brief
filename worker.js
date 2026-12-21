@@ -1143,7 +1143,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (cachedBtc) {
         q["BTC-USD"] = { ...cachedBtc, fetchedAt: Date.now() };
       } else {
-        // v4.71：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
+        // v4.74：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
         if (Date.now() >= _binanceSkipUntil) {
           reqs.push({
             url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
@@ -1915,7 +1915,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
   if (q["^TWII"]) {
-    // v4.71 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
+    // v4.74 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
     const lkgTwii = _memGet("twii:lkg");
     if (lkgTwii && lkgTwii.price > 1000) {
       const curT = q["^TWII"];
@@ -2085,7 +2085,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
   if (chosenTxf) {
-    // v4.71 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
+    // v4.74 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
     const lkgTxf = _memGet("txf:lkg");
     if (lkgTxf && lkgTxf.price > 1000 && (!chosenTxf.sessionTag || !lkgTxf.sessionTag || chosenTxf.sessionTag === lkgTxf.sessionTag)) {
       const hasBothTs = Number(chosenTxf.mktTs) > 0 && Number(lkgTxf.mktTs) > 0;
@@ -2385,7 +2385,11 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ["histock", { url: "https://histock.tw/stock/three.aspx?m=mg", opts: { headers: BASE_HEADERS } }],
         ["opop", { url: "https://opop.tw/margin-maintenance-ratio/", opts: { headers: BASE_HEADERS } }],
         ["blave", { url: "https://blave.org/studio/twstock/zh/market/margin", opts: { headers: BASE_HEADERS } }],
-        ["stockDayAll", { url: "https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY_ALL?response=json", opts: { headers: BASE_HEADERS } }],
+        ["kgiMaint", { url: "https://www.kgi.com.tw/zh-tw/product-market/stock-market-overview/tw-stock-market/tw-stock-market-detail?a=B658010E71E243C4A1D6B5F7BE914BDC&b=5D48401A7CE148CD8ABAC965F9B5AFBF", opts: { headers: BASE_HEADERS } }],
+        ["esunMaint", { url: "https://www.esunsec.com.tw/tw-stock/margin-trading", opts: { headers: BASE_HEADERS } }],
+        ["sinoMaint", { url: "https://www.sinotrade.com.tw/newweb/TradingCenter_TWStocks_Taiex/", opts: { headers: BASE_HEADERS } }],
+        ["pscMaint", { url: "https://www.pscnet.com.tw/pscnetStock/menuMain.do?main_id=386032846c000000ccd145898ac293b6", opts: { headers: BASE_HEADERS } }],
+        ["stockDayAll", { url: "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", opts: { headers: BASE_HEADERS } }],
         ["socialRss", { url: "https://news.google.com/rss/search?q=" + encodeURIComponent("台股 (Threads OR Dcard OR PTT OR 網友 OR 熱議) when:2d") + "&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", opts: { headers: BASE_HEADERS } }],
         ["cnyesNews", { url: "https://api.cnyes.com/media/api/v1/newslist/category/headline?page=1&limit=15", opts: { headers: BASE_HEADERS } }],
         ["wgMicroRetail", { url: "https://www.wantgoo.com/futures/retail-indicator/wtm&", opts: { headers: BASE_HEADERS } }],
@@ -2480,38 +2484,115 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (B2) 大盤融資餘額結算＆維持率（依日期取最新：Blave / OP投資）
+      // (B2) v4.74 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
+      // 依序備援：凱基證券(10) → 玉山證券(9) → 永豐金證券(8) → 統一綜合證券(7) → 證交所官方同日精算(6) → 獨立保底備援
       try {
-        if (marginCands.length > 0) {
-          marginCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
-          chips.marginBalance = marginCands[0].bal;
-          if (typeof marginCands[0].chg === "number") chips.marginChange = marginCands[0].chg;
-        }
+        const marginBundleCands = [];
         const maintCands = [];
-        // v4.16：證交所官方精算大盤融資維持率 = Σ(上市個股融資餘額張數 × 收盤價) ÷ 融資總金額(仟元) × 100%
+
+        const _parseSysjustMargin = (rawHtml, srcName, prio) => {
+          try {
+            const txt = String(rawHtml || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+            const rowM = txt.match(/(20\d{2})\s+(\d{1,2}\/\d{1,2})\s+([+-]?[\d.,]+)\s+([\d.,]+)\s+[+-]?[\d.,]+\s+[\d.,]+\s+(\d{2,3}\.\d{1,2})/);
+            if (rowM) {
+              const ymd = _toYmdNum(rowM[1] + "/" + rowM[2]);
+              const chg = _num(rowM[3]);
+              const bal = _num(rowM[4]);
+              const ratio = parseFloat(rowM[5]);
+              if (ymd > 0 && !isNaN(bal) && bal > 0 && !isNaN(ratio) && ratio >= 80 && ratio <= 350) {
+                marginBundleCands.push({
+                  ymd, prio,
+                  bal: +bal.toFixed(2),
+                  chg: !isNaN(chg) ? +chg.toFixed(2) : undefined,
+                  ratio: +ratio.toFixed(2),
+                  src: srcName
+                });
+                return true;
+              }
+            }
+            const sumM = txt.match(/(20\d{2}\/\d{1,2}\/\d{1,2})\s*融資維持率\s*(\d{2,3}\.\d{1,2})\s*%/);
+            if (sumM) {
+              const mr = parseFloat(sumM[2]);
+              if (!isNaN(mr) && mr >= 80 && mr <= 350) {
+                maintCands.push({ ymd: _toYmdNum(sumM[1]), prio, ratio: +mr.toFixed(2), src: srcName });
+              }
+            }
+          } catch (_) {}
+          return false;
+        };
+
+        const _parseSinoMargin = (rawHtml, srcName, prio) => {
+          try {
+            const txt = String(rawHtml || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+            // 欄位：YYYY/MM/DD 融資增減(億) 融資餘額(億) 融資維持率(%) 融券增減(張) 融券餘額(張)
+            const rowM = txt.match(/(20\d{2}\/\d{1,2}\/\d{1,2})\s+([+-]?[\d.,]+)\s+([\d.,]+)\s+(\d{2,3}(?:\.\d{1,2})?)\s+[+-]?[\d.,]+\s+[\d.,]+/);
+            if (rowM) {
+              const ymd = _toYmdNum(rowM[1]);
+              const chg = _num(rowM[2]);
+              const bal = _num(rowM[3]);
+              const ratio = parseFloat(rowM[4]);
+              if (ymd > 0 && !isNaN(bal) && bal > 0 && !isNaN(ratio) && ratio >= 80 && ratio <= 350) {
+                marginBundleCands.push({
+                  ymd, prio,
+                  bal: +bal.toFixed(2),
+                  chg: !isNaN(chg) ? +chg.toFixed(2) : undefined,
+                  ratio: +ratio.toFixed(2),
+                  src: srcName
+                });
+                return true;
+              }
+            }
+          } catch (_) {}
+          return false;
+        };
+
+        // 第 1~4 順位（券商同列原子 3 合 1）：凱基 → 玉山 → 永豐金 → 統一綜合
+        _parseSysjustMargin(fMap.kgiMaint && fMap.kgiMaint.text, "凱基證券", 10);
+        _parseSysjustMargin(fMap.esunMaint && fMap.esunMaint.text, "玉山證券", 9);
+        _parseSinoMargin(fMap.sinoMaint && fMap.sinoMaint.text, "永豐金證券", 8);
+        _parseSysjustMargin(fMap.pscMaint && fMap.pscMaint.text, "統一綜合證券", 7);
+
+        // 第 5 順位（原子 3 合 1）：證交所官方 MI_MARGN（餘額＋增減）＋同日 STOCK_DAY_ALL 官方精算維持率
         try {
           const mgObj = JSON.parse((fMap.margn && fMap.margn.text) || "{}");
-          const sdObj = JSON.parse((fMap.stockDayAll && fMap.stockDayAll.text) || "{}");
+          const sdRaw = JSON.parse((fMap.stockDayAll && fMap.stockDayAll.text) || "null");
           const mgYmd2 = _toYmdNum(mgObj && mgObj.date ? mgObj.date : "");
-          const sdYmd = _toYmdNum(sdObj && sdObj.date ? sdObj.date : "");
-          if (mgYmd2 > 0 && sdYmd === mgYmd2 && Array.isArray(sdObj.data) && Array.isArray(mgObj.tables)) {
-            const sdFields = Array.isArray(sdObj.fields) ? sdObj.fields : [];
-            const closeIdx = sdFields.findIndex((f) => String(f).includes("收盤價"));
-            const cIdx = closeIdx >= 0 ? closeIdx : 7;
-            const priceMap = {};
-            sdObj.data.forEach((row) => {
-              const code = String(row[0] || "").trim();
-              const cp = _num(row[cIdx]);
-              if (code && !isNaN(cp) && cp > 0) priceMap[code] = cp;
-            });
-            let totalMarginAmtK = 0;
+          const priceMap = {};
+          let sdMatched = false;
+          if (Array.isArray(sdRaw) && sdRaw.length > 100) {
+            const firstDt = sdRaw[0] && sdRaw[0].Date ? _toYmdNum(sdRaw[0].Date) : 0;
+            if (!firstDt || !mgYmd2 || firstDt === mgYmd2) {
+              sdRaw.forEach((row) => {
+                const code = String(row.Code || "").trim();
+                const cp = _num(row.ClosingPrice);
+                if (code && !isNaN(cp) && cp > 0) priceMap[code] = cp;
+              });
+              sdMatched = Object.keys(priceMap).length > 100;
+            }
+          } else if (sdRaw && typeof sdRaw === "object") {
+            const sdYmd = _toYmdNum(sdRaw.date || "");
+            const sdRows = Array.isArray(sdRaw.data) ? sdRaw.data : (Array.isArray(sdRaw.tables) && sdRaw.tables[0] && Array.isArray(sdRaw.tables[0].data) ? sdRaw.tables[0].data : null);
+            const sdFields = Array.isArray(sdRaw.fields) ? sdRaw.fields : (Array.isArray(sdRaw.tables) && sdRaw.tables[0] && Array.isArray(sdRaw.tables[0].fields) ? sdRaw.tables[0].fields : []);
+            if (mgYmd2 > 0 && (!sdYmd || sdYmd === mgYmd2) && Array.isArray(sdRows)) {
+              const closeIdx = sdFields.findIndex((f) => String(f).includes("收盤價"));
+              const cIdx = closeIdx >= 0 ? closeIdx : 7;
+              sdRows.forEach((row) => {
+                const code = String(row[0] || "").trim();
+                const cp = _num(row[cIdx]);
+                if (code && !isNaN(cp) && cp > 0) priceMap[code] = cp;
+              });
+              sdMatched = Object.keys(priceMap).length > 100;
+            }
+          }
+          if (mgYmd2 > 0 && sdMatched && Array.isArray(mgObj.tables)) {
+            let totalMarginAmtK = 0, prevMarginAmtK = 0;
             let stockTbl = null;
             mgObj.tables.forEach((tb) => {
               const rows = Array.isArray(tb.data) ? tb.data : [];
               rows.forEach((row) => {
                 if (String(row[0] || "").includes("融資金額")) {
-                  const v = _num(row[5]);
-                  if (!isNaN(v) && v > 0) totalMarginAmtK = v;
+                  const pv = _num(row[4]), v = _num(row[5]);
+                  if (!isNaN(v) && v > 0) { totalMarginAmtK = v; if (!isNaN(pv) && pv > 0) prevMarginAmtK = pv; }
                 }
               });
               if (rows.length > 100 && Array.isArray(tb.fields) && tb.fields.some((f) => String(f).includes("代號"))) {
@@ -2519,7 +2600,6 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               }
             });
             if (totalMarginAmtK > 0 && stockTbl) {
-              // 融資今日餘額欄位：取第一個「今日餘額」（前半部為融資，後半部為融券），預設索引 6
               const flds = stockTbl.fields || [];
               let mBalIdx = flds.findIndex((f) => String(f).includes("今日餘額"));
               if (mBalIdx < 0 || mBalIdx > 8) mBalIdx = 6;
@@ -2529,46 +2609,72 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
                 const lots = _num(row[mBalIdx]);
                 const cp = priceMap[code];
                 if (lots > 0 && cp > 0) {
-                  totalMktValK += lots * cp; // 張 × 1000股 × 元 ÷ 1000(仟元) = lots * cp (仟元)
+                  totalMktValK += lots * cp;
                   matchedCnt++;
                 }
               });
               if (matchedCnt > 100 && totalMktValK > 0) {
                 const exactRatio = +((totalMktValK / totalMarginAmtK) * 100).toFixed(2);
                 if (exactRatio >= 80 && exactRatio <= 350) {
-                  maintCands.push({ ymd: mgYmd2, prio: 6, ratio: exactRatio, src: "證交所精算" });
+                  marginBundleCands.push({
+                    ymd: mgYmd2, prio: 6,
+                    bal: +(totalMarginAmtK / 1e5).toFixed(2),
+                    chg: prevMarginAmtK > 0 ? +((totalMarginAmtK - prevMarginAmtK) / 1e5).toFixed(2) : undefined,
+                    ratio: exactRatio,
+                    src: "證交所精算"
+                  });
                 }
               }
             }
           }
         } catch (_) {}
-        try {
-          const opText = (fMap.opop && fMap.opop.text ? fMap.opop.text : "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
-          const opM = opText.match(/(20\d{2}\/\d{1,2}\/\d{1,2})\s+大盤融資維持率\s+(\d{2,3}\.\d{1,2})\s*%/);
-          if (opM) {
-            const omr = parseFloat(opM[2]);
-            if (!isNaN(omr) && omr >= 80 && omr <= 350) {
-              maintCands.push({ ymd: _toYmdNum(opM[1]), prio: 4, ratio: +omr.toFixed(2), src: "OP投資" });
-            }
-          }
-        } catch (_) {}
-        try {
-          const blText = (fMap.blave && fMap.blave.text ? fMap.blave.text : "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
-          const blM = blText.match(/(20\d{2}-\d{1,2}-\d{1,2})[\s\S]{0,60}?(\d{2,3}\.\d{1,2})\s*%/);
-          if (blM) {
-            const bmr = parseFloat(blM[2]);
-            if (!isNaN(bmr) && bmr >= 80 && bmr <= 350) {
-              maintCands.push({ ymd: _toYmdNum(blM[1]), prio: 4, ratio: +bmr.toFixed(2), src: "Blave" });
-            }
-          }
-        } catch (_) {}
-        if (maintCands.length > 0) {
-          maintCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
-          chips.maintRatio = maintCands[0].ratio;
-          chips.maintSource = maintCands[0].src;
-          if (maintCands[0].ymd >= 20000101) {
-            const ys = String(maintCands[0].ymd);
+
+        // 第 3 順位（僅當第 1、2 順位原子 3 合 1 皆無資料時才啟用獨立備援：OP投資 / Blave）
+        if (marginBundleCands.length > 0) {
+          marginBundleCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
+          const best = marginBundleCands[0];
+          chips.marginBalance = best.bal;
+          if (typeof best.chg === "number") chips.marginChange = best.chg;
+          chips.maintRatio = best.ratio;
+          chips.maintSource = best.src;
+          if (best.ymd >= 20000101) {
+            const ys = String(best.ymd);
             chips.maintDate = `${ys.slice(0, 4)}-${ys.slice(4, 6)}-${ys.slice(6, 8)}`;
+          }
+        } else {
+          if (marginCands.length > 0) {
+            marginCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
+            chips.marginBalance = marginCands[0].bal;
+            if (typeof marginCands[0].chg === "number") chips.marginChange = marginCands[0].chg;
+          }
+          try {
+            const opText = (fMap.opop && fMap.opop.text ? fMap.opop.text : "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+            const opM = opText.match(/(20\d{2}\/\d{1,2}\/\d{1,2})\s+大盤融資維持率\s+(\d{2,3}\.\d{1,2})\s*%/);
+            if (opM) {
+              const omr = parseFloat(opM[2]);
+              if (!isNaN(omr) && omr >= 80 && omr <= 350) {
+                maintCands.push({ ymd: _toYmdNum(opM[1]), prio: 4, ratio: +omr.toFixed(2), src: "OP投資" });
+              }
+            }
+          } catch (_) {}
+          try {
+            const blText = (fMap.blave && fMap.blave.text ? fMap.blave.text : "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+            const blM = blText.match(/(20\d{2}-\d{1,2}-\d{1,2})[\s\S]{0,60}?(\d{2,3}\.\d{1,2})\s*%/);
+            if (blM) {
+              const bmr = parseFloat(blM[2]);
+              if (!isNaN(bmr) && bmr >= 80 && bmr <= 350) {
+                maintCands.push({ ymd: _toYmdNum(blM[1]), prio: 4, ratio: +bmr.toFixed(2), src: "Blave" });
+              }
+            }
+          } catch (_) {}
+          if (maintCands.length > 0) {
+            maintCands.sort((a, b) => (b.ymd - a.ymd) || (b.prio - a.prio));
+            chips.maintRatio = maintCands[0].ratio;
+            chips.maintSource = maintCands[0].src;
+            if (maintCands[0].ymd >= 20000101) {
+              const ys = String(maintCands[0].ymd);
+              chips.maintDate = `${ys.slice(0, 4)}-${ys.slice(4, 6)}-${ys.slice(6, 8)}`;
+            }
           }
         }
         if (wantDebug) {
@@ -2576,9 +2682,14 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             twseStatus: fMap.margn ? fMap.margn.status : 0,
             hsStatus: fMap.histock ? fMap.histock.status : 0,
             opopStatus: fMap.opop ? fMap.opop.status : 0,
+            kgiMaintStatus: fMap.kgiMaint ? fMap.kgiMaint.status : 0,
+            esunMaintStatus: fMap.esunMaint ? fMap.esunMaint.status : 0,
+            sinoMaintStatus: fMap.sinoMaint ? fMap.sinoMaint.status : 0,
+            pscMaintStatus: fMap.pscMaint ? fMap.pscMaint.status : 0,
             blaveStatus: fMap.blave ? fMap.blave.status : 0,
             stockDayStatus: fMap.stockDayAll ? fMap.stockDayAll.status : 0,
             marginCands: marginCands.map((c) => `${c.src}:${c.ymd}:${c.bal}`),
+            marginBundleCands: marginBundleCands.map((c) => `${c.src}:${c.ymd}:${c.bal}/${c.chg}/${c.ratio}`),
             maintCands: maintCands.map((c) => `${c.src}:${c.ymd}:${c.ratio}`)
           };
         }
@@ -3219,7 +3330,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.71",
+      service: "每日股市&ETF Cloudflare Worker v4.74",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -4908,7 +5019,7 @@ async function _detect60mKdSignal(sym, market, nowMs, opts = {}) {
           const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
           const barH = Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl);
           const barL = Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl);
-          // v4.71 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
+          // v4.74 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
           const hourBucket = Math.floor(tsVal / 3600);
           const prevBar = tmp.length ? tmp[tmp.length - 1] : null;
           if (prevBar && Math.floor(prevBar.ts / 3600) === hourBucket) {

@@ -1143,7 +1143,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (cachedBtc) {
         q["BTC-USD"] = { ...cachedBtc, fetchedAt: Date.now() };
       } else {
-        // v4.74：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
+        // v4.75：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
         if (Date.now() >= _binanceSkipUntil) {
           reqs.push({
             url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
@@ -1915,7 +1915,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
   if (q["^TWII"]) {
-    // v4.74 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
+    // v4.75 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
     const lkgTwii = _memGet("twii:lkg");
     if (lkgTwii && lkgTwii.price > 1000) {
       const curT = q["^TWII"];
@@ -2085,7 +2085,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
   if (chosenTxf) {
-    // v4.74 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
+    // v4.75 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
     const lkgTxf = _memGet("txf:lkg");
     if (lkgTxf && lkgTxf.price > 1000 && (!chosenTxf.sessionTag || !lkgTxf.sessionTag || chosenTxf.sessionTag === lkgTxf.sessionTag)) {
       const hasBothTs = Number(chosenTxf.mktTs) > 0 && Number(lkgTxf.mktTs) > 0;
@@ -2484,15 +2484,30 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (B2) v4.74 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
+      // (B2) v4.75 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
       // 依序備援：凱基證券(10) → 玉山證券(9) → 永豐金證券(8) → 統一綜合證券(7) → 證交所官方同日精算(6) → 獨立保底備援
       try {
         const marginBundleCands = [];
         const maintCands = [];
 
+        const _cleanBrokerText = (rawHtml) => String(rawHtml || "")
+          .replace(/<!--([\s\S]*?)-->/g, " ")
+          .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+          .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+          .replace(/<[^>]+>/g, " ")
+          .replace(/&nbsp;|&#160;/gi, " ")
+          .replace(/\s+/g, " ");
+
+        const _snipBroker = (rawHtml) => {
+          const s = _cleanBrokerText(rawHtml);
+          const idx = s.indexOf("融資維持率");
+          const start = idx >= 0 ? Math.max(0, idx - 30) : 0;
+          return { len: String(rawHtml || "").length, txtLen: s.length, snip: s.slice(start, start + 140) };
+        };
+
         const _parseSysjustMargin = (rawHtml, srcName, prio) => {
           try {
-            const txt = String(rawHtml || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+            const txt = _cleanBrokerText(rawHtml);
             const rowM = txt.match(/(20\d{2})\s+(\d{1,2}\/\d{1,2})\s+([+-]?[\d.,]+)\s+([\d.,]+)\s+[+-]?[\d.,]+\s+[\d.,]+\s+(\d{2,3}\.\d{1,2})/);
             if (rowM) {
               const ymd = _toYmdNum(rowM[1] + "/" + rowM[2]);
@@ -2510,7 +2525,31 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
                 return true;
               }
             }
-            const sumM = txt.match(/(20\d{2}\/\d{1,2}\/\d{1,2})\s*融資維持率\s*(\d{2,3}\.\d{1,2})\s*%/);
+            // 備援：若年份與 MM/DD 分離在不同區塊，先找標題處年份或今年，再抓取「融資維持率(%)」表頭後的第一筆資料列
+            const tblIdx = txt.indexOf("融資維持率(%)");
+            if (tblIdx >= 0) {
+              const sub = txt.slice(tblIdx, tblIdx + 400);
+              const yrM = sub.match(/(20\d{2})/);
+              const yr = yrM ? yrM[1] : String(new Date().getFullYear());
+              const mdM = sub.match(/\b(\d{1,2}\/\d{1,2})\s+([+-]?[\d.,]+)\s+([\d.,]+)\s+[+-]?[\d.,]+\s+[\d.,]+\s+(\d{2,3}\.\d{1,2})/);
+              if (mdM) {
+                const ymd = _toYmdNum(yr + "/" + mdM[1]);
+                const chg = _num(mdM[2]);
+                const bal = _num(mdM[3]);
+                const ratio = parseFloat(mdM[4]);
+                if (ymd > 0 && !isNaN(bal) && bal > 0 && !isNaN(ratio) && ratio >= 80 && ratio <= 350) {
+                  marginBundleCands.push({
+                    ymd, prio,
+                    bal: +bal.toFixed(2),
+                    chg: !isNaN(chg) ? +chg.toFixed(2) : undefined,
+                    ratio: +ratio.toFixed(2),
+                    src: srcName
+                  });
+                  return true;
+                }
+              }
+            }
+            const sumM = txt.match(/(20\d{2}\/\d{1,2}\/\d{1,2})[\s\S]{0,20}?融資維持率[\s:：]*(\d{2,3}\.\d{1,2})\s*%/);
             if (sumM) {
               const mr = parseFloat(sumM[2]);
               if (!isNaN(mr) && mr >= 80 && mr <= 350) {
@@ -2523,7 +2562,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
 
         const _parseSinoMargin = (rawHtml, srcName, prio) => {
           try {
-            const txt = String(rawHtml || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ");
+            const txt = _cleanBrokerText(rawHtml);
             // 欄位：YYYY/MM/DD 融資增減(億) 融資餘額(億) 融資維持率(%) 融券增減(張) 融券餘額(張)
             const rowM = txt.match(/(20\d{2}\/\d{1,2}\/\d{1,2})\s+([+-]?[\d.,]+)\s+([\d.,]+)\s+(\d{2,3}(?:\.\d{1,2})?)\s+[+-]?[\d.,]+\s+[\d.,]+/);
             if (rowM) {
@@ -2690,7 +2729,11 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             stockDayStatus: fMap.stockDayAll ? fMap.stockDayAll.status : 0,
             marginCands: marginCands.map((c) => `${c.src}:${c.ymd}:${c.bal}`),
             marginBundleCands: marginBundleCands.map((c) => `${c.src}:${c.ymd}:${c.bal}/${c.chg}/${c.ratio}`),
-            maintCands: maintCands.map((c) => `${c.src}:${c.ymd}:${c.ratio}`)
+            maintCands: maintCands.map((c) => `${c.src}:${c.ymd}:${c.ratio}`),
+            kgiInfo: _snipBroker(fMap.kgiMaint && fMap.kgiMaint.text),
+            esunInfo: _snipBroker(fMap.esunMaint && fMap.esunMaint.text),
+            sinoInfo: _snipBroker(fMap.sinoMaint && fMap.sinoMaint.text),
+            pscInfo: _snipBroker(fMap.pscMaint && fMap.pscMaint.text)
           };
         }
       } catch (_) {}
@@ -3330,7 +3373,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.74",
+      service: "每日股市&ETF Cloudflare Worker v4.75",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -5019,7 +5062,7 @@ async function _detect60mKdSignal(sym, market, nowMs, opts = {}) {
           const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
           const barH = Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl);
           const barL = Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl);
-          // v4.74 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
+          // v4.75 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
           const hourBucket = Math.floor(tsVal / 3600);
           const prevBar = tmp.length ? tmp[tmp.length - 1] : null;
           if (prevBar && Math.floor(prevBar.ts / 3600) === hourBucket) {

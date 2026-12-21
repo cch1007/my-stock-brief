@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.74</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.75</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -2142,7 +2142,7 @@
           <div class="flex items-center justify-between text-sm font-semibold text-slate-500"><span>上市融資餘額 ＆ 維持率</span></div>
           <div class="flex flex-wrap items-baseline justify-between gap-2 mt-1">
             <span class="text-3xl leading-tight font-extrabold tabular-nums">${Number(c.marginBalance).toLocaleString("en-US")} 億</span>
-            <span class="text-base font-bold tabular-nums text-indigo-600 dark:text-indigo-400 whitespace-nowrap">維持率 ${Number(c.maintRatio).toFixed(2)}%${c.maintDate ? ` <span class="text-[11px] font-medium text-slate-400">(${c.maintDate.slice(5).replace("-", "/")})</span>` : ""}</span>
+            <span class="text-base font-bold tabular-nums text-indigo-600 dark:text-indigo-400 whitespace-nowrap">維持率 ${Number(c.maintRatio).toFixed(2)}%${(c.maintDate || c.maintSource) ? ` <span class="text-[11px] font-medium text-slate-400">(${[c.maintDate ? c.maintDate.slice(5).replace("-", "/") : "", c.maintSource || ""].filter(Boolean).join(" · ")})</span>` : ""}</span>
           </div>
           <div class="mt-2.5 flex justify-between gap-2 text-sm tabular-nums"><span class="text-slate-500">融資增減</span><span class="font-bold ${dirColor(c.marginChange)}">${sgn(c.marginChange)}${Number(c.marginChange).toFixed(2)} 億</span></div>
         </div>
@@ -3208,7 +3208,7 @@
             idx._mktTs = 0;
             idx._src = "";
           }
-          // v18.74 台指期強化防舊價覆蓋鎖：
+          // v18.75 台指期強化防舊價覆蓋鎖：
           // 1) TXF 同盤別 120 秒內，不論同源或跨源，凡 mktTs 倒退（如鉅亨網多節點 60s 舊包）一律攔截
           // 2) TXF 20 秒內禁止低優先級 cnyes 降級覆蓋高優先級 taifex_ha / taifex
           // 3) 其他大盤維持 20 秒內同來源攔截亂序舊包
@@ -6808,7 +6808,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.74',
+          version: 'v18.75',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };

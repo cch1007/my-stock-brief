@@ -1143,7 +1143,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (cachedBtc) {
         q["BTC-USD"] = { ...cachedBtc, fetchedAt: Date.now() };
       } else {
-        // v4.70：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
+        // v4.71：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
         if (Date.now() >= _binanceSkipUntil) {
           reqs.push({
             url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
@@ -1915,7 +1915,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
   if (q["^TWII"]) {
-    // v4.70 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
+    // v4.71 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
     const lkgTwii = _memGet("twii:lkg");
     if (lkgTwii && lkgTwii.price > 1000) {
       const curT = q["^TWII"];
@@ -2085,7 +2085,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
   if (chosenTxf) {
-    // v4.70 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
+    // v4.71 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
     const lkgTxf = _memGet("txf:lkg");
     if (lkgTxf && lkgTxf.price > 1000 && (!chosenTxf.sessionTag || !lkgTxf.sessionTag || chosenTxf.sessionTag === lkgTxf.sessionTag)) {
       const hasBothTs = Number(chosenTxf.mktTs) > 0 && Number(lkgTxf.mktTs) > 0;
@@ -3219,7 +3219,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.70",
+      service: "每日股市&ETF Cloudflare Worker v4.71",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -4904,13 +4904,20 @@ async function _detect60mKdSignal(sym, market, nowMs, opts = {}) {
       for (let i = 0; i < r0.timestamp.length; i++) {
         const cl = q0.close && q0.close[i];
         if (typeof cl === "number" && !isNaN(cl) && cl > 0) {
+          const tsVal = r0.timestamp[i];
           const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
-          tmp.push({
-            ts: r0.timestamp[i],
-            h: Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl),
-            l: Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl),
-            c: cl
-          });
+          const barH = Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl);
+          const barL = Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl);
+          // v4.71 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
+          const hourBucket = Math.floor(tsVal / 3600);
+          const prevBar = tmp.length ? tmp[tmp.length - 1] : null;
+          if (prevBar && Math.floor(prevBar.ts / 3600) === hourBucket) {
+            prevBar.h = Math.max(prevBar.h, barH);
+            prevBar.l = Math.min(prevBar.l, barL);
+            prevBar.c = cl;
+          } else {
+            tmp.push({ ts: tsVal, h: barH, l: barL, c: cl });
+          }
         }
       }
       if (tmp.length >= 12) { bars = tmp; break; }

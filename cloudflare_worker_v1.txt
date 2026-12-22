@@ -1143,7 +1143,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (cachedBtc) {
         q["BTC-USD"] = { ...cachedBtc, fetchedAt: Date.now() };
       } else {
-        // v4.83：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
+        // v4.84：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
         if (Date.now() >= _binanceSkipUntil) {
           reqs.push({
             url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
@@ -1915,7 +1915,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
   if (q["^TWII"]) {
-    // v4.83 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
+    // v4.84 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
     const lkgTwii = _memGet("twii:lkg");
     if (lkgTwii && lkgTwii.price > 1000) {
       const curT = q["^TWII"];
@@ -2085,7 +2085,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
   if (chosenTxf) {
-    // v4.83 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
+    // v4.84 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
     const lkgTxf = _memGet("txf:lkg");
     if (lkgTxf && lkgTxf.price > 1000 && (!chosenTxf.sessionTag || !lkgTxf.sessionTag || chosenTxf.sessionTag === lkgTxf.sessionTag)) {
       const hasBothTs = Number(chosenTxf.mktTs) > 0 && Number(lkgTxf.mktTs) > 0;
@@ -2480,7 +2480,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (B2) v4.83 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
+      // (B2) v4.84 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
       // 依序備援：凱基證券(10) → 玉山證券(9) → 永豐金證券(8) → 統一綜合證券(7) → 證交所官方同日精算(6) → 獨立保底備援
       try {
         const marginBundleCands = [];
@@ -2581,7 +2581,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           return false;
         };
 
-        // v4.83 已移除所有券商 MoneyDJ 私有 JSON 介面，全面改用官方公開資料（證交所 OpenAPI STOCK_DAY_ALL + MI_MARGN 精算；備援：OP投資 / Blave）
+        // v4.84 已移除所有券商 MoneyDJ 私有 JSON 介面，全面改用官方公開資料（證交所 OpenAPI STOCK_DAY_ALL + MI_MARGN 精算；備援：OP投資 / Blave）
         const _xdjSamples = {};
         const _brokerStatuses = {};
         const _marginCacheMode = "official_open_data";
@@ -3399,7 +3399,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.83",
+      service: "每日股市&ETF Cloudflare Worker v4.84",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3887,7 +3887,7 @@ async function _handleGet(request, env, ctx) {
     return _jsonResponse(snap);
   }
 
-  // Mode: breakout_scan (v4.83) -> 起漲點推薦雷達（技術型態＋量價發動＋法人/融資籌碼＋大盤順勢，0耗富果）
+  // Mode: breakout_scan (v4.84) -> 起漲點推薦雷達（技術型態＋量價發動＋法人/融資籌碼＋大盤順勢，0耗富果）
   if (mode === "breakout_scan") {
     const forceScan = params.get("refresh") === "1" || bypassCache;
     const customSyms = String(params.get("syms") || "").split(",").map((s) => s.trim().toUpperCase().replace(/\.TWO?$/, "")).filter((s) => /^[1-9][0-9]{3}$/.test(s)).slice(0, 20);
@@ -3948,14 +3948,16 @@ async function _handleGet(request, env, ctx) {
     const _avg = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
     const _cleanNum = (s) => parseFloat(String(s || "").replace(/,/g, "").trim());
 
-    // 1. 大盤順勢濾網（加權指數是否站上 20 日線）
+    // 1. 大盤順勢濾網（加權指數是否站上 20 日線）＋大盤 20 日報酬率（供 RS 相對強度計算）
     const twiiBars = _extractCloses(rTwii && rTwii.text);
     let mktBull = false;
-    let mktClose = 0, mktMa20 = 0;
+    let mktClose = 0, mktMa20 = 0, twiiRet20 = 0;
     if (twiiBars.length >= 20) {
       mktClose = +twiiBars[twiiBars.length - 1].c.toFixed(2);
       mktMa20 = +_avg(twiiBars.slice(-20).map((b) => b.c)).toFixed(2);
       mktBull = mktClose >= mktMa20;
+      const baseTwii = twiiBars.length >= 21 ? twiiBars[twiiBars.length - 21].c : twiiBars[0].c;
+      if (baseTwii > 0) twiiRet20 = ((mktClose - baseTwii) / baseTwii) * 100;
     }
 
     // 2. 三大法人個股買賣超（T86，單位：股 → 轉張數）
@@ -4038,31 +4040,82 @@ async function _handleGet(request, env, ctx) {
       const crossMa20 = prev.c <= prevMa20 && cur.c > ma20;
       const stopLoss = +Math.min(cur.l, high20 * 0.97).toFixed(2);
 
+      // Squeeze 能量壓縮指標（布林通道 20,2 縮進 肯特通道 20,1.5×ATR）
+      const _isSqueezeAt = (endIdx) => {
+        if (endIdx < 19) return false;
+        const win = bars.slice(endIdx - 19, endIdx + 1);
+        const wC = win.map((b) => b.c);
+        const mean = _avg(wC);
+        const variance = _avg(wC.map((v) => (v - mean) * (v - mean)));
+        const std = Math.sqrt(variance);
+        let trSum = 0;
+        for (let j = endIdx - 19; j <= endIdx; j++) {
+          const b = bars[j];
+          const pc = j > 0 ? bars[j - 1].c : b.c;
+          trSum += Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc));
+        }
+        const atr20 = trSum / 20;
+        const bbUp = mean + 2 * std, bbLo = mean - 2 * std;
+        const kcUp = mean + 1.5 * atr20, kcLo = mean - 1.5 * atr20;
+        return bbUp < kcUp && bbLo > kcLo;
+      };
+      const isSqueezeNow = _isSqueezeAt(bars.length - 1);
+      let squeezeBars10 = 0, wasSqueezeRecent = false;
+      for (let idx = Math.max(19, bars.length - 10); idx < bars.length; idx++) {
+        if (_isSqueezeAt(idx)) {
+          squeezeBars10++;
+          if (idx < bars.length - 1 && idx >= bars.length - 6) wasSqueezeRecent = true;
+        }
+      }
+      const squeezeFire = wasSqueezeRecent && !isSqueezeNow && cur.c > ma20;
+      const squeezeState = squeezeFire ? "fire" : (isSqueezeNow ? "on" : "off");
+
+      // RS 相對大盤強度（近 20 日報酬差）
+      const baseStock20 = bars.length >= 21 ? bars[bars.length - 21].c : bars[0].c;
+      const stockRet20 = baseStock20 > 0 ? ((cur.c - baseStock20) / baseStock20) * 100 : 0;
+      const rs20 = +(stockRet20 - twiiRet20).toFixed(2);
+
+      // 近 30 日 K 線與 MA5/MA20（供前端卡片直接繪製迷你技術線型，免額外打 API）
+      const sparkStart = Math.max(0, bars.length - 30);
+      const spark = [];
+      for (let i = sparkStart; i < bars.length; i++) {
+        const b = bars[i];
+        const m5 = i >= 4 ? +_avg(closes.slice(i - 4, i + 1)).toFixed(2) : null;
+        const m20 = i >= 19 ? +_avg(closes.slice(i - 19, i + 1)).toFixed(2) : null;
+        spark.push([+b.o.toFixed(2), +b.h.toFixed(2), +b.l.toFixed(2), +b.c.toFixed(2), m5, m20]);
+      }
+
       let score = 0;
       const tags = [];
-      // 技術型態與突破（45 分）
-      if (breakHigh20) { score += 20; tags.push("突破20日高"); }
-      else if (crossMa20) { score += 14; tags.push("剛站上月線"); }
-      else if (cur.c > ma20 && ma20 >= prevMa20) { score += 10; tags.push("月線上揚"); }
-      if (cur.c > ma20 && ma5 >= ma20 * 0.99) { score += 10; }
-      if (squeezePct <= 6) { score += 15; tags.push("均線緊密糾結"); }
-      else if (squeezePct <= 10) { score += 10; tags.push("均線整理"); }
-      else if (squeezePct <= 15) { score += 5; }
+      // 技術型態、突破與 Squeeze（45 分）
+      if (breakHigh20) { score += 18; tags.push("突破20日高"); }
+      else if (crossMa20) { score += 12; tags.push("剛站上月線"); }
+      else if (cur.c > ma20 && ma20 >= prevMa20) { score += 8; tags.push("月線上揚"); }
+      if (cur.c > ma20 && ma5 >= ma20 * 0.99) { score += 12; }
+      if (squeezeFire) { score += 15; tags.push("Squeeze能量釋放"); }
+      else if (isSqueezeNow) { score += 12; tags.push(`Squeeze蓄勢(${squeezeBars10}日)`); }
+      else if (squeezePct <= 6) { score += 10; tags.push("均線緊密糾結"); }
+      else if (squeezePct <= 10) { score += 6; tags.push("均線整理"); }
       if (bias20 > 12) { score = Math.max(0, score - 10); tags.push("乖離偏大"); }
 
-      // 量價發動（20 分）
-      if (volRatio >= 1.8 && isRedK) { score += 20; tags.push(`爆量紅K(${volRatio}x)`); }
-      else if (volRatio >= 1.4 && isRedK) { score += 14; tags.push(`放量紅K(${volRatio}x)`); }
-      else if (volRatio >= 1.2) { score += 8; tags.push(`量增(${volRatio}x)`); }
+      // 量價發動（15 分）
+      if (volRatio >= 1.8 && isRedK) { score += 15; tags.push(`爆量紅K(${volRatio}x)`); }
+      else if (volRatio >= 1.4 && isRedK) { score += 10; tags.push(`放量紅K(${volRatio}x)`); }
+      else if (volRatio >= 1.2) { score += 6; tags.push(`量增(${volRatio}x)`); }
 
-      // 籌碼確認（25 分）
+      // RS 相對大盤強度（10 分）
+      if (rs20 >= 8) { score += 10; tags.push(`RS強(+${rs20}%)`); }
+      else if (rs20 >= 3) { score += 6; tags.push(`RS領先(+${rs20}%)`); }
+      else if (rs20 >= 0) { score += 3; }
+
+      // 籌碼確認（20 分）
       const ch = chipMap[k.sym] || null;
       const mg = mgMap[k.sym] || null;
       if (ch) {
         if (ch.totalLots > 0) {
-          score += 10;
-          if (ch.foreignLots > 0 && ch.trustLots > 0) { score += 5; tags.push("外資投信同買"); }
-          else if (ch.trustLots > 0) { score += 5; tags.push("投信買超"); }
+          score += 8;
+          if (ch.foreignLots > 0 && ch.trustLots > 0) { score += 4; tags.push("外資投信同買"); }
+          else if (ch.trustLots > 0) { score += 4; tags.push("投信買超"); }
           else { tags.push("法人買超"); }
         } else if (ch.totalLots < 0 && chgPct > 2) {
           tags.push("留意法人調節");
@@ -4070,9 +4123,9 @@ async function _handleGet(request, env, ctx) {
       }
       if (mg) {
         if (mg.usagePct < 25 && mg.chgLots <= Math.max(300, Math.round(mg.balLots * 0.08))) {
-          score += 10; tags.push("融資健康");
+          score += 8; tags.push("融資健康");
         } else if (mg.usagePct < 40) {
-          score += 5;
+          score += 4;
         } else if (mg.usagePct >= 50) {
           tags.push(`融資偏高(${mg.usagePct}%)`);
         }
@@ -4087,27 +4140,32 @@ async function _handleGet(request, env, ctx) {
         name: k.name,
         market: k.market,
         price: +cur.c.toFixed(2),
+        prevClose: +prev.c.toFixed(2),
         chgPct,
         volRatio,
         bias20,
         squeezePct,
+        squeezeState,
+        squeezeBars10,
+        rs20,
         high20: +high20.toFixed(2),
         stopLoss,
         score,
         grade,
-        tags: tags.slice(0, 5),
+        tags: tags.slice(0, 6),
         instTotalLots: ch ? ch.totalLots : null,
         foreignLots: ch ? ch.foreignLots : null,
         trustLots: ch ? ch.trustLots : null,
         marginUsagePct: mg ? mg.usagePct : null,
         marginChgLots: mg ? mg.chgLots : null,
+        spark,
       });
     }
 
     items.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
     const outScan = {
       ok: true,
-      version: "v4.83",
+      version: "v4.84",
       updated: new Date().toISOString(),
       marketBull: mktBull,
       twiiClose: mktClose || null,
@@ -5328,7 +5386,7 @@ async function _detect60mKdSignal(sym, market, nowMs, opts = {}) {
           const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
           const barH = Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl);
           const barL = Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl);
-          // v4.83 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
+          // v4.84 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
           const hourBucket = Math.floor(tsVal / 3600);
           const prevBar = tmp.length ? tmp[tmp.length - 1] : null;
           if (prevBar && Math.floor(prevBar.ts / 3600) === hourBucket) {

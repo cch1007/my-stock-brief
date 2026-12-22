@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.83</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.84</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -476,7 +476,7 @@
                 <h2 class="text-base font-bold text-slate-900 dark:text-white">起漲點推薦雷達</h2>
                 <span id="breakout-mkt-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">待掃描</span>
               </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">技術突破45＋量價20＋法人融資25＋大盤順勢10｜滿分100（僅供研究參考）</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">技術與Squeeze45＋量價15＋RS強度10＋籌碼20＋大盤10｜最多顯示4檔，其餘收納於下拉選單</p>
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
@@ -3235,7 +3235,7 @@
             idx._mktTs = 0;
             idx._src = "";
           }
-          // v18.83 台指期強化防舊價覆蓋鎖：
+          // v18.84 台指期強化防舊價覆蓋鎖：
           // 1) TXF 同盤別 120 秒內，不論同源或跨源，凡 mktTs 倒退（如鉅亨網多節點 60s 舊包）一律攔截
           // 2) TXF 20 秒內禁止低優先級 cnyes 降級覆蓋高優先級 taifex_ha / taifex
           // 3) 其他大盤維持 20 秒內同來源攔截亂序舊包
@@ -6835,7 +6835,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.83',
+          version: 'v18.84',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7276,7 +7276,7 @@
       });
     })();
 
-    // ========== 起漲點推薦雷達（v18.83） ==========
+    // ========== 起漲點推薦雷達（v18.84：Squeeze + RS + 即時報價 + 內嵌迷你 K 線 + 最多 4 檔其餘下拉選單） ==========
     (function initBreakoutRadar() {
       const scanBtn = document.getElementById("breakout-scan-btn");
       const wlBtn = document.getElementById("breakout-wl-btn");
@@ -7285,11 +7285,162 @@
       const badgeEl = document.getElementById("breakout-mkt-badge");
       if (!scanBtn || !listEl) return;
 
+      let _lastScanItems = [];
+      let _liveTimer = null;
+
+      const drawMiniKline = (canvas, spark) => {
+        if (!canvas || !Array.isArray(spark) || spark.length < 2) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = canvas.clientWidth || 280;
+        const h = canvas.clientHeight || 88;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        let minP = Infinity, maxP = -Infinity;
+        for (const bar of spark) {
+          if (bar[2] < minP) minP = bar[2];
+          if (bar[1] > maxP) maxP = bar[1];
+          if (bar[4] != null) { if (bar[4] < minP) minP = bar[4]; if (bar[4] > maxP) maxP = bar[4]; }
+          if (bar[5] != null) { if (bar[5] < minP) minP = bar[5]; if (bar[5] > maxP) maxP = bar[5]; }
+        }
+        if (!isFinite(minP) || !isFinite(maxP) || maxP <= minP) return;
+        const padX = 4, padY = 6;
+        const plotW = w - padX * 2, plotH = h - padY * 2;
+        const yOf = (p) => padY + (1 - (p - minP) / (maxP - minP)) * plotH;
+        const step = plotW / spark.length;
+        const cw = Math.max(2, step * 0.58);
+
+        for (let i = 0; i < spark.length; i++) {
+          const [o, hi, lo, c] = spark[i];
+          const cx = padX + i * step + step / 2;
+          const isUp = c >= o;
+          ctx.strokeStyle = isUp ? "#ef4444" : "#10b981";
+          ctx.fillStyle = isUp ? "#ef4444" : "#10b981";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx, yOf(hi));
+          ctx.lineTo(cx, yOf(lo));
+          ctx.stroke();
+          const top = yOf(Math.max(o, c));
+          const bot = yOf(Math.min(o, c));
+          ctx.fillRect(cx - cw / 2, top, cw, Math.max(1.2, bot - top));
+        }
+
+        const drawLine = (idx, color) => {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i < spark.length; i++) {
+            const v = spark[i][idx];
+            if (v == null) continue;
+            const cx = padX + i * step + step / 2;
+            const cy = yOf(v);
+            if (!started) { ctx.moveTo(cx, cy); started = true; }
+            else ctx.lineTo(cx, cy);
+          }
+          ctx.stroke();
+        };
+        drawLine(4, "#f59e0b");
+        drawLine(5, "#3b82f6");
+      };
+
+      const cardHtml = (it, idPrefix) => {
+        const isStrong = it.score >= 75;
+        const isWatch = it.score >= 60 && it.score < 75;
+        const scoreCls = isStrong
+          ? "bg-emerald-600 text-white"
+          : (isWatch ? "bg-amber-500 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200");
+        const chgCls = it.chgPct > 0 ? "text-rose-500" : (it.chgPct < 0 ? "text-emerald-500" : "text-slate-500");
+        const chgStr = `${it.chgPct > 0 ? "+" : ""}${Number(it.chgPct).toFixed(2)}%`;
+        const instStr = it.instTotalLots !== null ? `${it.instTotalLots > 0 ? "+" : ""}${it.instTotalLots} 張` : "待補";
+        const mgStr = it.marginUsagePct !== null ? `${it.marginUsagePct}%` : "待補";
+        const rsStr = typeof it.rs20 === "number" ? `${it.rs20 > 0 ? "+" : ""}${it.rs20}%` : "--";
+        const sqBadge = it.squeezeState === "fire"
+          ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-[10px] font-bold text-rose-700 dark:text-rose-300">Squeeze釋放</span>`
+          : (it.squeezeState === "on"
+            ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-[10px] font-bold text-amber-700 dark:text-amber-300">Squeeze蓄勢</span>`
+            : "");
+        const tagsHtml = (it.tags || []).map((t) => `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-300">${t}</span>`).join("");
+        return `
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-2" data-bscan-card="${it.sym}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-sm text-slate-900 dark:text-white">${it.name}</span>
+                  <span class="text-[11px] font-semibold text-slate-500 tabular-nums">${it.sym}</span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" title="即時報價"></span>
+                  ${sqBadge}
+                </div>
+                <div class="flex items-center gap-2 mt-0.5 text-xs tabular-nums flex-wrap">
+                  <span id="${idPrefix}-p-${it.sym}" class="font-bold text-slate-900 dark:text-white text-sm">${it.price}</span>
+                  <span id="${idPrefix}-c-${it.sym}" class="font-semibold ${chgCls}">${chgStr}</span>
+                  <span class="text-[11px] text-slate-500">量比 ${it.volRatio}x</span>
+                  <span class="text-[11px] text-slate-500">RS ${rsStr}</span>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${scoreCls}">${it.score} 分</span>
+                <div class="text-[10px] text-slate-500 mt-0.5">${it.grade}</div>
+              </div>
+            </div>
+            <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/60 p-1.5">
+              <div class="flex items-center justify-between text-[10px] text-slate-400 px-0.5 mb-0.5">
+                <span>近30日 K線（紅漲綠跌）</span>
+                <span><b class="text-amber-500">MA5</b> · <b class="text-blue-500">MA20</b></span>
+              </div>
+              <canvas id="${idPrefix}-cv-${it.sym}" class="w-full h-[86px] block"></canvas>
+            </div>
+            <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/70 dark:border-slate-700/60 tabular-nums">
+              <span>法人 <b class="text-slate-700 dark:text-slate-200">${instStr}</b>｜融資 <b class="text-slate-700 dark:text-slate-200">${mgStr}</b></span>
+              <span>認錯參考 <b class="text-emerald-600 dark:text-emerald-400">${it.stopLoss}</b></span>
+            </div>
+          </div>`;
+      };
+
+      const refreshLivePrices = async (items) => {
+        if (!Array.isArray(items) || !items.length) return;
+        const base = (typeof getApiBase === "function") ? getApiBase() : "https://my-stock-api.cch1007.workers.dev/";
+        const sep = base.includes("?") ? "&" : "?";
+        const syms = items.map((x) => x.sym).filter(Boolean).slice(0, 20);
+        if (!syms.length) return;
+        try {
+          const url = `${base}${sep}lane=watchlist&tw=${encodeURIComponent(syms.join(","))}`;
+          const data = await (typeof fetchJsonWithTimeout === "function" ? fetchJsonWithTimeout(url, 8000) : fetch(url).then((r) => r.json()));
+          const quotes = (data && data.quotes) || {};
+          for (const it of items) {
+            const q = quotes[it.sym];
+            if (!q || typeof q.price !== "number" || q.price <= 0) continue;
+            it.price = +q.price.toFixed(2);
+            if (typeof q.changePct === "number") it.chgPct = +q.changePct.toFixed(2);
+            else if (it.prevClose > 0) it.chgPct = +(((it.price - it.prevClose) / it.prevClose) * 100).toFixed(2);
+            for (const pfx of ["btop", "bdrop"]) {
+              const pe = document.getElementById(`${pfx}-p-${it.sym}`);
+              const ce = document.getElementById(`${pfx}-c-${it.sym}`);
+              if (pe) pe.textContent = it.price;
+              if (ce) {
+                ce.textContent = `${it.chgPct > 0 ? "+" : ""}${Number(it.chgPct).toFixed(2)}%`;
+                ce.className = `font-semibold ${it.chgPct > 0 ? "text-rose-500" : (it.chgPct < 0 ? "text-emerald-500" : "text-slate-500")}`;
+              }
+            }
+          }
+        } catch (_) {}
+      };
+
       const renderBreakout = (data) => {
         if (!data || !data.ok || !Array.isArray(data.items) || data.items.length === 0) {
           listEl.innerHTML = `<div class="col-span-full text-xs text-rose-500 py-4 text-center">暫無符合掃描條件的資料，請稍後再試。</div>`;
           return;
         }
+        _lastScanItems = data.items;
+        const top4 = data.items.slice(0, 4);
+        const rest = data.items.slice(4);
+
         if (badgeEl) {
           badgeEl.textContent = data.marketBull ? "大盤多頭順勢 (+10)" : "大盤震盪／偏空 (+0)";
           badgeEl.className = data.marketBull
@@ -7300,48 +7451,53 @@
           const tStr = data.updated ? new Date(data.updated).toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit" }) : "";
           const chipTxt = data.hasChips ? "含三大法人" : "法人待補";
           const mgTxt = data.hasMargin ? "含融資水位" : "融資待補";
-          metaEl.textContent = `已掃描 ${data.scannedCount} 檔｜加權 ${data.twiiClose || "--"} vs 月線 ${data.twiiMa20 || "--"}｜${chipTxt}・${mgTxt}｜更新 ${tStr}`;
+          metaEl.textContent = `已掃描 ${data.scannedCount} 檔（顯示前 ${top4.length} 檔，其餘 ${rest.length} 檔收納下拉選單）｜加權 ${data.twiiClose || "--"} vs 月線 ${data.twiiMa20 || "--"}｜${chipTxt}・${mgTxt}｜更新 ${tStr}`;
           metaEl.classList.remove("hidden");
         }
-        listEl.innerHTML = data.items.map((it) => {
-          const isStrong = it.score >= 75;
-          const isWatch = it.score >= 60 && it.score < 75;
-          const scoreCls = isStrong
-            ? "bg-emerald-600 text-white"
-            : (isWatch ? "bg-amber-500 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200");
-          const chgCls = it.chgPct > 0 ? "text-rose-500" : (it.chgPct < 0 ? "text-emerald-500" : "text-slate-500");
-          const chgStr = `${it.chgPct > 0 ? "+" : ""}${Number(it.chgPct).toFixed(2)}%`;
-          const instStr = it.instTotalLots !== null ? `${it.instTotalLots > 0 ? "+" : ""}${it.instTotalLots} 張` : "待補";
-          const mgStr = it.marginUsagePct !== null ? `${it.marginUsagePct}%` : "待補";
-          const tagsHtml = (it.tags || []).map((t) => `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-300">${t}</span>`).join("");
-          return `
-            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3 space-y-2">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <span class="font-bold text-sm text-slate-900 dark:text-white">${it.name}</span>
-                    <span class="text-[11px] font-semibold text-slate-500 tabular-nums">${it.sym}</span>
-                    <span class="text-[10px] px-1 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">${it.market}</span>
-                  </div>
-                  <div class="flex items-center gap-2 mt-0.5 text-xs tabular-nums">
-                    <span class="font-bold text-slate-900 dark:text-white">${it.price}</span>
-                    <span class="font-semibold ${chgCls}">${chgStr}</span>
-                    <span class="text-[11px] text-slate-500">量比 ${it.volRatio}x</span>
-                    <span class="text-[11px] text-slate-500">乖離 ${it.bias20 > 0 ? "+" : ""}${it.bias20}%</span>
-                  </div>
-                </div>
-                <div class="text-right shrink-0">
-                  <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${scoreCls}">${it.score} 分</span>
-                  <div class="text-[10px] text-slate-500 mt-0.5">${it.grade}</div>
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-1">${tagsHtml}</div>
-              <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/70 dark:border-slate-700/60 tabular-nums">
-                <span>法人 <b class="text-slate-700 dark:text-slate-200">${instStr}</b>｜融資使用 <b class="text-slate-700 dark:text-slate-200">${mgStr}</b></span>
-                <span>認錯參考 <b class="text-emerald-600 dark:text-emerald-400">${it.stopLoss}</b></span>
-              </div>
-            </div>`;
-        }).join("");
+
+        const dropdownHtml = rest.length > 0 ? `
+          <div class="col-span-full pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="breakout-more-select" class="text-xs font-bold text-slate-700 dark:text-slate-200">其他候選標的（共 ${rest.length} 檔，下拉切換即時股價與線圖）</label>
+              <select id="breakout-more-select" class="w-full sm:w-auto min-w-[220px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                <option value="">請選擇其他標的查看…</option>
+                ${rest.map((it) => `<option value="${it.sym}">${it.score}分｜${it.name} (${it.sym})｜${it.price} (${it.chgPct > 0 ? "+" : ""}${it.chgPct}%)</option>`).join("")}
+              </select>
+            </div>
+            <div id="breakout-more-view" class="hidden"></div>
+          </div>` : "";
+
+        listEl.innerHTML = top4.map((it) => cardHtml(it, "btop")).join("") + dropdownHtml;
+
+        requestAnimationFrame(() => {
+          for (const it of top4) {
+            drawMiniKline(document.getElementById(`btop-cv-${it.sym}`), it.spark);
+          }
+        });
+
+        const selEl = document.getElementById("breakout-more-select");
+        const viewEl = document.getElementById("breakout-more-view");
+        if (selEl && viewEl) {
+          selEl.addEventListener("change", () => {
+            const sym = selEl.value;
+            if (!sym) { viewEl.innerHTML = ""; viewEl.classList.add("hidden"); return; }
+            const picked = rest.find((x) => x.sym === sym);
+            if (!picked) return;
+            viewEl.innerHTML = cardHtml(picked, "bdrop");
+            viewEl.classList.remove("hidden");
+            requestAnimationFrame(() => {
+              drawMiniKline(document.getElementById(`bdrop-cv-${picked.sym}`), picked.spark);
+            });
+            refreshLivePrices([picked]);
+          });
+        }
+
+        refreshLivePrices(_lastScanItems);
+        if (_liveTimer) clearInterval(_liveTimer);
+        _liveTimer = setInterval(() => {
+          if (document.hidden || !_lastScanItems.length) return;
+          refreshLivePrices(_lastScanItems);
+        }, 15000);
       };
 
       const runScan = async (useWatchlist) => {
@@ -7364,7 +7520,7 @@
           }
           q += `&syms=${encodeURIComponent(syms.join(","))}`;
         }
-        listEl.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-4 text-center">正在分析技術線型、量比、法人與融資水位...</div>`;
+        listEl.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-4 text-center">正在分析 VCP/Squeeze 壓縮、RS 強度、法人與融資水位…</div>`;
         scanBtn.disabled = true;
         if (wlBtn) wlBtn.disabled = true;
         try {

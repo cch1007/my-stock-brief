@@ -1143,7 +1143,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (cachedBtc) {
         q["BTC-USD"] = { ...cachedBtc, fetchedAt: Date.now() };
       } else {
-        // v4.81：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
+        // v4.83：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
         if (Date.now() >= _binanceSkipUntil) {
           reqs.push({
             url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
@@ -1915,7 +1915,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
   if (q["^TWII"]) {
-    // v4.81 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
+    // v4.83 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
     const lkgTwii = _memGet("twii:lkg");
     if (lkgTwii && lkgTwii.price > 1000) {
       const curT = q["^TWII"];
@@ -2085,7 +2085,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
   if (chosenTxf) {
-    // v4.81 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
+    // v4.83 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
     const lkgTxf = _memGet("txf:lkg");
     if (lkgTxf && lkgTxf.price > 1000 && (!chosenTxf.sessionTag || !lkgTxf.sessionTag || chosenTxf.sessionTag === lkgTxf.sessionTag)) {
       const hasBothTs = Number(chosenTxf.mktTs) > 0 && Number(lkgTxf.mktTs) > 0;
@@ -2480,7 +2480,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (B2) v4.81 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
+      // (B2) v4.83 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
       // 依序備援：凱基證券(10) → 玉山證券(9) → 永豐金證券(8) → 統一綜合證券(7) → 證交所官方同日精算(6) → 獨立保底備援
       try {
         const marginBundleCands = [];
@@ -2581,106 +2581,12 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           return false;
         };
 
-        // v4.81 直連嘉實資訊 MoneyDJ b2brwdCommon JSON API（凱基 → 玉山 → 統一綜合，0 iframe / 0 HTML / 100% 精準欄位）
-        // 實測格式：{"V1":"2026/12/21","V2":"融資張數","V3":"融資餘額(萬元)","V4":"融券餘額(張)","V5":"資券相抵","V6":"融資維持率(%)","V7":"加權指數"}
+        // v4.83 已移除所有券商 MoneyDJ 私有 JSON 介面，全面改用官方公開資料（證交所 OpenAPI STOCK_DAY_ALL + MI_MARGN 精算；備援：OP投資 / Blave）
         const _xdjSamples = {};
-        const _parseXdjJson = (rawText, srcName, prio) => {
-          try {
-            const j = JSON.parse(String(rawText || ""));
-            const rows = (j && j.ResultSet && Array.isArray(j.ResultSet.Result)) ? j.ResultSet.Result
-              : (j && j.resultSet && Array.isArray(j.resultSet.result)) ? j.resultSet.result
-              : [];
-            if (wantDebug && rows.length > 0 && !_xdjSamples[srcName]) {
-              _xdjSamples[srcName] = rows.slice(0, 2);
-            }
-            const norm = [];
-            for (const row of rows.slice(0, 10)) {
-              if (!row || typeof row !== "object") continue;
-              const ymd = _toYmdNum(row.V1 || "");
-              const balWan = _num(row.V3); // 單位：萬元（÷10000 = 億元）
-              const ratio = _num(row.V6);  // 單位：%
-              if (ymd >= 20000101 && !isNaN(balWan) && balWan > 0 && !isNaN(ratio) && ratio >= 80 && ratio <= 350) {
-                norm.push({ ymd, balWan, ratio });
-              }
-            }
-            if (norm.length > 0) {
-              norm.sort((a, b) => b.ymd - a.ymd);
-              const cur = norm[0];
-              const prev = norm[1] || null;
-              const bal = +(cur.balWan / 10000).toFixed(2);
-              const chg = prev ? +((cur.balWan - prev.balWan) / 10000).toFixed(2) : undefined;
-              marginBundleCands.push({
-                ymd: cur.ymd,
-                prio,
-                bal,
-                chg,
-                ratio: +cur.ratio.toFixed(2),
-                src: srcName
-              });
-              return true;
-            }
-          } catch (_) {}
-          return false;
-        };
-
-        // v4.81 僅限平日台灣時間 21:00 後抓 1 次（KV + 記憶體快取 margin_daily_bundle_v1）：白天與週末 0 次請求；抓到今日資料後當天鎖定，未公布期間每 30 分鐘最多試 1 次，且命中第 1 家即停止
-        let _marginCacheMode = "init";
         const _brokerStatuses = {};
-        const _twNow = new Date();
-        const _twTodayYmd = _toYmdNum(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(_twNow));
-        const _twWeekdayStr = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Taipei", weekday: "short" }).format(_twNow);
-        const _twHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Taipei", hour: "2-digit", hour12: false }).format(_twNow)) % 24;
-        const _inFetchWindow = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(_twWeekdayStr) && _twHour >= 21;
-        let _dailyCached = globalThis._marginDailyCache || null;
-        if ((!_dailyCached || !_dailyCached.ymd) && env && env.STOCK_KV) {
-          try {
-            const rawKv = await env.STOCK_KV.get("margin_daily_bundle_v1");
-            if (rawKv) _dailyCached = JSON.parse(rawKv);
-          } catch (_) {}
-        }
-        const _hasToday = !!(_dailyCached && _dailyCached.ymd >= _twTodayYmd && _dailyCached.bal > 0 && _dailyCached.ratio > 0);
-        const _inCooldown = !!(_dailyCached && _dailyCached.lastTryTs && (Date.now() - _dailyCached.lastTryTs < 30 * 60 * 1000));
-        if (url.searchParams.get("bypass") !== "1" && (!_inFetchWindow || _hasToday || _inCooldown)) {
-          _marginCacheMode = _hasToday ? "hit_today" : (!_inFetchWindow ? "wait_window" : "cooldown");
-          if (_dailyCached && _dailyCached.ymd > 0 && _dailyCached.bal > 0 && _dailyCached.ratio > 0) {
-            marginBundleCands.push({
-              ymd: _dailyCached.ymd,
-              prio: _dailyCached.prio || 10,
-              bal: _dailyCached.bal,
-              chg: _dailyCached.chg,
-              ratio: _dailyCached.ratio,
-              src: _dailyCached.src || "凱基證券"
-            });
-          }
-        } else {
-          const _brokerSpecs = [
-            { key: "kgiMaint", name: "凱基證券", prio: 10, url: "https://kgiweb.moneydj.com/b2brwdCommon/jsondata/32/06/4a/twstockdata.xdjjson?x=afterHours-market0002-1&b=d&c=61", referer: "https://kgiweb.moneydj.com/b2brwd/page/afterhours/market/0002" },
-            { key: "esunMaint", name: "玉山證券", prio: 9, url: "https://sjis.esunsec.com.tw/b2brwdCommon/jsondata/32/06/4a/twstockdata.xdjjson?x=afterHours-market0002-1&b=d&c=61", referer: "https://sjis.esunsec.com.tw/b2brwd/page/afterHours/market/0002" },
-            { key: "pscMaint", name: "統一綜合證券", prio: 8, url: "https://pscnetsecrwd.moneydj.com/b2brwdCommon/jsondata/32/06/4a/twstockdata.xdjjson?x=afterHours-market0002-1&b=d&c=61", referer: "https://pscnetsecrwd.moneydj.com/b2brwd/page/afterhours/market/0002" },
-          ];
-          let _freshBundle = null;
-          for (const sp of _brokerSpecs) {
-            const beforeLen = marginBundleCands.length;
-            const r = await _fetchSafe(sp.url, { headers: { ...BASE_HEADERS, Accept: "application/json,*/*", Referer: sp.referer } }, 5000);
-            usedSubreqs++;
-            _brokerStatuses[sp.key] = r ? r.status : 0;
-            if (r && r.text && _parseXdjJson(r.text, sp.name, sp.prio) && marginBundleCands.length > beforeLen) {
-              _freshBundle = marginBundleCands[marginBundleCands.length - 1];
-              // 若已抓到今日資料或成功取得最新一筆，直接停止，不打後續備援券商
-              break;
-            }
-          }
-          _marginCacheMode = _freshBundle ? "fetched" : "fallback";
-          const _toSave = _freshBundle
-            ? { ..._freshBundle, lastTryTs: Date.now() }
-            : (_dailyCached ? { ..._dailyCached, lastTryTs: Date.now() } : { ymd: 0, lastTryTs: Date.now() });
-          globalThis._marginDailyCache = _toSave;
-          if (env && env.STOCK_KV) {
-            try { await env.STOCK_KV.put("margin_daily_bundle_v1", JSON.stringify(_toSave), { expirationTtl: 604800 }); } catch (_) {}
-          }
-        }
+        const _marginCacheMode = "official_open_data";
 
-        // 第 5 順位（原子 3 合 1）：證交所官方 MI_MARGN（餘額＋增減）＋同日 STOCK_DAY_ALL 官方精算維持率
+        // 第 1 順位（官方公開資料・原子 3 合 1）：證交所官方 MI_MARGN（餘額＋增減）＋同日 OpenAPI STOCK_DAY_ALL 精算維持率
         try {
           const mgObj = JSON.parse((fMap.margn && fMap.margn.text) || "{}");
           const sdRaw = JSON.parse((fMap.stockDayAll && fMap.stockDayAll.text) || "null");
@@ -2731,24 +2637,53 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
               const flds = stockTbl.fields || [];
               let mBalIdx = flds.findIndex((f) => String(f).includes("今日餘額"));
               if (mBalIdx < 0 || mBalIdx > 8) mBalIdx = 6;
-              let totalMktValK = 0, matchedCnt = 0;
+              let totalMktValK = 0, matchedCnt = 0, unmatchedCnt = 0;
+              let totalLots = 0, matchedLots = 0;
+              const unmatchedSample = [];
               (stockTbl.data || []).forEach((row) => {
                 const code = String(row[0] || "").trim();
                 const lots = _num(row[mBalIdx]);
-                const cp = priceMap[code];
-                if (lots > 0 && cp > 0) {
-                  totalMktValK += lots * cp;
-                  matchedCnt++;
+                if (lots > 0) {
+                  totalLots += lots;
+                  const cp = priceMap[code];
+                  if (cp > 0) {
+                    totalMktValK += lots * cp;
+                    matchedLots += lots;
+                    matchedCnt++;
+                  } else {
+                    unmatchedCnt++;
+                    if (unmatchedSample.length < 8) unmatchedSample.push(`${code}:${lots}`);
+                  }
                 }
               });
               if (matchedCnt > 100 && totalMktValK > 0) {
-                const exactRatio = +((totalMktValK / totalMarginAmtK) * 100).toFixed(2);
-                if (exactRatio >= 80 && exactRatio <= 350) {
+                const rawRatio = +((totalMktValK / totalMarginAmtK) * 100).toFixed(2);
+                const lotCov = totalLots > 0 ? (matchedLots / totalLots) : 1;
+                // 若有少數標的未出現在 STOCK_DAY_ALL 收盤價表（如暫停交易／未成交／特殊代號），依張數覆蓋率對齊分子分母口徑
+                const adjRatio = (lotCov >= 0.80 && lotCov < 0.9995)
+                  ? +((totalMktValK / (totalMarginAmtK * lotCov)) * 100).toFixed(2)
+                  : rawRatio;
+                const finalRatio = (adjRatio >= 80 && adjRatio <= 350) ? adjRatio : rawRatio;
+                if (wantDebug) {
+                  chips._twseCalcDebug = {
+                    rawRatio,
+                    adjRatio,
+                    lotCoveragePct: +(lotCov * 100).toFixed(2),
+                    matchedCnt,
+                    unmatchedCnt,
+                    totalLots: Math.round(totalLots),
+                    matchedLots: Math.round(matchedLots),
+                    totalMktValYi: +(totalMktValK / 1e5).toFixed(2),
+                    totalMarginYi: +(totalMarginAmtK / 1e5).toFixed(2),
+                    unmatchedSample
+                  };
+                }
+                if (finalRatio >= 80 && finalRatio <= 350) {
                   marginBundleCands.push({
-                    ymd: mgYmd2, prio: 6,
+                    ymd: mgYmd2, prio: 10,
                     bal: +(totalMarginAmtK / 1e5).toFixed(2),
                     chg: prevMarginAmtK > 0 ? +((totalMarginAmtK - prevMarginAmtK) / 1e5).toFixed(2) : undefined,
-                    ratio: exactRatio,
+                    ratio: finalRatio,
                     src: "證交所精算"
                   });
                 }
@@ -2816,6 +2751,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             pscMaintStatus: _brokerStatuses.pscMaint || 0,
             blaveStatus: fMap.blave ? fMap.blave.status : 0,
             stockDayStatus: fMap.stockDayAll ? fMap.stockDayAll.status : 0,
+            twseCalc: (() => { const d = chips._twseCalcDebug || null; delete chips._twseCalcDebug; return d; })(),
             marginCands: marginCands.map((c) => `${c.src}:${c.ymd}:${c.bal}`),
             marginBundleCands: marginBundleCands.map((c) => `${c.src}:${c.ymd}:${c.bal}/${c.chg}/${c.ratio}`),
             maintCands: maintCands.map((c) => `${c.src}:${c.ymd}:${c.ratio}`),
@@ -3463,7 +3399,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.81",
+      service: "每日股市&ETF Cloudflare Worker v4.83",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3951,7 +3887,7 @@ async function _handleGet(request, env, ctx) {
     return _jsonResponse(snap);
   }
 
-  // Mode: breakout_scan (v4.81) -> 起漲點推薦雷達（技術型態＋量價發動＋法人/融資籌碼＋大盤順勢，0耗富果）
+  // Mode: breakout_scan (v4.83) -> 起漲點推薦雷達（技術型態＋量價發動＋法人/融資籌碼＋大盤順勢，0耗富果）
   if (mode === "breakout_scan") {
     const forceScan = params.get("refresh") === "1" || bypassCache;
     const customSyms = String(params.get("syms") || "").split(",").map((s) => s.trim().toUpperCase().replace(/\.TWO?$/, "")).filter((s) => /^[1-9][0-9]{3}$/.test(s)).slice(0, 20);
@@ -4171,7 +4107,7 @@ async function _handleGet(request, env, ctx) {
     items.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
     const outScan = {
       ok: true,
-      version: "v4.81",
+      version: "v4.83",
       updated: new Date().toISOString(),
       marketBull: mktBull,
       twiiClose: mktClose || null,
@@ -5392,7 +5328,7 @@ async function _detect60mKdSignal(sym, market, nowMs, opts = {}) {
           const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
           const barH = Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl);
           const barL = Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl);
-          // v4.81 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
+          // v4.83 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
           const hourBucket = Math.floor(tsVal / 3600);
           const prevBar = tmp.length ? tmp[tmp.length - 1] : null;
           if (prevBar && Math.floor(prevBar.ts / 3600) === hourBucket) {

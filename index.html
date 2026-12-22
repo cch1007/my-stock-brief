@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.81</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.83</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -3235,7 +3235,7 @@
             idx._mktTs = 0;
             idx._src = "";
           }
-          // v18.81 台指期強化防舊價覆蓋鎖：
+          // v18.83 台指期強化防舊價覆蓋鎖：
           // 1) TXF 同盤別 120 秒內，不論同源或跨源，凡 mktTs 倒退（如鉅亨網多節點 60s 舊包）一律攔截
           // 2) TXF 20 秒內禁止低優先級 cnyes 降級覆蓋高優先級 taifex_ha / taifex
           // 3) 其他大盤維持 20 秒內同來源攔截亂序舊包
@@ -3550,7 +3550,7 @@
             const curMD = (rawCurMD && rawCurMD <= currentDate) ? rawCurMD : "";
             const nextMD = (ch.maintDate && ch.maintDate <= currentDate) ? ch.maintDate : "";
             const isOlderMD = curMD && nextMD && nextMD < curMD;
-            const isTopMaint = (s) => ["凱基證券", "玉山證券", "永豐金證券", "統一綜合證券", "證交所精算"].includes(s);
+            const isTopMaint = (s) => s === "證交所精算";
             const isSameDateDowngrade = curMD && nextMD === curMD && isTopMaint(dayRec.chips.maintSource) && ch.maintSource && !isTopMaint(ch.maintSource);
             if (!isOlderMD && !isSameDateDowngrade) {
               dayRec.chips.maintRatio = ch.maintRatio;
@@ -6835,7 +6835,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.81',
+          version: 'v18.83',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7276,7 +7276,7 @@
       });
     })();
 
-    // ========== 起漲點推薦雷達（v18.81） ==========
+    // ========== 起漲點推薦雷達（v18.83） ==========
     (function initBreakoutRadar() {
       const scanBtn = document.getElementById("breakout-scan-btn");
       const wlBtn = document.getElementById("breakout-wl-btn");

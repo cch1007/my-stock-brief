@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.86</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.88</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -161,9 +161,9 @@
           <nav aria-label="頁面區塊快速跳轉" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs font-semibold">
             <a href="#sec-indices" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">大盤期貨</a>
             <a href="#sec-watchlist" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">個人自選股</a>
+            <a href="#sec-breakout-radar" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition whitespace-nowrap font-semibold">起漲點雷達</a>
             <a href="#sec-etf" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition whitespace-nowrap">台股 ETF</a>
             <a href="#sec-chips" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">六大籌碼＆趨勢</a>
-            <a href="#sec-breakout-radar" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition whitespace-nowrap font-semibold">起漲點雷達</a>
             <a href="#sec-news" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">財經新聞</a>
             <a href="#sec-calendar" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">重要經濟數據</a>
           </nav>
@@ -287,6 +287,32 @@
       </section>
 
       <!-- ===== 3. 台股 ETF 全景圖鑑（直接整合在同一頁面） ===== -->
+      <!-- ===== 4.5 起漲點推薦雷達（技術×籌碼×突破確認） ===== -->
+      <section id="sec-breakout-radar" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-emerald-200/80 dark:border-emerald-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="起漲點推薦雷達">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 inline-flex items-center justify-center shrink-0">
+              <i data-lucide="radar" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">起漲點推薦雷達</h2>
+                <span id="breakout-mkt-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">待掃描</span>
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">技術與Squeeze45＋量價15＋RS強度10＋籌碼20＋大盤10｜預設顯示前2檔，其餘點擊展開</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="breakout-scan-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition">掃描熱門股</button>
+            <button id="breakout-wl-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer transition">掃描自選</button>
+          </div>
+        </div>
+        <div id="breakout-meta" class="text-[11px] text-slate-500 dark:text-slate-400 hidden"></div>
+        <div id="breakout-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div class="col-span-full text-xs text-slate-500 dark:text-slate-400 py-4 text-center">點擊「掃描熱門股」或「掃描自選」，系統將自動依 5 步起漲邏輯評分排序（0 耗富果額度）。</div>
+        </div>
+      </section>
+
       <div id="sec-etf" class="scroll-anchor bg-gradient-to-b from-blue-50/50 to-transparent dark:from-blue-950/20 dark:to-transparent rounded-none md:rounded-3xl border-y md:border border-blue-200/60 dark:border-blue-900/40 px-2.5 py-3.5 md:p-5 space-y-4 md:space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
@@ -463,32 +489,6 @@
     </section>
 
       </div>
-
-      <!-- ===== 4.5 起漲點推薦雷達（技術×籌碼×突破確認） ===== -->
-      <section id="sec-breakout-radar" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-emerald-200/80 dark:border-emerald-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="起漲點推薦雷達">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 inline-flex items-center justify-center shrink-0">
-              <i data-lucide="radar" class="w-4 h-4"></i>
-            </span>
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <h2 class="text-base font-bold text-slate-900 dark:text-white">起漲點推薦雷達</h2>
-                <span id="breakout-mkt-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">待掃描</span>
-              </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">技術與Squeeze45＋量價15＋RS強度10＋籌碼20＋大盤10｜預設顯示前4檔，其餘點擊展開</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="breakout-scan-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition">掃描熱門股</button>
-            <button id="breakout-wl-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer transition">掃描自選</button>
-          </div>
-        </div>
-        <div id="breakout-meta" class="text-[11px] text-slate-500 dark:text-slate-400 hidden"></div>
-        <div id="breakout-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <div class="col-span-full text-xs text-slate-500 dark:text-slate-400 py-4 text-center">點擊「掃描熱門股」或「掃描自選」，系統將自動依 5 步起漲邏輯評分排序（0 耗富果額度）。</div>
-        </div>
-      </section>
 
       <!-- ===== 5. 每日財經快訊與筆記 ===== -->
       <div id="sec-news" class="scroll-anchor">
@@ -3247,7 +3247,7 @@
             idx._mktTs = 0;
             idx._src = "";
           }
-          // v18.86 台指期強化防舊價覆蓋鎖：
+          // v18.88 台指期強化防舊價覆蓋鎖：
           // 1) TXF 同盤別 120 秒內，不論同源或跨源，凡 mktTs 倒退（如鉅亨網多節點 60s 舊包）一律攔截
           // 2) TXF 20 秒內禁止低優先級 cnyes 降級覆蓋高優先級 taifex_ha / taifex
           // 3) 其他大盤維持 20 秒內同來源攔截亂序舊包
@@ -6847,7 +6847,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.86',
+          version: 'v18.88',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7288,7 +7288,7 @@
       });
     })();
 
-    // ========== 起漲點推薦雷達（v18.86：Squeeze + RS + 即時報價 + 內嵌迷你 K 線 + 最多 4 檔其餘下拉選單） ==========
+    // ========== 起漲點推薦雷達（v18.88：Squeeze + RS + 即時報價 + 內嵌迷你 K 線 + 最多 4 檔其餘下拉選單） ==========
     (function initBreakoutRadar() {
       const scanBtn = document.getElementById("breakout-scan-btn");
       const wlBtn = document.getElementById("breakout-wl-btn");
@@ -7450,8 +7450,8 @@
           return;
         }
         _lastScanItems = data.items;
-        const top4 = data.items.slice(0, 4);
-        const rest = data.items.slice(4);
+        const top4 = data.items.slice(0, 2);
+        const rest = data.items.slice(2);
 
         if (badgeEl) {
           badgeEl.textContent = data.marketBull ? "大盤多頭順勢 (+10)" : "大盤震盪／偏空 (+0)";
@@ -7463,14 +7463,14 @@
           const tStr = data.updated ? new Date(data.updated).toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit" }) : "";
           const chipTxt = data.hasChips ? "含三大法人" : "法人待補";
           const mgTxt = data.hasMargin ? "含融資水位" : "融資待補";
-          metaEl.textContent = `已掃描 ${data.scannedCount} 檔（顯示前 ${top4.length} 檔，其餘 ${rest.length} 檔可展開檢視）｜加權 ${data.twiiClose || "--"} vs 月線 ${data.twiiMa20 || "--"}｜${chipTxt}・${mgTxt}｜更新 ${tStr}`;
+          metaEl.textContent = `全市場掃描 ${data.allMarketCount || "--"} 檔 → 精算 ${data.scannedCount} 檔（顯示前 ${top4.length} 檔，其餘 ${rest.length} 檔可展開檢視）｜加權 ${data.twiiClose || "--"} vs 月線 ${data.twiiMa20 || "--"}｜${chipTxt}・${mgTxt}｜更新 ${tStr}`;
           metaEl.classList.remove("hidden");
         }
 
         const expandHtml = rest.length > 0 ? `
           <div class="col-span-full mt-1">
             <button id="btn-breakout-toggle-more" type="button" aria-expanded="false" class="w-full py-2 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/50 hover:bg-emerald-50 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-1.5 transition cursor-pointer">
-              <span id="breakout-toggle-label">▼ 展開其餘 ${rest.length} 檔推薦標的（#5 ～ #${data.items.length}）</span>
+              <span id="breakout-toggle-label">▼ 展開其餘 ${rest.length} 檔推薦標的（#3 ～ #${data.items.length}）</span>
             </button>
             <div id="breakout-more-wrap" class="hidden mt-2.5" style="display:none">
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -7503,7 +7503,7 @@
             toggleBtn.setAttribute("aria-expanded", String(brkExpanded));
             toggleLbl.textContent = brkExpanded
               ? `▲ 收合其餘 ${rest.length} 檔推薦標的`
-              : `▼ 展開其餘 ${rest.length} 檔推薦標的（#5 ～ #${data.items.length}）`;
+              : `▼ 展開其餘 ${rest.length} 檔推薦標的（#3 ～ #${data.items.length}）`;
             if (brkExpanded) {
               requestAnimationFrame(() => {
                 for (const it of rest) {

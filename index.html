@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.90</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.91</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -1413,7 +1413,7 @@
     ];
 
     const SEED_STOCKS = [
-      { id: "stk-00663L", symbol: "00663L", name: "國泰臺灣加權正2", market: "TW", price: 60.45, change: -8.95, pct: -12.90, targetPrice: 85, stopPrice: 58, shares: 0, avgCost: 0, ma5: 67.28, ma20: 71.78, ma60: 93.30, rsi14: 34.5, k9: 28.4, d9: 38.2, updatedAt: "12/11 收盤" },
+      { id: "stk-00663L", symbol: "00663L", name: "國泰臺灣加權正2", market: "TW", price: 70.05, change: 0, pct: 0, targetPrice: 85, stopPrice: 58, shares: 0, avgCost: 0, ma5: 67.28, ma20: 71.78, ma60: 93.30, rsi14: 34.5, k9: 28.4, d9: 38.2, updatedAt: "12/11 收盤" },
       { id: "stk-0050", symbol: "0050", name: "元大台灣50", market: "TW", price: 86.15, change: -4.95, pct: -5.43, targetPrice: 102, stopPrice: 84, shares: 0, avgCost: 0, ma5: 90.13, ma20: 91.80, ma60: 99.50, rsi14: 36.8, k9: 31.2, d9: 40.5, updatedAt: "12/11 收盤" },
       { id: "stk-NVDA", symbol: "NVDA", name: "NVIDIA 輝達", market: "US", price: 127.53, change: 1.96, pct: 1.56, extLabel: "盤後", extPrice: 128.29, extChange: 0.76, extPct: 0.60, targetPrice: 160, stopPrice: 120, shares: 0, avgCost: 0, ma5: 129.0, ma20: 145.5, ma60: 185.0, rsi14: 38.5, k9: 42.0, d9: 46.5, updatedAt: "12/11 收盤" },
       { id: "stk-TSM", symbol: "TSM", name: "台積電 ADR", market: "US", price: 330.97, change: 6.71, pct: 2.07, extLabel: "盤後", extPrice: 331.97, extChange: 1.00, extPct: 0.30, targetPrice: 380, stopPrice: 315, shares: 0, avgCost: 0, ma5: 334.9, ma20: 352.0, ma60: 390.5, rsi14: 44.0, k9: 48.5, d9: 52.0, updatedAt: "12/11 收盤" }
@@ -3347,7 +3347,7 @@
             idx._mktTs = 0;
             idx._src = "";
           }
-          // v18.90 台指期強化防舊價覆蓋鎖：
+          // v18.91 台指期強化防舊價覆蓋鎖：
           // 1) TXF 同盤別 120 秒內，不論同源或跨源，凡 mktTs 倒退（如鉅亨網多節點 60s 舊包）一律攔截
           // 2) TXF 20 秒內禁止低優先級 cnyes 降級覆蓋高優先級 taifex_ha / taifex
           // 3) 其他大盤維持 20 秒內同來源攔截亂序舊包
@@ -4750,12 +4750,12 @@
     ['00752','中信中國高股息','上市','中國信託','2018-11-26',13.85,-0.22,13.88,128.0,0.95,'年配',6.85,6840,-0.5,4.1,16.8,'RR5',0,42.8,'恒生中國高股息率指數','被動追蹤'],
 
     // --- 槓桿與反向 ETF (末碼 L / R) ---
-    ['00631L','元大台灣50正2','上市','元大','2014-10-31',256.40,2.28,255.80,298.0,1.08,'不配息',0,8420,6.5,17.4,82.6,'RR5',0,100.0,'臺灣50單日正向2倍指數','期貨槓桿'],
+    ['00631L','元大台灣50正2','上市','元大','2014-10-31',24.30,0.00,24.30,298.0,1.08,'不配息',0,8420,6.5,17.4,82.6,'RR5',0,100.0,'臺灣50單日正向2倍指數','期貨槓桿'],
     ['00632R','元大台灣50反1','上市','元大','2014-10-31',21.85,-1.12,21.90,342.0,1.08,'不配息',0,38400,-3.1,-8.2,-29.4,'RR5',0,100.0,'臺灣50單日反向1倍指數','期貨反向'],
-    ['00663L','國泰臺灣加權正2','上市','國泰','2016-07-14',242.80,2.18,242.20,96.4,1.04,'不配息',0,3820,6.2,16.8,78.4,'RR5',0,100.0,'臺灣加權指數單日正向2倍指數','期貨槓桿'],
+    ['00663L','國泰臺灣加權正2','上市','國泰','2016-07-14',70.05,0.00,69.76,96.4,1.04,'不配息',0,3820,6.2,16.8,78.4,'RR5',0,100.0,'臺灣加權指數單日正向2倍指數','期貨槓桿'],
     ['00664R','國泰臺灣加權反1','上市','國泰','2016-07-14',3.82,-1.04,3.84,34.2,1.04,'不配息',0,12400,-3.0,-7.8,-28.2,'RR5',0,100.0,'臺灣加權指數單日反向1倍指數','期貨反向'],
-    ['00675L','富邦臺灣加權正2','上市','富邦','2016-10-06',104.50,2.22,104.20,112.0,1.04,'不配息',0,6840,6.3,17.0,79.8,'RR5',0,100.0,'臺灣加權指數單日正向2倍指數','期貨槓桿'],
-    ['00685L','群益臺灣加權正2','上市','群益','2017-03-14',98.60,2.25,98.35,84.5,1.04,'不配息',0,4920,6.4,17.2,80.5,'RR5',0,100.0,'臺灣加權指數單日正向2倍指數','期貨槓桿'],
+    ['00675L','富邦臺灣加權正2','上市','富邦','2016-10-06',213.65,0.00,214.06,112.0,1.04,'不配息',0,6840,6.3,17.0,79.8,'RR5',0,100.0,'臺灣加權指數單日正向2倍指數','期貨槓桿'],
+    ['00685L','群益臺灣加權正2','上市','群益','2017-03-14',8.07,0.00,8.03,84.5,1.04,'不配息',0,4920,6.4,17.2,80.5,'RR5',0,100.0,'臺灣加權指數單日正向2倍指數','期貨槓桿'],
     ['00670L','富邦NASDAQ正2','上市','富邦','2017-01-20',162.80,1.45,162.40,68.4,1.08,'不配息',0,2140,7.2,19.8,66.4,'RR5',0,100.0,'NASDAQ-100單日正向2倍指數','期貨槓桿'],
     ['00671R','富邦NASDAQ反1','上市','富邦','2017-01-20',3.18,-0.74,3.20,18.6,1.08,'不配息',0,5620,-3.5,-9.2,-26.8,'RR5',0,100.0,'NASDAQ-100單日反向1倍指數','期貨反向'],
     ['00647L','元大S&P500正2','上市','元大','2015-12-14',106.40,0.96,106.20,42.8,1.08,'不配息',0,1120,5.6,14.8,52.4,'RR5',0,100.0,'S&P 500單日正向2倍指數','期貨槓桿'],
@@ -6384,7 +6384,7 @@
     if (state.view === 'watchlist') return [...state.watchlist];
     if (state.view === 'category') return state.currentCategoryList.map(e => e.code);
     // Home: prioritize watchlist + top flagship ETFs
-    const set = new Set([...state.watchlist, '0050', '0056', '00878', '00919', '00981A', '00663L', '00631L', '00679B', '00937B']);
+    const set = new Set([...state.watchlist, '0050', '0056', '00878', '00919', '00981A', '00631L', '00663L', '00675L', '00685L', '00679B', '00937B']);
     return [...set].slice(0, 30);
   }
 
@@ -6947,7 +6947,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.90',
+          version: 'v18.91',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7388,7 +7388,7 @@
       });
     })();
 
-    // ========== 起漲點推薦雷達（v18.90：Squeeze + RS + 即時報價 + 內嵌迷你 K 線 + 最多 4 檔其餘下拉選單） ==========
+    // ========== 起漲點推薦雷達（v18.91：Squeeze + RS + 即時報價 + 內嵌迷你 K 線 + 最多 4 檔其餘下拉選單） ==========
     (function initBreakoutRadar() {
       const scanBtn = document.getElementById("breakout-scan-btn");
       const wlBtn = document.getElementById("breakout-wl-btn");
@@ -7666,7 +7666,7 @@
       if (wlBtn) wlBtn.addEventListener("click", () => runScan(true));
     })();
 
-    // ========== 大仁哥正2 再平衡燈號控制器（v18.90：支援每檔獨立儲存＋庫存成本價損益＋現金自動扣成本） ==========
+    // ========== 大仁哥正2 再平衡燈號控制器（v18.91：支援每檔獨立儲存＋庫存成本價損益＋現金自動扣成本） ==========
     (function initDarenRebalance() {
       const STORAGE_KEY_V2 = "daren_rebalance_v2";
       const STORAGE_KEY_V1 = "daren_rebalance_v1";
@@ -7850,27 +7850,39 @@
         let sigLabel = "續抱觀望";
         let sigColor = "amber";
         let actionText = "目前部位在容許區間內，依大仁哥紀律暫不動作，維持原配置即可。";
+        let isTriggered = false;
 
         if (shares === 0 && targetStock > 0) {
+          isTriggered = true;
           sigLabel = "🟢 建議初始建倉";
           sigColor = "emerald";
           actionText = `尚未持有 ${sym}，建議投入 ${fmtN(targetStock)} 元（約 ${fmtN(rebalanceShares)} 股／${(rebalanceShares / 1000).toFixed(2)} 張），保留 ${fmtN(portfolioTotal - targetStock)} 元現金緩衝。`;
         } else if (relPct >= thPct) {
+          isTriggered = true;
           sigLabel = "🔴 賣出再平衡（賣高鎖利）";
           sigColor = "rose";
           actionText = `${sym} 相對現金基準已上漲 +${relPct.toFixed(1)}%（達 +${thPct}% 門檻），建議賣出 ${fmtN(Math.abs(rebalanceDiff))} 元（約 ${fmtN(rebalanceShares)} 股／${(rebalanceShares / 1000).toFixed(2)} 張）轉回現金。`;
         } else if (relPct <= -thPct) {
+          isTriggered = true;
           sigLabel = "🟢 買進再平衡（買低加碼）";
           sigColor = "emerald";
           actionText = `${sym} 相對現金基準已下跌 ${relPct.toFixed(1)}%（達 -${thPct}% 門檻），建議動用現金買進 ${fmtN(rebalanceDiff)} 元（約 ${fmtN(rebalanceShares)} 股／${(rebalanceShares / 1000).toFixed(2)} 張）補回目標水位。`;
         } else if (ddVal >= 20 && rebalanceDiff > 0) {
+          isTriggered = true;
           sigLabel = "🟢 高點回推加碼區";
           sigColor = "emerald";
           actionText = `距前高已下跌 ${ddVal}%（達大仁哥 20%–30% 安全邊際區間），目前低於目標 ${fmtN(rebalanceDiff)} 元（約 ${fmtN(rebalanceShares)} 股），可評估分批買進。`;
         }
 
-        const nextSellPrice = (shares > 0 && eqStockForCash > 0) ? (eqStockForCash * (1 + thPct / 100)) / shares : 0;
-        const nextBuyPrice = (shares > 0 && eqStockForCash > 0) ? (eqStockForCash * (1 - thPct / 100)) / shares : 0;
+        // 若目前已在觸發狀態，依「完成本次再平衡回到目標比例」後的新股數與現金推算，精確等同 price * (1 ± thPct/100)
+        // 若仍在續抱區間內，則以目前庫存與現金部位直接反推下次觸發門檻價
+        const nextSellPrice = isTriggered
+          ? (price * (1 + thPct / 100))
+          : ((shares > 0 && eqStockForCash > 0) ? (eqStockForCash * (1 + thPct / 100)) / shares : 0);
+        const nextBuyPrice = isTriggered
+          ? (price * (1 - thPct / 100))
+          : ((shares > 0 && eqStockForCash > 0) ? (eqStockForCash * (1 - thPct / 100)) / shares : 0);
+        const triggerPrefix = isTriggered ? "再平衡後下次觸發" : "下次觸發";
 
         if (pillEl) {
           pillEl.textContent = sigLabel;
@@ -7927,10 +7939,10 @@
             <b class="mr-1">${sigLabel}：</b>${actionText}
           </div>
 
-          ${shares > 0 && eqStockForCash > 0 ? `
+          ${nextSellPrice > 0 && nextBuyPrice > 0 ? `
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-            <span>下次觸發<b class="text-rose-500">賣出</b>參考價：<b class="text-slate-800 dark:text-slate-100">${fmtP(nextSellPrice)} 元</b></span>
-            <span>下次觸發<b class="text-emerald-500">買進</b>參考價：<b class="text-slate-800 dark:text-slate-100">${fmtP(nextBuyPrice)} 元</b></span>
+            <span>${triggerPrefix}<b class="text-rose-500">賣出</b>參考價：<b class="text-slate-800 dark:text-slate-100">${fmtP(nextSellPrice)} 元</b></span>
+            <span>${triggerPrefix}<b class="text-emerald-500">買進</b>參考價：<b class="text-slate-800 dark:text-slate-100">${fmtP(nextBuyPrice)} 元</b></span>
           </div>` : ""}
         `;
       };

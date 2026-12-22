@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.85</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.86</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -3101,7 +3101,11 @@
             </button>
             <div id="chu-more-wrap" class="hidden mt-2.5" style="display:none"><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">`;
           restList.forEach((entry, i) => { out += renderCard(entry.item, i + 2, entry.isWatch); });
-          out += "</div></div></div>";
+          out += `</div>
+              <button id="btn-chu-collapse-bottom" type="button" class="mt-2.5 w-full py-2 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-slate-800 text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                ▲ 收合其餘 ${restList.length} 檔推薦標的（回到上方）
+              </button>
+            </div></div>`;
         }
       }
 
@@ -3110,19 +3114,27 @@
         btn.addEventListener("click", () => openKdModalForChuSignal(btn.getAttribute("data-chu-kline")));
       });
       const toggleBtn = document.getElementById("btn-chu-toggle-more");
+      const collapseBotBtn = document.getElementById("btn-chu-collapse-bottom");
       const moreWrap = document.getElementById("chu-more-wrap");
       const toggleLbl = document.getElementById("chu-toggle-label");
       if (toggleBtn && moreWrap && toggleLbl) {
         const restCount = Math.max(0, combined.length - 2);
-        toggleBtn.addEventListener("click", () => {
-          const willOpen = moreWrap.classList.contains("hidden") || moreWrap.style.display === "none";
-          moreWrap.classList.toggle("hidden", !willOpen);
-          moreWrap.style.display = willOpen ? "block" : "none";
-          toggleBtn.setAttribute("aria-expanded", String(willOpen));
-          toggleLbl.textContent = willOpen
+        let chuExpanded = false;
+        const setChuExpanded = (open, scrollBack = false) => {
+          chuExpanded = !!open;
+          moreWrap.classList.toggle("hidden", !chuExpanded);
+          moreWrap.style.display = chuExpanded ? "block" : "none";
+          toggleBtn.setAttribute("aria-expanded", String(chuExpanded));
+          toggleLbl.textContent = chuExpanded
             ? `▲ 收合其餘 ${restCount} 檔推薦標的`
             : `▼ 展開其餘 ${restCount} 檔推薦標的（#3 ～ #${combined.length}）`;
-        });
+          if (!chuExpanded && scrollBack) {
+            const sec = document.getElementById("sec-chu-radar");
+            if (sec && typeof sec.scrollIntoView === "function") sec.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        };
+        toggleBtn.addEventListener("click", () => setChuExpanded(!chuExpanded, false));
+        if (collapseBotBtn) collapseBotBtn.addEventListener("click", () => setChuExpanded(false, true));
       }
     }
 
@@ -3235,7 +3247,7 @@
             idx._mktTs = 0;
             idx._src = "";
           }
-          // v18.85 台指期強化防舊價覆蓋鎖：
+          // v18.86 台指期強化防舊價覆蓋鎖：
           // 1) TXF 同盤別 120 秒內，不論同源或跨源，凡 mktTs 倒退（如鉅亨網多節點 60s 舊包）一律攔截
           // 2) TXF 20 秒內禁止低優先級 cnyes 降級覆蓋高優先級 taifex_ha / taifex
           // 3) 其他大盤維持 20 秒內同來源攔截亂序舊包
@@ -6835,7 +6847,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.85',
+          version: 'v18.86',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7276,7 +7288,7 @@
       });
     })();
 
-    // ========== 起漲點推薦雷達（v18.85：Squeeze + RS + 即時報價 + 內嵌迷你 K 線 + 最多 4 檔其餘下拉選單） ==========
+    // ========== 起漲點推薦雷達（v18.86：Squeeze + RS + 即時報價 + 內嵌迷你 K 線 + 最多 4 檔其餘下拉選單） ==========
     (function initBreakoutRadar() {
       const scanBtn = document.getElementById("breakout-scan-btn");
       const wlBtn = document.getElementById("breakout-wl-btn");
@@ -7464,6 +7476,9 @@
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 ${rest.map((it) => cardHtml(it, "bdrop")).join("")}
               </div>
+              <button id="btn-breakout-collapse-bottom" type="button" class="mt-2.5 w-full py-2 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/50 hover:bg-emerald-50 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                ▲ 收合其餘 ${rest.length} 檔推薦標的（回到上方）
+              </button>
             </div>
           </div>` : "";
 
@@ -7476,26 +7491,33 @@
         });
 
         const toggleBtn = document.getElementById("btn-breakout-toggle-more");
+        const collapseBotBtn = document.getElementById("btn-breakout-collapse-bottom");
         const moreWrap = document.getElementById("breakout-more-wrap");
         const toggleLbl = document.getElementById("breakout-toggle-label");
         if (toggleBtn && moreWrap && toggleLbl) {
-          toggleBtn.addEventListener("click", () => {
-            const willOpen = moreWrap.classList.contains("hidden") || moreWrap.style.display === "none";
-            moreWrap.classList.toggle("hidden", !willOpen);
-            moreWrap.style.display = willOpen ? "block" : "none";
-            toggleBtn.setAttribute("aria-expanded", String(willOpen));
-            toggleLbl.textContent = willOpen
+          let brkExpanded = false;
+          const setBrkExpanded = (open, scrollBack = false) => {
+            brkExpanded = !!open;
+            moreWrap.classList.toggle("hidden", !brkExpanded);
+            moreWrap.style.display = brkExpanded ? "block" : "none";
+            toggleBtn.setAttribute("aria-expanded", String(brkExpanded));
+            toggleLbl.textContent = brkExpanded
               ? `▲ 收合其餘 ${rest.length} 檔推薦標的`
               : `▼ 展開其餘 ${rest.length} 檔推薦標的（#5 ～ #${data.items.length}）`;
-            if (willOpen) {
+            if (brkExpanded) {
               requestAnimationFrame(() => {
                 for (const it of rest) {
                   drawMiniKline(document.getElementById(`bdrop-cv-${it.sym}`), it.spark);
                 }
               });
               refreshLivePrices(rest);
+            } else if (scrollBack) {
+              const sec = document.getElementById("sec-breakout-radar");
+              if (sec && typeof sec.scrollIntoView === "function") sec.scrollIntoView({ behavior: "smooth", block: "start" });
             }
-          });
+          };
+          toggleBtn.addEventListener("click", () => setBrkExpanded(!brkExpanded, false));
+          if (collapseBotBtn) collapseBotBtn.addEventListener("click", () => setBrkExpanded(false, true));
         }
 
         refreshLivePrices(_lastScanItems);

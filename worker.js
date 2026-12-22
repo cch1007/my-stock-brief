@@ -1143,7 +1143,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (cachedBtc) {
         q["BTC-USD"] = { ...cachedBtc, fetchedAt: Date.now() };
       } else {
-        // v4.80：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
+        // v4.81：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
         if (Date.now() >= _binanceSkipUntil) {
           reqs.push({
             url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
@@ -1915,7 +1915,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
   if (q["^TWII"]) {
-    // v4.80 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
+    // v4.81 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
     const lkgTwii = _memGet("twii:lkg");
     if (lkgTwii && lkgTwii.price > 1000) {
       const curT = q["^TWII"];
@@ -2085,7 +2085,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     } catch (_) {}
   }
   if (chosenTxf) {
-    // v4.80 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
+    // v4.81 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
     const lkgTxf = _memGet("txf:lkg");
     if (lkgTxf && lkgTxf.price > 1000 && (!chosenTxf.sessionTag || !lkgTxf.sessionTag || chosenTxf.sessionTag === lkgTxf.sessionTag)) {
       const hasBothTs = Number(chosenTxf.mktTs) > 0 && Number(lkgTxf.mktTs) > 0;
@@ -2480,7 +2480,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (B2) v4.80 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
+      // (B2) v4.81 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
       // 依序備援：凱基證券(10) → 玉山證券(9) → 永豐金證券(8) → 統一綜合證券(7) → 證交所官方同日精算(6) → 獨立保底備援
       try {
         const marginBundleCands = [];
@@ -2581,7 +2581,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           return false;
         };
 
-        // v4.80 直連嘉實資訊 MoneyDJ b2brwdCommon JSON API（凱基 → 玉山 → 統一綜合，0 iframe / 0 HTML / 100% 精準欄位）
+        // v4.81 直連嘉實資訊 MoneyDJ b2brwdCommon JSON API（凱基 → 玉山 → 統一綜合，0 iframe / 0 HTML / 100% 精準欄位）
         // 實測格式：{"V1":"2026/12/21","V2":"融資張數","V3":"融資餘額(萬元)","V4":"融券餘額(張)","V5":"資券相抵","V6":"融資維持率(%)","V7":"加權指數"}
         const _xdjSamples = {};
         const _parseXdjJson = (rawText, srcName, prio) => {
@@ -2623,7 +2623,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           return false;
         };
 
-        // v4.80 僅限平日台灣時間 21:00 後抓 1 次（KV + 記憶體快取 margin_daily_bundle_v1）：白天與週末 0 次請求；抓到今日資料後當天鎖定，未公布期間每 30 分鐘最多試 1 次，且命中第 1 家即停止
+        // v4.81 僅限平日台灣時間 21:00 後抓 1 次（KV + 記憶體快取 margin_daily_bundle_v1）：白天與週末 0 次請求；抓到今日資料後當天鎖定，未公布期間每 30 分鐘最多試 1 次，且命中第 1 家即停止
         let _marginCacheMode = "init";
         const _brokerStatuses = {};
         const _twNow = new Date();
@@ -3463,7 +3463,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.80",
+      service: "每日股市&ETF Cloudflare Worker v4.81",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3949,6 +3949,246 @@ async function _handleGet(request, env, ctx) {
       return _jsonResponse({ ok: true, date: snap.date, updated: snap.updated, count: snap.count, hot150Count: (snap.hot150 || []).length });
     }
     return _jsonResponse(snap);
+  }
+
+  // Mode: breakout_scan (v4.81) -> 起漲點推薦雷達（技術型態＋量價發動＋法人/融資籌碼＋大盤順勢，0耗富果）
+  if (mode === "breakout_scan") {
+    const forceScan = params.get("refresh") === "1" || bypassCache;
+    const customSyms = String(params.get("syms") || "").split(",").map((s) => s.trim().toUpperCase().replace(/\.TWO?$/, "")).filter((s) => /^[1-9][0-9]{3}$/.test(s)).slice(0, 20);
+    const isCustom = customSyms.length > 0;
+    const ckScan = isCustom ? `v12:bscan:c:${customSyms.join("_")}` : "v12:bscan:top20";
+    if (!forceScan) {
+      const hitEdge = await _edgeCacheGet(ckScan, false);
+      if (hitEdge) return _jsonResponse(hitEdge);
+      if (!isCustom && env && env.STOCK_KV) {
+        try {
+          const hitKv = await env.STOCK_KV.get("breakout_scan_v1");
+          if (hitKv) {
+            const kvObj = JSON.parse(hitKv);
+            if (kvObj && kvObj.ok && Array.isArray(kvObj.items) && kvObj.items.length > 0) {
+              const ttl = _getMarketSessionFlags(false).isTwOpen ? 300 : 1800;
+              _edgeCachePut(ckScan, hitKv, ttl, ctx);
+              return _jsonResponse(kvObj);
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    const snap = await _getOrBuildTwAllDaily(false);
+    const stocksMeta = (snap && snap.stocks) ? snap.stocks : {};
+    const candidates = isCustom
+      ? customSyms
+      : ((snap && Array.isArray(snap.hot150)) ? snap.hot150.map((h) => String(h.sym || "").trim()).filter((s) => /^[1-9][0-9]{3}$/.test(s)).slice(0, 20) : []);
+
+    // 並行抓取：大盤 ^TWII（判斷多頭順勢）、證交所三大法人 T86、個股融資 MI_MARGN（均為免費公開來源，0耗富果）
+    const [rTwii, rT86, rMg] = await Promise.all([
+      _fetchSafe("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?interval=1d&range=2mo", { headers: BASE_HEADERS }, 6000),
+      _fetchSafe("https://www.twse.com.tw/rwd/zh/fund/T86?response=json&selectType=ALLBUT0999", { headers: BASE_HEADERS }, 7000),
+      _fetchSafe("https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&selectType=ALL", { headers: BASE_HEADERS }, 7000),
+    ]);
+
+    const _extractCloses = (raw) => {
+      try {
+        const j = JSON.parse(raw || "{}");
+        const res = j && j.chart && j.chart.result && j.chart.result[0];
+        const q = res && res.indicators && res.indicators.quote && res.indicators.quote[0];
+        const ts = (res && res.timestamp) || [];
+        const bars = [];
+        for (let i = 0; i < ts.length; i++) {
+          const o = q && q.open ? q.open[i] : null;
+          const h = q && q.high ? q.high[i] : null;
+          const l = q && q.low ? q.low[i] : null;
+          const c = q && q.close ? q.close[i] : null;
+          const v = q && q.volume ? q.volume[i] : 0;
+          if (c != null && !isNaN(c) && c > 0) {
+            bars.push({ t: ts[i], o: (o != null && o > 0) ? o : c, h: (h != null && h > 0) ? h : c, l: (l != null && l > 0) ? l : c, c, v: v || 0 });
+          }
+        }
+        return bars;
+      } catch (_) { return []; }
+    };
+
+    const _avg = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+    const _cleanNum = (s) => parseFloat(String(s || "").replace(/,/g, "").trim());
+
+    // 1. 大盤順勢濾網（加權指數是否站上 20 日線）
+    const twiiBars = _extractCloses(rTwii && rTwii.text);
+    let mktBull = false;
+    let mktClose = 0, mktMa20 = 0;
+    if (twiiBars.length >= 20) {
+      mktClose = +twiiBars[twiiBars.length - 1].c.toFixed(2);
+      mktMa20 = +_avg(twiiBars.slice(-20).map((b) => b.c)).toFixed(2);
+      mktBull = mktClose >= mktMa20;
+    }
+
+    // 2. 三大法人個股買賣超（T86，單位：股 → 轉張數）
+    const chipMap = {};
+    let hasT86 = false, t86Date = "";
+    try {
+      const tj = JSON.parse((rT86 && rT86.text) || "{}");
+      if (tj && tj.stat === "OK" && Array.isArray(tj.data) && Array.isArray(tj.fields)) {
+        hasT86 = true;
+        t86Date = String(tj.date || "");
+        const fi = tj.fields.findIndex((f) => String(f).includes("外陸資買賣超股數") || (String(f).includes("外資") && String(f).includes("買賣超")));
+        const ii = tj.fields.findIndex((f) => String(f).includes("投信買賣超股數"));
+        const toti = tj.fields.findIndex((f) => String(f).includes("三大法人買賣超股數"));
+        for (const row of tj.data) {
+          const code = String(row[0] || "").trim();
+          if (!/^[1-9][0-9]{3}$/.test(code)) continue;
+          const fLots = fi >= 0 ? Math.round((_cleanNum(row[fi]) || 0) / 1000) : 0;
+          const iLots = ii >= 0 ? Math.round((_cleanNum(row[ii]) || 0) / 1000) : 0;
+          const tLots = toti >= 0 ? Math.round((_cleanNum(row[toti]) || 0) / 1000) : (fLots + iLots);
+          chipMap[code] = { foreignLots: fLots, trustLots: iLots, totalLots: tLots };
+        }
+      }
+    } catch (_) {}
+
+    // 3. 個股融資水位與使用率（MI_MARGN）
+    const mgMap = {};
+    let hasMg = false, mgDate = "";
+    try {
+      const mj = JSON.parse((rMg && rMg.text) || "{}");
+      const tbl = mj && Array.isArray(mj.tables) ? mj.tables.find((t) => Array.isArray(t.data) && t.data.length > 50 && String(t.title || "").includes("融資融券彙總")) : null;
+      if (tbl) {
+        hasMg = true;
+        mgDate = String(mj.date || "");
+        for (const row of tbl.data) {
+          const code = String(row[0] || "").trim();
+          if (!/^[1-9][0-9]{3}$/.test(code)) continue;
+          const prevBal = _cleanNum(row[5]);
+          const curBal = _cleanNum(row[6]);
+          const limit = _cleanNum(row[7]);
+          if (!isNaN(curBal) && !isNaN(limit) && limit > 0) {
+            mgMap[code] = {
+              balLots: Math.round(curBal),
+              chgLots: !isNaN(prevBal) ? Math.round(curBal - prevBal) : 0,
+              usagePct: +((curBal / limit) * 100).toFixed(1)
+            };
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 4. 並行抓取候選股 3 個月日 K（Yahoo Finance，0耗富果）並進行 100 分制起漲點評分
+    const klineRes = await Promise.all(candidates.map(async (sym) => {
+      const meta = stocksMeta[sym] || [];
+      const isOtc = meta[1] === "上櫃";
+      const suffix = isOtc ? ".TWO" : ".TW";
+      const rk = await _fetchSafe(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}${suffix}?interval=1d&range=3mo`, { headers: BASE_HEADERS }, 5000);
+      return { sym, name: meta[0] || sym, market: meta[1] || "上市", bars: _extractCloses(rk && rk.text) };
+    }));
+
+    const items = [];
+    for (const k of klineRes) {
+      const bars = k.bars;
+      if (!bars || bars.length < 25) continue;
+      const cur = bars[bars.length - 1];
+      const prev = bars[bars.length - 2];
+      const closes = bars.map((b) => b.c);
+      const ma5 = _avg(closes.slice(-5));
+      const ma20 = _avg(closes.slice(-20));
+      const ma60 = closes.length >= 60 ? _avg(closes.slice(-60)) : _avg(closes);
+      const prevMa20 = _avg(closes.slice(-21, -1));
+      const prior20 = bars.slice(-21, -1);
+      const high20 = Math.max(...prior20.map((b) => b.h));
+      const avgVol5Prior = _avg(bars.slice(-6, -1).map((b) => b.v));
+      const volRatio = avgVol5Prior > 0 ? +(cur.v / avgVol5Prior).toFixed(2) : 1;
+      const chgPct = prev.c > 0 ? +(((cur.c - prev.c) / prev.c) * 100).toFixed(2) : 0;
+      const bias20 = ma20 > 0 ? +(((cur.c - ma20) / ma20) * 100).toFixed(2) : 0;
+      const isRedK = cur.c > cur.o;
+      const squeezePct = ma20 > 0 ? +(((Math.max(ma5, ma20, ma60) - Math.min(ma5, ma20, ma60)) / ma20) * 100).toFixed(1) : 99;
+      const breakHigh20 = cur.c >= high20 * 0.995;
+      const crossMa20 = prev.c <= prevMa20 && cur.c > ma20;
+      const stopLoss = +Math.min(cur.l, high20 * 0.97).toFixed(2);
+
+      let score = 0;
+      const tags = [];
+      // 技術型態與突破（45 分）
+      if (breakHigh20) { score += 20; tags.push("突破20日高"); }
+      else if (crossMa20) { score += 14; tags.push("剛站上月線"); }
+      else if (cur.c > ma20 && ma20 >= prevMa20) { score += 10; tags.push("月線上揚"); }
+      if (cur.c > ma20 && ma5 >= ma20 * 0.99) { score += 10; }
+      if (squeezePct <= 6) { score += 15; tags.push("均線緊密糾結"); }
+      else if (squeezePct <= 10) { score += 10; tags.push("均線整理"); }
+      else if (squeezePct <= 15) { score += 5; }
+      if (bias20 > 12) { score = Math.max(0, score - 10); tags.push("乖離偏大"); }
+
+      // 量價發動（20 分）
+      if (volRatio >= 1.8 && isRedK) { score += 20; tags.push(`爆量紅K(${volRatio}x)`); }
+      else if (volRatio >= 1.4 && isRedK) { score += 14; tags.push(`放量紅K(${volRatio}x)`); }
+      else if (volRatio >= 1.2) { score += 8; tags.push(`量增(${volRatio}x)`); }
+
+      // 籌碼確認（25 分）
+      const ch = chipMap[k.sym] || null;
+      const mg = mgMap[k.sym] || null;
+      if (ch) {
+        if (ch.totalLots > 0) {
+          score += 10;
+          if (ch.foreignLots > 0 && ch.trustLots > 0) { score += 5; tags.push("外資投信同買"); }
+          else if (ch.trustLots > 0) { score += 5; tags.push("投信買超"); }
+          else { tags.push("法人買超"); }
+        } else if (ch.totalLots < 0 && chgPct > 2) {
+          tags.push("留意法人調節");
+        }
+      }
+      if (mg) {
+        if (mg.usagePct < 25 && mg.chgLots <= Math.max(300, Math.round(mg.balLots * 0.08))) {
+          score += 10; tags.push("融資健康");
+        } else if (mg.usagePct < 40) {
+          score += 5;
+        } else if (mg.usagePct >= 50) {
+          tags.push(`融資偏高(${mg.usagePct}%)`);
+        }
+      }
+
+      // 大盤順勢（10 分）
+      if (mktBull) score += 10;
+
+      const grade = score >= 75 ? "強勢起漲候選" : (score >= 60 ? "突破觀察名單" : "盤整／未達標");
+      items.push({
+        sym: k.sym,
+        name: k.name,
+        market: k.market,
+        price: +cur.c.toFixed(2),
+        chgPct,
+        volRatio,
+        bias20,
+        squeezePct,
+        high20: +high20.toFixed(2),
+        stopLoss,
+        score,
+        grade,
+        tags: tags.slice(0, 5),
+        instTotalLots: ch ? ch.totalLots : null,
+        foreignLots: ch ? ch.foreignLots : null,
+        trustLots: ch ? ch.trustLots : null,
+        marginUsagePct: mg ? mg.usagePct : null,
+        marginChgLots: mg ? mg.chgLots : null,
+      });
+    }
+
+    items.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
+    const outScan = {
+      ok: true,
+      version: "v4.81",
+      updated: new Date().toISOString(),
+      marketBull: mktBull,
+      twiiClose: mktClose || null,
+      twiiMa20: mktMa20 || null,
+      hasChips: hasT86,
+      hasMargin: hasMg,
+      chipDate: t86Date || mgDate || "",
+      scannedCount: items.length,
+      items: items.slice(0, 12),
+    };
+    const outStr = JSON.stringify(outScan);
+    const ttl = _getMarketSessionFlags(false).isTwOpen ? 300 : 1800;
+    _edgeCachePut(ckScan, outStr, ttl, ctx);
+    if (!isCustom && env && env.STOCK_KV && items.length > 0) {
+      try { await env.STOCK_KV.put("breakout_scan_v1", outStr, { expirationTtl: 43200 }); } catch (_) {}
+    }
+    return _jsonResponse(outScan);
   }
 
   // Mode: macro_signal (v4.66) -> 大盤三態預警訊號（短逃＋60日恐慌見底正2加速）
@@ -5152,7 +5392,7 @@ async function _detect60mKdSignal(sym, market, nowMs, opts = {}) {
           const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
           const barH = Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl);
           const barL = Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl);
-          // v4.80 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
+          // v4.81 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
           const hourBucket = Math.floor(tsVal / 3600);
           const prevBar = tmp.length ? tmp[tmp.length - 1] : null;
           if (prevBar && Math.floor(prevBar.ts / 3600) === hourBucket) {

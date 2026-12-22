@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.84</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.85</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -476,7 +476,7 @@
                 <h2 class="text-base font-bold text-slate-900 dark:text-white">起漲點推薦雷達</h2>
                 <span id="breakout-mkt-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">待掃描</span>
               </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">技術與Squeeze45＋量價15＋RS強度10＋籌碼20＋大盤10｜最多顯示4檔，其餘收納於下拉選單</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">技術與Squeeze45＋量價15＋RS強度10＋籌碼20＋大盤10｜預設顯示前4檔，其餘點擊展開</p>
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
@@ -3235,7 +3235,7 @@
             idx._mktTs = 0;
             idx._src = "";
           }
-          // v18.84 台指期強化防舊價覆蓋鎖：
+          // v18.85 台指期強化防舊價覆蓋鎖：
           // 1) TXF 同盤別 120 秒內，不論同源或跨源，凡 mktTs 倒退（如鉅亨網多節點 60s 舊包）一律攔截
           // 2) TXF 20 秒內禁止低優先級 cnyes 降級覆蓋高優先級 taifex_ha / taifex
           // 3) 其他大盤維持 20 秒內同來源攔截亂序舊包
@@ -6835,7 +6835,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.84',
+          version: 'v18.85',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7276,7 +7276,7 @@
       });
     })();
 
-    // ========== 起漲點推薦雷達（v18.84：Squeeze + RS + 即時報價 + 內嵌迷你 K 線 + 最多 4 檔其餘下拉選單） ==========
+    // ========== 起漲點推薦雷達（v18.85：Squeeze + RS + 即時報價 + 內嵌迷你 K 線 + 最多 4 檔其餘下拉選單） ==========
     (function initBreakoutRadar() {
       const scanBtn = document.getElementById("breakout-scan-btn");
       const wlBtn = document.getElementById("breakout-wl-btn");
@@ -7451,23 +7451,23 @@
           const tStr = data.updated ? new Date(data.updated).toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit" }) : "";
           const chipTxt = data.hasChips ? "含三大法人" : "法人待補";
           const mgTxt = data.hasMargin ? "含融資水位" : "融資待補";
-          metaEl.textContent = `已掃描 ${data.scannedCount} 檔（顯示前 ${top4.length} 檔，其餘 ${rest.length} 檔收納下拉選單）｜加權 ${data.twiiClose || "--"} vs 月線 ${data.twiiMa20 || "--"}｜${chipTxt}・${mgTxt}｜更新 ${tStr}`;
+          metaEl.textContent = `已掃描 ${data.scannedCount} 檔（顯示前 ${top4.length} 檔，其餘 ${rest.length} 檔可展開檢視）｜加權 ${data.twiiClose || "--"} vs 月線 ${data.twiiMa20 || "--"}｜${chipTxt}・${mgTxt}｜更新 ${tStr}`;
           metaEl.classList.remove("hidden");
         }
 
-        const dropdownHtml = rest.length > 0 ? `
-          <div class="col-span-full pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label for="breakout-more-select" class="text-xs font-bold text-slate-700 dark:text-slate-200">其他候選標的（共 ${rest.length} 檔，下拉切換即時股價與線圖）</label>
-              <select id="breakout-more-select" class="w-full sm:w-auto min-w-[220px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
-                <option value="">請選擇其他標的查看…</option>
-                ${rest.map((it) => `<option value="${it.sym}">${it.score}分｜${it.name} (${it.sym})｜${it.price} (${it.chgPct > 0 ? "+" : ""}${it.chgPct}%)</option>`).join("")}
-              </select>
+        const expandHtml = rest.length > 0 ? `
+          <div class="col-span-full mt-1">
+            <button id="btn-breakout-toggle-more" type="button" aria-expanded="false" class="w-full py-2 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/50 hover:bg-emerald-50 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <span id="breakout-toggle-label">▼ 展開其餘 ${rest.length} 檔推薦標的（#5 ～ #${data.items.length}）</span>
+            </button>
+            <div id="breakout-more-wrap" class="hidden mt-2.5" style="display:none">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                ${rest.map((it) => cardHtml(it, "bdrop")).join("")}
+              </div>
             </div>
-            <div id="breakout-more-view" class="hidden"></div>
           </div>` : "";
 
-        listEl.innerHTML = top4.map((it) => cardHtml(it, "btop")).join("") + dropdownHtml;
+        listEl.innerHTML = top4.map((it) => cardHtml(it, "btop")).join("") + expandHtml;
 
         requestAnimationFrame(() => {
           for (const it of top4) {
@@ -7475,20 +7475,26 @@
           }
         });
 
-        const selEl = document.getElementById("breakout-more-select");
-        const viewEl = document.getElementById("breakout-more-view");
-        if (selEl && viewEl) {
-          selEl.addEventListener("change", () => {
-            const sym = selEl.value;
-            if (!sym) { viewEl.innerHTML = ""; viewEl.classList.add("hidden"); return; }
-            const picked = rest.find((x) => x.sym === sym);
-            if (!picked) return;
-            viewEl.innerHTML = cardHtml(picked, "bdrop");
-            viewEl.classList.remove("hidden");
-            requestAnimationFrame(() => {
-              drawMiniKline(document.getElementById(`bdrop-cv-${picked.sym}`), picked.spark);
-            });
-            refreshLivePrices([picked]);
+        const toggleBtn = document.getElementById("btn-breakout-toggle-more");
+        const moreWrap = document.getElementById("breakout-more-wrap");
+        const toggleLbl = document.getElementById("breakout-toggle-label");
+        if (toggleBtn && moreWrap && toggleLbl) {
+          toggleBtn.addEventListener("click", () => {
+            const willOpen = moreWrap.classList.contains("hidden") || moreWrap.style.display === "none";
+            moreWrap.classList.toggle("hidden", !willOpen);
+            moreWrap.style.display = willOpen ? "block" : "none";
+            toggleBtn.setAttribute("aria-expanded", String(willOpen));
+            toggleLbl.textContent = willOpen
+              ? `▲ 收合其餘 ${rest.length} 檔推薦標的`
+              : `▼ 展開其餘 ${rest.length} 檔推薦標的（#5 ～ #${data.items.length}）`;
+            if (willOpen) {
+              requestAnimationFrame(() => {
+                for (const it of rest) {
+                  drawMiniKline(document.getElementById(`bdrop-cv-${it.sym}`), it.spark);
+                }
+              });
+              refreshLivePrices(rest);
+            }
           });
         }
 

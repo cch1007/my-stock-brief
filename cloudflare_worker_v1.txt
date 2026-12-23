@@ -139,6 +139,7 @@ const TWSE_HEADERS = {
 
 // 期交所自動熔斷器：若期交所對 Cloudflare 機房逾時／無回應，5 分鐘內自動改走鉅亨網秒回，絕不拖慢其他報價
 let _taifexSkipUntil = 0;
+let _taifexStaleRetryUntil = 0;
 let _fugleSkipUntil = 0;
 let _fugleStockCooldownUntil = 0;
 let _fugleCallTimes = [];
@@ -1117,7 +1118,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
                 headers: TAIFEX_HEADERS,
                 body: JSON.stringify({ MarketType: liveFlags.txfUseNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
               },
-              timeoutMs: 900
+              timeoutMs: 4200
             });
             tags.push({ t: "TXF", prio: 0, sessionTag: liveFlags.txfSessionTag });
           }
@@ -1143,7 +1144,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
       if (cachedBtc) {
         q["BTC-USD"] = { ...cachedBtc, fetchedAt: Date.now() };
       } else {
-        // v4.93：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
+        // v4.94：BTC 10 秒快取＋Binance 10 分鐘熔斷（若 Cloudflare 節點被擋則免等 1.5s 直接走 Yahoo）
         if (Date.now() >= _binanceSkipUntil) {
           reqs.push({
             url: "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT",
@@ -1336,7 +1337,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
                 headers: TAIFEX_HEADERS,
                 body: JSON.stringify({ MarketType: liveFlags.txfUseNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
               },
-              timeoutMs: 900
+              timeoutMs: 4200
             });
             tags.push({ t: "TXF", prio: 0, sessionTag: liveFlags.txfSessionTag });
           }
@@ -1915,7 +1916,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
   if (q["^TWII"]) {
-    // v4.93 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
+    // v4.94 台灣加權單調時間戳防倒退鎖（twii:lkg）：攔截鉅亨網／Yahoo 舊包與跨源降級覆蓋
     const lkgTwii = _memGet("twii:lkg");
     if (lkgTwii && lkgTwii.price > 1000) {
       const curT = q["^TWII"];
@@ -2057,13 +2058,21 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
 
   // v4.53 台指期最終選定：期交所官方 MIS (0/1) > 鉅亨網 (3)
   let chosenTxf = q["TXF"] || txfParsed[0] || txfParsed[1] || txfParsed[3] || null;
-  if (!chosenTxf && (lane === "market" || lane === "") && mf.isTxfOpen && us.includes("TXF") && Date.now() >= _taifexSkipUntil) {
+  // v4.94：若鉅亨網夜盤／日盤報價停滯逾 90 秒（如 TWF:TXF:FUTURES 卡住不動），主動以期交所官方 MIS 覆蓋，避免價格停滯偏離
+  const isCnyesTxfStale = Boolean(
+    chosenTxf &&
+    chosenTxf.txfSrc === "cnyes" &&
+    mf.isTxfOpen &&
+    Number(chosenTxf.mktTs) > 1500000000 &&
+    (Date.now() - Number(chosenTxf.mktTs) * 1000) > 90000
+  );
+  if (((!chosenTxf && Date.now() >= _taifexSkipUntil) || (isCnyesTxfStale && Date.now() >= _taifexStaleRetryUntil)) && (lane === "market" || lane === "") && mf.isTxfOpen && us.includes("TXF")) {
     try {
       const fbRes = await _fetchSafe("https://mis.taifex.com.tw/futures/api/getQuoteList", {
         method: "POST",
         headers: TAIFEX_HEADERS,
         body: JSON.stringify({ MarketType: liveFlags.txfUseNight ? "1" : "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
-      }, 2000);
+      }, 4200);
       usedSubreqs++;
       if (fbRes.ok && fbRes.text) {
         const tlist = ((JSON.parse(fbRes.text).RtData || {}).QuoteList) || [];
@@ -2076,16 +2085,18 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           if (isNaN(tc) && !isNaN(refP) && refP > 0) tc = tp - refP;
           if (isNaN(tpct) && !isNaN(refP) && refP > 0) tpct = (tc / refP) * 100;
           if (!isNaN(tp) && tp > 0) {
-            chosenTxf = { price: Math.round(tp), change: isNaN(tc) ? 0 : Math.round(tc), pct: isNaN(tpct) ? 0 : +tpct.toFixed(2), high: Math.round(_num(near.CHighPrice) || tp), low: Math.round(_num(near.CLowPrice) || tp), sessionTag: liveFlags.txfSessionTag, txfSrc: "taifex", fetchedAt: Date.now() };
+            chosenTxf = { price: Math.round(tp), change: isNaN(tc) ? 0 : Math.round(tc), pct: isNaN(tpct) ? 0 : +tpct.toFixed(2), high: Math.round(_num(near.CHighPrice) || tp), low: Math.round(_num(near.CLowPrice) || tp), sessionTag: liveFlags.txfSessionTag, txfSrc: "taifex", mktTs: Math.floor(Date.now() / 1000), fetchedAt: Date.now() };
+            _memSet("taifex:txf", chosenTxf, 4);
           }
         }
       } else {
-        _taifexSkipUntil = Date.now() + 1800000;
+        if (isCnyesTxfStale) _taifexStaleRetryUntil = Date.now() + 60000;
+        else _taifexSkipUntil = Date.now() + 1800000;
       }
     } catch (_) {}
   }
   if (chosenTxf) {
-    // v4.93 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
+    // v4.94 台指期單調時間戳防倒退鎖：攔截鉅亨網多節點舊包（差 60s+）與 20 秒內跨源降級覆蓋
     const lkgTxf = _memGet("txf:lkg");
     if (lkgTxf && lkgTxf.price > 1000 && (!chosenTxf.sessionTag || !lkgTxf.sessionTag || chosenTxf.sessionTag === lkgTxf.sessionTag)) {
       const hasBothTs = Number(chosenTxf.mktTs) > 0 && Number(lkgTxf.mktTs) > 0;
@@ -2483,7 +2494,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (B2) v4.93 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
+      // (B2) v4.94 大盤融資 3 合 1 同源原子打包（餘額＋增減＋維持率必須同來源同日期）
       // 依序備援：凱基證券(10) → 玉山證券(9) → 永豐金證券(8) → 統一綜合證券(7) → 證交所官方同日精算(6) → 獨立保底備援
       try {
         const marginBundleCands = [];
@@ -2584,7 +2595,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           return false;
         };
 
-        // v4.93 已移除所有券商 MoneyDJ 私有 JSON 介面，全面改用官方公開資料（證交所 OpenAPI STOCK_DAY_ALL + MI_MARGN 精算；備援：OP投資 / Blave）
+        // v4.94 已移除所有券商 MoneyDJ 私有 JSON 介面，全面改用官方公開資料（證交所 OpenAPI STOCK_DAY_ALL + MI_MARGN 精算；備援：OP投資 / Blave）
         const _xdjSamples = {};
         const _brokerStatuses = {};
         const _marginCacheMode = "official_open_data";
@@ -3445,7 +3456,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.93",
+      service: "每日股市&ETF Cloudflare Worker v4.94",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3933,7 +3944,7 @@ async function _handleGet(request, env, ctx) {
     return _jsonResponse(snap);
   }
 
-  // Mode: breakout_scan (v4.93) -> 起漲點推薦雷達（技術型態＋量價發動＋法人/融資籌碼＋大盤順勢，0耗富果）
+  // Mode: breakout_scan (v4.94) -> 起漲點推薦雷達（技術型態＋量價發動＋法人/融資籌碼＋大盤順勢，0耗富果）
   if (mode === "breakout_scan") {
     const forceScan = params.get("refresh") === "1" || bypassCache;
     const customSyms = String(params.get("syms") || "").split(",").map((s) => s.trim().toUpperCase().replace(/\.TWO?$/, "")).filter((s) => /^[1-9][0-9]{3}$/.test(s)).slice(0, 20);
@@ -3964,7 +3975,7 @@ async function _handleGet(request, env, ctx) {
     if (isCustom) {
       candidates = customSyms;
     } else {
-      // v4.93 全市場上市＋上櫃兩階段初篩（從 ~1,850+ 檔中挑出流動性足、收紅強勢、未過熱漲停的 Top 25 進入深度 K 線＋Squeeze＋RS＋籌碼精算）
+      // v4.94 全市場上市＋上櫃兩階段初篩（從 ~1,850+ 檔中挑出流動性足、收紅強勢、未過熱漲停的 Top 25 進入深度 K 線＋Squeeze＋RS＋籌碼精算）
       const preList = [];
       for (const [sym, row] of Object.entries(stocksMeta)) {
         if (!/^[1-9][0-9]{3}$/.test(sym) || !Array.isArray(row)) continue;
@@ -4247,7 +4258,7 @@ async function _handleGet(request, env, ctx) {
     items.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
     const outScan = {
       ok: true,
-      version: "v4.93",
+      version: "v4.94",
       updated: new Date().toISOString(),
       marketBull: mktBull,
       twiiClose: mktClose || null,
@@ -5469,7 +5480,7 @@ async function _detect60mKdSignal(sym, market, nowMs, opts = {}) {
           const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
           const barH = Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl);
           const barL = Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl);
-          // v4.93 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
+          // v4.94 修復 Yahoo 60分K 同小時重複棒（盤中如 12:00+12:35 或收盤 13:00+13:30）導致 KD 重複平滑誤報 >90 / <10
           const hourBucket = Math.floor(tsVal / 3600);
           const prevBar = tmp.length ? tmp[tmp.length - 1] : null;
           if (prevBar && Math.floor(prevBar.ts / 3600) === hourBucket) {

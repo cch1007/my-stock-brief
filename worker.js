@@ -3944,7 +3944,7 @@ async function _handleGet(request, env, ctx) {
     return _jsonResponse(snap);
   }
 
-  // Mode: breakout_scan (v4.97) -> 起漲點推薦雷達（1年日K＋大盤季線多頭＋Stage2長多＋創60日高＋Squeeze＋RS60＋籌碼＋月營收YoY＋合約負債，0耗富果）
+  // Mode: breakout_scan (v4.98) -> 起漲點推薦雷達（1年日K＋大盤季線多頭＋Stage2長多＋創60日高＋Squeeze＋RS60＋籌碼＋月營收YoY＋合約負債，0耗富果）
   if (mode === "breakout_scan") {
     const forceScan = params.get("refresh") === "1" || bypassCache;
     const customSyms = String(params.get("syms") || "").split(",").map((s) => s.trim().toUpperCase().replace(/\.TWO?$/, "")).filter((s) => /^[1-9][0-9]{3}$/.test(s)).slice(0, 20);
@@ -3968,7 +3968,7 @@ async function _handleGet(request, env, ctx) {
       }
     }
 
-    // v4.97：先抓全市場月營收（12小時快取，僅 2 支官方免費 API），讓第一階段初篩就能優先選出營收成長的中小型潛力股
+    // v4.98：先抓全市場月營收（12小時快取，僅 2 支官方免費 API），讓第一階段初篩就能優先選出營收成長的中小型潛力股
     const _cleanNumPre = (s) => parseFloat(String(s || "").replace(/,/g, "").trim());
     const cachedRevMap = _memGet("bscan:rev_all");
     const revMap = cachedRevMap ? { ...cachedRevMap } : {};
@@ -4035,7 +4035,7 @@ async function _handleGet(request, env, ctx) {
         if (chgPct >= 1.5 && chgPct <= 7.5) preScore += 20;
         else if (chgPct > 7.5) preScore += 10;
         else preScore += 8;
-        // v4.97：降低成交值偏重（20→8），並把全市場月營收 YoY 拉進初篩，讓中小型成長股與上櫃股更容易出線
+        // v4.98：降低成交值偏重（20→8），並把全市場月營收 YoY 拉進初篩，讓中小型成長股與上櫃股更容易出線
         preScore += Math.min(8, Math.log10(Math.max(1000, p * volLots)) * 1.6);
         const rvPre = revMap[sym];
         if (rvPre) {
@@ -4291,6 +4291,40 @@ async function _handleGet(request, env, ctx) {
       const stockRet60 = baseStock60 > 0 ? ((cur.c - baseStock60) / baseStock60) * 100 : stockRet20;
       const rs60 = +(stockRet60 - twiiRet60).toFixed(2);
 
+      // 合體 C+：第二波回後買（Stage2長多＋近3~15日創60日新高＋縮量回測5/10MA守月線＋紅K量增站回5MA＋乖離<=10%＋RS60>5%＋KD多頭）
+      const _smaAt = (arr, endIdx, n) => (endIdx >= n - 1 ? _avg(arr.slice(endIdx - n + 1, endIdx + 1)) : null);
+      const _computeKdLast = (arr) => {
+        let kv = 50, dv = 50;
+        for (let idx = 0; idx < arr.length; idx++) {
+          const win = arr.slice(Math.max(0, idx - 8), idx + 1);
+          const lo = Math.min(...win.map((x) => x.l));
+          const hi = Math.max(...win.map((x) => x.h));
+          const rsv = hi === lo ? 50 : ((arr[idx].c - lo) / (hi - lo)) * 100;
+          kv = (2 / 3) * kv + (1 / 3) * rsv;
+          dv = (2 / 3) * dv + (1 / 3) * kv;
+        }
+        return { k: kv, d: dv };
+      };
+      const lastIdx = bars.length - 1;
+      const vols = bars.map((b) => b.v);
+      let recentHi60 = false;
+      for (let j = Math.max(60, lastIdx - 15); j <= lastIdx - 2; j++) {
+        const h60j = Math.max(...bars.slice(j - 60, j).map((b) => b.h));
+        if (bars[j].c >= h60j * 0.995) { recentHi60 = true; break; }
+      }
+      let pulledBackW2 = false, shrunkVolW2 = false;
+      for (let j = Math.max(20, lastIdx - 3); j <= lastIdx - 1; j++) {
+        const m5j = _smaAt(closes, j, 5), m10j = _smaAt(closes, j, 10), m20j = _smaAt(closes, j, 20);
+        if (m5j && m10j && m20j && (bars[j].c < m5j || bars[j].l <= m10j * 1.005) && bars[j].c >= m20j * 0.99) pulledBackW2 = true;
+        const vm20j = _smaAt(vols, j, 20);
+        if (vm20j && bars[j].v < vm20j) shrunkVolW2 = true;
+      }
+      const kdLast = _computeKdLast(bars.slice(-60));
+      const isWave2Pullback = Boolean(
+        isStage2 && ma20 >= prevMa20 && recentHi60 && pulledBackW2 && shrunkVolW2 &&
+        cur.c > ma5 && isRedK && cur.v > prev.v && bias20 <= 10 && rs60 > 5 && kdLast.k > kdLast.d
+      );
+
       // 近 30 日 K 線與 MA5/MA20
       const sparkStart = Math.max(0, bars.length - 30);
       const spark = [];
@@ -4308,6 +4342,10 @@ async function _handleGet(request, env, ctx) {
       else if (breakHigh20) { score += 10; tags.push("突破20日高"); }
       else if (crossMa20) { score += 7; tags.push("剛站上月線"); }
       else if (cur.c > ma20 && ma20 >= prevMa20) { score += 4; tags.push("月線上揚"); }
+      if (isWave2Pullback) {
+        if (!breakHigh60) score += 10;
+        tags.push("🔄 第二波回後買");
+      }
 
       if (isStage2) { score += 14; tags.push("Stage2長多"); }
       else if (cur.c > ma20 && ma5 >= ma20 * 0.99 && cur.c >= ma60) { score += 7; tags.push("站上季線"); }
@@ -4399,6 +4437,7 @@ async function _handleGet(request, env, ctx) {
         rs60,
         isStage2,
         breakHigh60,
+        isWave2Pullback,
         high20: +high20.toFixed(2),
         high60: +high60.toFixed(2),
         ma60: +ma60.toFixed(2),
@@ -4428,7 +4467,7 @@ async function _handleGet(request, env, ctx) {
     items.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
     const outScan = {
       ok: true,
-      version: "v4.97",
+      version: "v4.98",
       scanScope: isCustom ? "custom_watchlist" : "intraday_fair_top25",
       updated: new Date().toISOString(),
       marketBull: mktBull60,

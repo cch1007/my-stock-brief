@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.99</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.00</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -267,26 +267,6 @@
 
       </div>
 
-      <!-- ===== v13 朱家泓多頭買進個股推薦雷達 ===== -->
-      <section id="sec-chu-radar" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-rose-200/70 dark:border-rose-900/40 shadow-sm px-3 py-3.5 md:p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">🎯 朱家泓多頭買進雷達</h2>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">飆股四大金剛</span>
-            </div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">全市場上市櫃個股初篩 → 深度 K 線精算 → 嚴選前 10 檔（頭頭高底底高・均線多排・回後買上漲／盤整突破・放量 KD 多排）</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <span id="chu-scan-meta" class="text-[11px] text-slate-400 dark:text-slate-500">尚未掃描</span>
-            <button id="btn-chu-scan" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-sm transition cursor-pointer">🔍 立即掃描買進訊號</button>
-          </div>
-        </div>
-        <div id="chu-radar-results" class="text-xs text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 rounded-xl p-3 border border-slate-200/60 dark:border-slate-800">
-          點選右上角「立即掃描買進訊號」，即可即時篩選符合朱家泓技術分析條件的買進推薦標的（含紀律停損＝當日紅K低點／月線 20MA），點擊任一標的直接開啟專業 K 線圖。
-        </div>
-      </section>
-
       <!-- ===== 3. 台股 ETF 全景圖鑑（直接整合在同一頁面） ===== -->
       <!-- ===== 4.5 起漲點推薦雷達（技術×籌碼×突破確認） ===== -->
       <section id="sec-breakout-radar" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-emerald-200/80 dark:border-emerald-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="起漲點推薦雷達">
@@ -318,9 +298,10 @@
             <span class="px-1.5 py-0.5 rounded-md border bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-bold">🟡 70～79 精選試單</span>
             <span class="px-1.5 py-0.5 rounded-md border bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-semibold">⚪ &lt;70 觀望</span>
             <span class="px-1.5 py-0.5 rounded-md border bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800 font-bold">⚠️ 含警訊先等拉回</span>
+            <span class="px-1.5 py-0.5 rounded-md border bg-cyan-100 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300 border-cyan-300 dark:border-cyan-800 font-bold">🔄 第二波回後買</span>
           </div>
           <div class="text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400">
-            <b>操作紀律：</b>80+ 分為主要買點（85～89 分短中期勝率最高）；若見紅字警訊（乖離偏大／季線偏空／營收衰退／法人調節）改等拉回。停利參考：漲 +10%～+15% 先出一半鎖利，剩餘守月線或認錯價。
+            <b>操作紀律：</b>剛起漲無警訊的 🟢 85～89／🔵 80～84 直接切入不硬等；若已噴出或見 ⚠️ 乖離偏大，改等「🔄 第二波回後買」（創60日新高→縮量回測5/10MA守月線→紅K站回5MA）。停利參考：漲 +10%～+15% 先出一半鎖利，剩餘守月線或認錯價。
           </div>
         </div>
         <div id="breakout-meta" class="text-[11px] text-slate-500 dark:text-slate-400 hidden"></div>
@@ -3116,175 +3097,6 @@
       document.getElementById("kd-modal").classList.remove("hidden");
       requestAnimationFrame(() => loadAndRenderKline(stk));
       refreshIcons();
-    }
-
-    // ========== v13 朱家泓多頭買進雷達邏輯（位於主股匯區塊，與 K 線圖共用狀態） ==========
-    let lastChuSignalsMap = {};
-    function openKdModalForChuSignal(sym) {
-      const sig = lastChuSignalsMap[sym];
-      if (!sig) return;
-      const existing = stocks.find((s) => s.symbol === sig.symbol && s.market === sig.market);
-      const stkObj = existing || {
-        id: "chu-" + sig.symbol,
-        symbol: sig.symbol,
-        name: sig.name,
-        market: sig.market,
-        price: sig.price,
-        stopPrice: sig.stopLoss,
-        targetPrice: 0,
-        avgCost: 0,
-        ma5: sig.ma5,
-        ma20: sig.ma20,
-        ma60: sig.ma60,
-        k9: sig.k9,
-        d9: sig.d9
-      };
-      bindKlineControlsOnce();
-      klineState.stockId = stkObj.id;
-      klineState.activeStock = stkObj;
-      document.getElementById("kd-modal-title").textContent = `${stkObj.symbol} ${stkObj.name} 專業 K 線圖（朱家泓 ${sig.score}分）`;
-      document.getElementById("kd-modal-sub").textContent = `型態：${sig.pattern}・停損參考 ${sig.stopLoss}（紅K低 ${sig.barLow}／20MA ${sig.ma20}）・K9/D9 ${sig.k9}/${sig.d9}`;
-      syncKdModalAlertBar(existing || null, Boolean(existing));
-      document.getElementById("kd-modal").classList.remove("hidden");
-      requestAnimationFrame(() => loadAndRenderKline(stkObj));
-      refreshIcons();
-    }
-
-    function renderChuRadar(data) {
-      const box = document.getElementById("chu-radar-results");
-      const meta = document.getElementById("chu-scan-meta");
-      if (!box) return;
-      if (meta && data.updatedAt) {
-        meta.textContent = data.universeCount > 100
-          ? `全市場掃描 ${data.universeCount.toLocaleString()} 檔 → 精算 ${data.deepScannedCount || 0} 檔・${data.updatedAt}`
-          : `已掃描 ${data.scannedCount || 0} 檔・${data.updatedAt}`;
-      }
-      lastChuSignalsMap = {};
-      const buys = Array.isArray(data.buySignals) ? data.buySignals.slice(0, 10) : [];
-      const watches = Array.isArray(data.watchSignals) ? data.watchSignals.slice(0, 10) : [];
-      [...buys, ...watches].forEach((s) => { lastChuSignalsMap[s.symbol] = s; });
-
-      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
-
-      function renderCard(s, rankIdx, isWatch) {
-        const cur = s.market === "US" ? "$" : "";
-        const pctCls = s.chgPct >= 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400";
-        const sign = s.chgPct >= 0 ? "+" : "";
-        const borderCls = isWatch ? "border-amber-200 dark:border-amber-900/50" : "border-rose-200 dark:border-rose-900/50";
-        const badgeCls = isWatch ? "bg-amber-500 text-white" : "bg-rose-600 text-white";
-        const tagBg = isWatch ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-rose-500/10 text-rose-700 dark:text-rose-300";
-        const tagsHtml = (s.tags || []).map((t) => `<span class="px-1.5 py-0.5 rounded ${tagBg} text-[10px] font-semibold">${esc(t)}</span>`).join("");
-        return `<div class="rounded-xl bg-white dark:bg-slate-900 border ${borderCls} p-3 flex flex-col justify-between gap-2 shadow-xs">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-1.5 py-0.5 rounded bg-slate-900 dark:bg-slate-700 text-white text-[10px] font-black">#${rankIdx + 1}</span>
-                <span class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(s.symbol)} ${esc(s.name)}</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCls}">${s.score}分</span>
-              </div>
-              <div class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">${isWatch ? "👀 觀察｜" : "⭐ 強力買進｜"}${esc(s.pattern)}</div>
-            </div>
-            <div class="text-right">
-              <div class="font-extrabold text-sm text-slate-900 dark:text-white">${cur}${s.price}</div>
-              <div class="text-[11px] font-bold ${pctCls}">${sign}${s.chgPct}%</div>
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-1">${tagsHtml}</div>
-          <div class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5 flex flex-wrap justify-between gap-1">
-            <span>🛡️ 紀律停損：<b>${cur}${s.stopLoss}</b>（紅K低 ${cur}${s.barLow}）</span>
-            <span>🎯 5MA ${cur}${s.ma5} / 20MA ${cur}${s.ma20}</span>
-          </div>
-          <button type="button" data-chu-kline="${esc(s.symbol)}" class="w-full py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">📈 開啟專業 K 線圖檢視</button>
-        </div>`;
-      }
-
-      // 合併排序清單（強力買進優先、不足 10 檔以觀察名單補足），預設僅顯示前 2 檔，其餘收納進下拉展開按鍵
-      const combined = [
-        ...buys.map((s) => ({ item: s, isWatch: false })),
-        ...watches.map((s) => ({ item: s, isWatch: true }))
-      ].slice(0, 10);
-
-      let out = "";
-      if (!combined.length) {
-        out = '<div class="text-xs font-semibold text-slate-600 dark:text-slate-300">今日全市場暫無達標買進或觀察標的（朱家泓心法：條件未全到位時嚴守紀律、寧缺勿濫）。</div>';
-      } else {
-        const headerLbl = buys.length
-          ? `⭐ 全市場嚴選 Top ${combined.length}（強力買進 ${buys.length} 檔${watches.length ? `・觀察 ${watches.length} 檔` : ""}）`
-          : `👀 全市場潛力觀察 Top ${combined.length}（暫無 75 分以上強力買進）`;
-        out += `<div class="text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-2">${headerLbl}</div>`;
-
-        const topTwo = combined.slice(0, 2);
-        const restList = combined.slice(2);
-
-        out += '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">';
-        topTwo.forEach((entry, i) => { out += renderCard(entry.item, i, entry.isWatch); });
-        out += "</div>";
-
-        if (restList.length > 0) {
-          out += `<div class="mt-2.5">
-            <button id="btn-chu-toggle-more" type="button" aria-expanded="false" class="w-full py-2 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-slate-800 text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 transition cursor-pointer">
-              <span id="chu-toggle-label">▼ 展開其餘 ${restList.length} 檔推薦標的（#3 ～ #${combined.length}）</span>
-            </button>
-            <div id="chu-more-wrap" class="hidden mt-2.5" style="display:none"><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">`;
-          restList.forEach((entry, i) => { out += renderCard(entry.item, i + 2, entry.isWatch); });
-          out += `</div>
-              <button id="btn-chu-collapse-bottom" type="button" class="mt-2.5 w-full py-2 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-slate-800 text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 transition cursor-pointer">
-                ▲ 收合其餘 ${restList.length} 檔推薦標的（回到上方）
-              </button>
-            </div></div>`;
-        }
-      }
-
-      box.innerHTML = out;
-      box.querySelectorAll("[data-chu-kline]").forEach((btn) => {
-        btn.addEventListener("click", () => openKdModalForChuSignal(btn.getAttribute("data-chu-kline")));
-      });
-      const toggleBtn = document.getElementById("btn-chu-toggle-more");
-      const collapseBotBtn = document.getElementById("btn-chu-collapse-bottom");
-      const moreWrap = document.getElementById("chu-more-wrap");
-      const toggleLbl = document.getElementById("chu-toggle-label");
-      if (toggleBtn && moreWrap && toggleLbl) {
-        const restCount = Math.max(0, combined.length - 2);
-        let chuExpanded = false;
-        const setChuExpanded = (open, scrollBack = false) => {
-          chuExpanded = !!open;
-          moreWrap.classList.toggle("hidden", !chuExpanded);
-          moreWrap.style.display = chuExpanded ? "block" : "none";
-          toggleBtn.setAttribute("aria-expanded", String(chuExpanded));
-          toggleLbl.textContent = chuExpanded
-            ? `▲ 收合其餘 ${restCount} 檔推薦標的`
-            : `▼ 展開其餘 ${restCount} 檔推薦標的（#3 ～ #${combined.length}）`;
-          if (!chuExpanded && scrollBack) {
-            const sec = document.getElementById("sec-chu-radar");
-            if (sec && typeof sec.scrollIntoView === "function") sec.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        };
-        toggleBtn.addEventListener("click", () => setChuExpanded(!chuExpanded, false));
-        if (collapseBotBtn) collapseBotBtn.addEventListener("click", () => setChuExpanded(false, true));
-      }
-    }
-
-    const btnChuScan = document.getElementById("btn-chu-scan");
-    if (btnChuScan) {
-      btnChuScan.addEventListener("click", async () => {
-        const activeGasUrl = (gasBridgeUrl || (window.__appHub && window.__appHub.getGasUrl ? window.__appHub.getGasUrl() : "") || "").trim();
-        if (!activeGasUrl) { showToast("請先於右上角「同步設定」填入 GAS 端點網址"); return; }
-        btnChuScan.disabled = true;
-        btnChuScan.textContent = "⏳ 掃描全市場上市櫃個股中...";
-        try {
-          const extraParam = stocks.slice(0, 15).map((s) => `${encodeURIComponent(s.symbol)}:${encodeURIComponent(s.market || "TW")}:${encodeURIComponent(s.name || s.symbol)}`).join(",");
-          const sep = activeGasUrl.includes("?") ? "&" : "?";
-          const resp = await fetchJsonWithTimeout(`${activeGasUrl}${sep}mode=chu_scan&extra=${extraParam}`, 28000);
-          if (!resp || !resp.ok) throw new Error("後端 API 尚未回應或連線逾時");
-          renderChuRadar(resp);
-          showToast(`朱家泓雷達掃描完成：${(resp.buySignals || []).length} 檔強力買進`);
-        } catch (err) {
-          showToast(`掃描失敗：${err.message}`);
-        } finally {
-          btnChuScan.disabled = false;
-          btnChuScan.textContent = "🔍 立即掃描買進訊號";
-        }
-      });
     }
 
     // ========== 核心引擎：10 秒即時報價 ＋ 每日動態全量同步（含新聞／籌碼／技術線圖） ==========
@@ -6973,7 +6785,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.99',
+          version: 'v19.00',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7538,6 +7350,10 @@
         const instStr = it.instTotalLots !== null ? `${it.instTotalLots > 0 ? "+" : ""}${it.instTotalLots} 張` : "待補";
         const mgStr = it.marginUsagePct !== null ? `${it.marginUsagePct}%` : "待補";
         const rsStr = typeof it.rs20 === "number" ? `${it.rs20 > 0 ? "+" : ""}${it.rs20}%` : "--";
+        const isWave2 = Boolean(it.isWave2Pullback || tagsArr.some((t) => String(t).includes("第二波回後買")));
+        const wave2Badge = isWave2
+          ? `<span class="px-1.5 py-0.5 rounded bg-cyan-100 dark:bg-cyan-950/70 text-[10px] font-bold text-cyan-700 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-800" title="創60日新高後縮量回測5/10MA守月線、紅K量增站回5MA">🔄 第二波回後買</span>`
+          : "";
         const sqBadge = it.squeezeState === "fire"
           ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-[10px] font-bold text-rose-700 dark:text-rose-300">Squeeze釋放</span>`
           : (it.squeezeState === "on"
@@ -7546,12 +7362,15 @@
         const tagsHtml = tagsArr.map((t) => {
           const s = String(t);
           const isWarn = warnKeys.some((k) => s.includes(k));
-          const isBoost = !isWarn && (s.includes("Stage2") || s.includes("營收年增") || s.includes("合約負債"));
+          const isW2Tag = s.includes("第二波回後買");
+          const isBoost = !isWarn && !isW2Tag && (s.includes("Stage2") || s.includes("營收年增") || s.includes("合約負債"));
           const cls = isWarn
             ? "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 font-bold"
-            : (isBoost
-              ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-semibold"
-              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium");
+            : (isW2Tag
+              ? "bg-cyan-100 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300 font-bold"
+              : (isBoost
+                ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-semibold"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium"));
           return `<span class="px-1.5 py-0.5 rounded text-[10px] ${cls}">${s}</span>`;
         }).join("");
         return `
@@ -7562,6 +7381,7 @@
                   <span class="font-bold text-sm text-slate-900 dark:text-white">${it.name}</span>
                   <span class="text-[11px] font-semibold text-slate-500 tabular-nums">${it.sym}</span>
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" title="即時報價"></span>
+                  ${wave2Badge}
                   ${sqBadge}
                 </div>
                 <div class="flex items-center gap-2 mt-0.5 text-xs tabular-nums flex-wrap">

@@ -284,6 +284,40 @@ async function main() {
     const baseStock60 = bars.length >= 61 ? bars[bars.length - 61].c : baseStock20;
     const rs60 = +(baseStock60 > 0 ? (((cur.c - baseStock60) / baseStock60) * 100 - twiiRet60) : rs20).toFixed(2);
 
+    // 合體 C+：第二波回後買（Stage2長多＋近3~15日創60日新高＋縮量回測5/10MA守月線＋紅K量增站回5MA＋乖離<=10%＋RS60>5%＋KD多頭）
+    const smaAt = (arr, endIdx, n) => (endIdx >= n - 1 ? avg(arr.slice(endIdx - n + 1, endIdx + 1)) : null);
+    const computeKdLast = (arr) => {
+      let kv = 50, dv = 50;
+      for (let idx = 0; idx < arr.length; idx++) {
+        const win = arr.slice(Math.max(0, idx - 8), idx + 1);
+        const lo = Math.min(...win.map((x) => x.l));
+        const hi = Math.max(...win.map((x) => x.h));
+        const rsv = hi === lo ? 50 : ((arr[idx].c - lo) / (hi - lo)) * 100;
+        kv = (2 / 3) * kv + (1 / 3) * rsv;
+        dv = (2 / 3) * dv + (1 / 3) * kv;
+      }
+      return { k: kv, d: dv };
+    };
+    const lastIdx = bars.length - 1;
+    const vols = bars.map((b) => b.v);
+    let recentHi60 = false;
+    for (let j = Math.max(60, lastIdx - 15); j <= lastIdx - 2; j++) {
+      const h60j = Math.max(...bars.slice(j - 60, j).map((b) => b.h));
+      if (bars[j].c >= h60j * 0.995) { recentHi60 = true; break; }
+    }
+    let pulledBackW2 = false, shrunkVolW2 = false;
+    for (let j = Math.max(20, lastIdx - 3); j <= lastIdx - 1; j++) {
+      const m5j = smaAt(closes, j, 5), m10j = smaAt(closes, j, 10), m20j = smaAt(closes, j, 20);
+      if (m5j && m10j && m20j && (bars[j].c < m5j || bars[j].l <= m10j * 1.005) && bars[j].c >= m20j * 0.99) pulledBackW2 = true;
+      const vm20j = smaAt(vols, j, 20);
+      if (vm20j && bars[j].v < vm20j) shrunkVolW2 = true;
+    }
+    const kdLast = computeKdLast(bars.slice(-60));
+    const isWave2Pullback = Boolean(
+      isStage2 && ma20 >= prevMa20 && recentHi60 && pulledBackW2 && shrunkVolW2 &&
+      cur.c > ma5 && isRedK && cur.v > prev.v && bias20 <= 10 && rs60 > 5 && kdLast.k > kdLast.d
+    );
+
     const sparkStart = Math.max(0, bars.length - 30);
     const spark = [];
     for (let i = sparkStart; i < bars.length; i++) {
@@ -299,6 +333,10 @@ async function main() {
     else if (breakHigh20) { score += 10; tags.push("突破20日高"); }
     else if (crossMa20) { score += 7; tags.push("剛站上月線"); }
     else if (cur.c > ma20 && ma20 >= prevMa20) { score += 4; tags.push("月線上揚"); }
+    if (isWave2Pullback) {
+      if (!breakHigh60) score += 10;
+      tags.push("🔄 第二波回後買");
+    }
 
     if (isStage2) { score += 14; tags.push("Stage2長多"); }
     else if (cur.c > ma20 && ma5 >= ma20 * 0.99 && cur.c >= ma60) { score += 7; tags.push("站上季線"); }
@@ -356,7 +394,7 @@ async function main() {
     scored.push({
       sym: k.sym, name: k.name, market: k.market,
       price: +cur.c.toFixed(2), prevClose: +prev.c.toFixed(2), chgPct, volRatio, bias20,
-      squeezePct, squeezeState, squeezeBars10, rs20, rs60, isStage2, breakHigh60,
+      squeezePct, squeezeState, squeezeBars10, rs20, rs60, isStage2, breakHigh60, isWave2Pullback,
       high20: +high20.toFixed(2), high60: +high60.toFixed(2), ma60: +ma60.toFixed(2), ma120: +ma120.toFixed(2),
       stopLoss,
       revYm: rv ? rv.ym : null, revYoy: rv ? rv.yoy : null, revMom: rv ? rv.mom : null, cumRevYoy: rv ? rv.cumYoy : null,

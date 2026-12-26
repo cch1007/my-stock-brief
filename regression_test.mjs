@@ -806,14 +806,14 @@ await runTest("14. Home Assistant 期交所推送（txf_ha_push）0 KV 寫入＋
 
 
 // =========================================================================
-// CHECK 15: 起漲點推薦雷達 v4.97（1年日K＋季線多頭＋Stage2＋60日新高＋月營收YoY＋合約負債）
+// CHECK 15: 起漲點推薦雷達 v4.98（1年日K＋季線多頭＋Stage2＋60日新高＋月營收YoY＋合約負債）
 // =========================================================================
-await runTest("15. 起漲點推薦雷達 v4.97（Stage 2＋60日新高＋月營收YoY＋合約負債創高＋空頭衰退懲罰）", async () => {
+await runTest("15. 起漲點推薦雷達 v4.98（Stage 2＋60日新高＋月營收YoY＋合約負債創高＋空頭衰退懲罰）", async () => {
   calledUrls = [];
   const r = await workerMod.fetch(new Request("https://example.com/?mode=breakout_scan&syms=2330,2609&refresh=1"), envBase, ctxBase);
   const j = await r.json();
   assert.equal(j.ok, true);
-  assert.equal(j.version, "v4.97");
+  assert.equal(j.version, "v4.98");
   assert.equal(j.marketBull60, true, "大盤站上季線且上揚應判定 marketBull60=true");
   assert.equal(j.hasRevenue, true, "應成功載入全市場月營收 YoY");
   assert.equal(j.hasContractLiab, true, "應成功載入 FinMind 合約負債");

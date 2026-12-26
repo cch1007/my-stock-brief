@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.94</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.96</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -6958,7 +6958,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.94',
+          version: 'v18.96',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7565,7 +7565,7 @@
         const rest = data.items.slice(2);
 
         if (badgeEl) {
-          badgeEl.textContent = data.marketBull ? "大盤多頭順勢 (+10)" : "大盤震盪／偏空 (+0)";
+          badgeEl.textContent = data.marketBull60 ? "大盤季線多頭 (+10)" : (data.marketBull20 ? "大盤月線偏多 (+4)" : "大盤季線偏空 (+0)");
           badgeEl.className = data.marketBull
             ? "px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300"
             : "px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300";
@@ -7574,7 +7574,9 @@
           const tStr = data.updated ? new Date(data.updated).toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit" }) : "";
           const chipTxt = data.hasChips ? "含三大法人" : "法人待補";
           const mgTxt = data.hasMargin ? "含融資水位" : "融資待補";
-          metaEl.textContent = `全市場掃描 ${data.allMarketCount || "--"} 檔 → 精算 ${data.scannedCount} 檔（顯示前 ${top4.length} 檔，其餘 ${rest.length} 檔可展開檢視）｜加權 ${data.twiiClose || "--"} vs 月線 ${data.twiiMa20 || "--"}｜${chipTxt}・${mgTxt}｜更新 ${tStr}`;
+          const revTxt = data.hasRevenue ? "・含月營收" : "";
+          const clTxt = data.hasContractLiab ? "・含合約負債" : "";
+          metaEl.textContent = `全市場掃描 ${data.allMarketCount || "--"} 檔 → 精算 ${data.scannedCount} 檔（顯示前 ${top4.length} 檔，其餘 ${rest.length} 檔可展開檢視）｜加權 ${data.twiiClose || "--"} vs 季線 ${data.twiiMa60 || data.twiiMa20 || "--"}｜${chipTxt}・${mgTxt}${revTxt}${clTxt}｜更新 ${tStr}`;
           metaEl.classList.remove("hidden");
         }
 

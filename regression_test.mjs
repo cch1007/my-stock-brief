@@ -194,6 +194,89 @@ globalThis.fetch = async (url, opts) => {
     if (failCnbc) return new Response("err", { status: 500 });
     return new Response(JSON.stringify({ FormattedQuoteResult: { FormattedQuote: [{ last: "4.250%", change: "+0.020", previous_day_closing: "4.230%" }] } }), { status: 200 });
   }
+  if (u.includes("openapi.twse.com.tw/v1/opendata/t187ap05_L")) {
+    return new Response(JSON.stringify([
+      { "資料年月": "11511", "公司代號": "2330", "營業收入-去年同月增減(%)": "32.5", "營業收入-上月比較增減(%)": "5.2", "累計營業收入-前期比較增減(%)": "28.1" },
+      { "資料年月": "11511", "公司代號": "2609", "營業收入-去年同月增減(%)": "-24.0", "營業收入-上月比較增減(%)": "-8.1", "累計營業收入-前期比較增減(%)": "-18.5" }
+    ]), { status: 200 });
+  }
+  if (u.includes("tpex.org.tw/openapi/v1/mopsfin_t187ap05_O")) {
+    return new Response(JSON.stringify([]), { status: 200 });
+  }
+  if (u.includes("api.finmindtrade.com/api/v4/data?dataset=TaiwanStockBalanceSheet")) {
+    if (u.includes("data_id=2330")) {
+      return new Response(JSON.stringify({
+        status: 200,
+        data: [
+          { date: "2025-09-30", stock_id: "2330", type: "CurrentContractLiabilities", value: 12000000000 },
+          { date: "2025-12-31", stock_id: "2330", type: "CurrentContractLiabilities", value: 13500000000 },
+          { date: "2026-03-31", stock_id: "2330", type: "CurrentContractLiabilities", value: 14000000000 },
+          { date: "2026-06-30", stock_id: "2330", type: "CurrentContractLiabilities", value: 15000000000 },
+          { date: "2026-09-30", stock_id: "2330", type: "CurrentContractLiabilities", value: 19500000000 }
+        ]
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ status: 200, data: [] }), { status: 200 });
+  }
+  if (u.includes("www.twse.com.tw/rwd/zh/fund/T86")) {
+    return new Response(JSON.stringify({
+      stat: "OK",
+      date: "20261217",
+      fields: ["證券代號", "證券名稱", "外陸資買賣超股數(不含外資自營商)", "投信買賣超股數", "三大法人買賣超股數"],
+      data: [
+        ["2330", "台積電", "5,000,000", "1,200,000", "6,200,000"],
+        ["2609", "陽明", "-3,000,000", "-500,000", "-3,500,000"]
+      ]
+    }), { status: 200 });
+  }
+  if (u.includes("www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN")) {
+    const rows = Array.from({ length: 55 }, (_, i) => [String(3000 + i), "測試股", "0", "0", "0", "1000", "1000", "10000"]);
+    rows[0] = ["2330", "台積電", "100", "80", "0", "5000", "5050", "50000"];
+    rows[1] = ["2609", "陽明", "500", "100", "0", "30000", "32000", "50000"];
+    return new Response(JSON.stringify({
+      stat: "OK",
+      date: "20261217",
+      tables: [{ title: "115年12月17日 融資融券彙總 (全部)", data: rows }]
+    }), { status: 200 });
+  }
+  if (u.includes("query1.finance.yahoo.com/v8/finance/chart/%5ETWII") && u.includes("range=6mo")) {
+    const ts = [], o = [], h = [], l = [], c = [], v = [];
+    const base = Math.floor(fakeNow / 1000) - 130 * 86400;
+    for (let i = 0; i < 130; i++) {
+      ts.push(base + i * 86400);
+      const px = 21000 + i * 20; // steady bull above MA20 & MA60
+      o.push(px - 20); h.push(px + 30); l.push(px - 30); c.push(px); v.push(1000000);
+    }
+    return new Response(JSON.stringify({ chart: { result: [{ timestamp: ts, indicators: { quote: [{ open: o, high: h, low: l, close: c, volume: v }] } }] } }), { status: 200 });
+  }
+  if (u.includes("query1.finance.yahoo.com/v8/finance/chart/2330.TW") && u.includes("range=1y")) {
+    const ts = [], o = [], h = [], l = [], c = [], v = [];
+    const base = Math.floor(fakeNow / 1000) - 180 * 86400;
+    for (let i = 0; i < 180; i++) {
+      ts.push(base + i * 86400);
+      let px;
+      if (i < 165) px = 800 + i * 1.8; // steady Stage2 uptrend
+      else if (i < 179) px = 1097 + ((i % 2 === 0) ? 0.5 : -0.5); // tight Squeeze consolidation
+      else px = 1165; // breakout to 60D high with volume surge
+      const vol = i === 179 ? 65000000 : 25000000;
+      o.push(i === 179 ? 1105 : px - 1);
+      h.push(i === 179 ? 1170 : px + 4);
+      l.push(i === 179 ? 1102 : px - 4);
+      c.push(px);
+      v.push(vol);
+    }
+    return new Response(JSON.stringify({ chart: { result: [{ timestamp: ts, indicators: { quote: [{ open: o, high: h, low: l, close: c, volume: v }] } }] } }), { status: 200 });
+  }
+  if (u.includes("query1.finance.yahoo.com/v8/finance/chart/2609.TW") && u.includes("range=1y")) {
+    const ts = [], o = [], h = [], l = [], c = [], v = [];
+    const base = Math.floor(fakeNow / 1000) - 180 * 86400;
+    for (let i = 0; i < 180; i++) {
+      ts.push(base + i * 86400);
+      const px = i === 179 ? 54 : (90 - i * 0.22); // downtrend below MA60 & MA120, 1-day bounce
+      o.push(px - 0.5); h.push(px + 1); l.push(px - 1); c.push(px); v.push(i === 179 ? 20000000 : 12000000);
+    }
+    return new Response(JSON.stringify({ chart: { result: [{ timestamp: ts, indicators: { quote: [{ open: o, high: h, low: l, close: c, volume: v }] } }] } }), { status: 200 });
+  }
   if (u.includes("query1.finance.yahoo.com/v8/finance/chart/")) {
     const sym = decodeURIComponent((u.match(/\/chart\/([^?]+)/) || [])[1] || "");
     if (u.includes("interval=60m")) {
@@ -268,6 +351,7 @@ await runTest("3. 大盤專線效能（TWSE_T00_VOL 20s快取、BTC/^TNX 單源�
   assert.ok(!calledUrls.some((u) => u.includes("tse_t00.tw")), "5秒後應命中 TWSE_T00_VOL 20秒快取");
   assert.ok(j2.quotes["^TWII"].volYi > 0);
 
+  fakeNow += 65000;
   failBinance = true; failCnbc = true;
   const r3 = await workerMod.fetch(new Request("https://example.com/?lane=market&us=BTC-USD,^TNX"), envBase, ctxBase);
   const j3 = await r3.json();
@@ -719,6 +803,39 @@ await runTest("14. Home Assistant 期交所推送（txf_ha_push）0 KV 寫入＋
   failTaifex = false;
 });
 
+
+// =========================================================================
+// CHECK 15: 起漲點推薦雷達 v4.96（1年日K＋季線多頭＋Stage2＋60日新高＋月營收YoY＋合約負債）
+// =========================================================================
+await runTest("15. 起漲點推薦雷達 v4.96（Stage 2＋60日新高＋月營收YoY＋合約負債創高＋空頭衰退懲罰）", async () => {
+  calledUrls = [];
+  const r = await workerMod.fetch(new Request("https://example.com/?mode=breakout_scan&syms=2330,2609&refresh=1"), envBase, ctxBase);
+  const j = await r.json();
+  assert.equal(j.ok, true);
+  assert.equal(j.version, "v4.96");
+  assert.equal(j.marketBull60, true, "大盤站上季線且上揚應判定 marketBull60=true");
+  assert.equal(j.hasRevenue, true, "應成功載入全市場月營收 YoY");
+  assert.equal(j.hasContractLiab, true, "應成功載入 FinMind 合約負債");
+  assert.ok(!calledUrls.some((u) => u.includes("api.fugle.tw")), "起漲點雷達必須 0 耗富果");
+
+  const s2330 = j.items.find((x) => x.sym === "2330");
+  const s2609 = j.items.find((x) => x.sym === "2609");
+  assert.ok(s2330 && s2609, "應同時回傳 2330 與 2609");
+  assert.equal(s2330.isStage2, true);
+  assert.equal(s2330.breakHigh60, true);
+  assert.equal(s2330.revYoy, 32.5);
+  assert.equal(s2330.cl4qHigh, true, "2330 合約負債應判定創近 4 季新高");
+  assert.ok(s2330.tags.some((t) => t.includes("營收年增")), "2330 應含營收年增標籤");
+  assert.ok(s2330.tags.includes("合約負債創高"), "2330 應含合約負債創高標籤");
+  assert.ok(s2330.score >= 85, `2330 疊加基本面後應達高分 (>=85)，實際=${s2330.score}`);
+
+  assert.equal(s2609.isStage2, false);
+  assert.equal(s2609.revYoy, -24.0);
+  assert.equal(s2609.cl4qHigh, false, "無合約負債資料時不應誤判");
+  assert.ok(s2609.tags.includes("季線偏空") && s2609.tags.some((t) => t.includes("營收衰退")), "2609 應同時標註季線偏空與營收衰退");
+  assert.ok(s2609.score < 50 && s2330.score - s2609.score >= 45, `基本面衰退＋空頭反彈分數應遠低於真起漲股（2330=${s2330.score}, 2609=${s2609.score}）`);
+});
+
 Date.now = origNow;
 globalThis.fetch = origFetch;
-console.log(`\n🎉 回歸測試全數通過（${passed}/14 項）！可安心打包部署。`);
+console.log(`\n🎉 回歸測試全數通過（${passed}/15 項）！可安心打包部署。`);

@@ -3944,18 +3944,18 @@ async function _handleGet(request, env, ctx) {
     return _jsonResponse(snap);
   }
 
-  // Mode: breakout_scan (v4.96) -> 起漲點推薦雷達（1年日K＋大盤季線多頭＋Stage2長多＋創60日高＋Squeeze＋RS60＋籌碼＋月營收YoY＋合約負債，0耗富果）
+  // Mode: breakout_scan (v4.97) -> 起漲點推薦雷達（1年日K＋大盤季線多頭＋Stage2長多＋創60日高＋Squeeze＋RS60＋籌碼＋月營收YoY＋合約負債，0耗富果）
   if (mode === "breakout_scan") {
     const forceScan = params.get("refresh") === "1" || bypassCache;
     const customSyms = String(params.get("syms") || "").split(",").map((s) => s.trim().toUpperCase().replace(/\.TWO?$/, "")).filter((s) => /^[1-9][0-9]{3}$/.test(s)).slice(0, 20);
     const isCustom = customSyms.length > 0;
-    const ckScan = isCustom ? `v14:bscan:c:${customSyms.join("_")}` : "v14:bscan:allmkt25";
+    const ckScan = isCustom ? `v15:bscan:c:${customSyms.join("_")}` : "v15:bscan:allmkt25";
     if (!forceScan) {
       const hitEdge = await _edgeCacheGet(ckScan, false);
       if (hitEdge) return _jsonResponse(hitEdge);
       if (!isCustom && env && env.STOCK_KV) {
         try {
-          const hitKv = await env.STOCK_KV.get("breakout_scan_v3");
+          const hitKv = await env.STOCK_KV.get("breakout_scan_v4");
           if (hitKv) {
             const kvObj = JSON.parse(hitKv);
             if (kvObj && kvObj.ok && Array.isArray(kvObj.items) && kvObj.items.length > 0) {
@@ -3967,6 +3967,42 @@ async function _handleGet(request, env, ctx) {
         } catch (_) {}
       }
     }
+
+    // v4.97：先抓全市場月營收（12小時快取，僅 2 支官方免費 API），讓第一階段初篩就能優先選出營收成長的中小型潛力股
+    const _cleanNumPre = (s) => parseFloat(String(s || "").replace(/,/g, "").trim());
+    const cachedRevMap = _memGet("bscan:rev_all");
+    const revMap = cachedRevMap ? { ...cachedRevMap } : {};
+    if (!cachedRevMap) {
+      const [rRevTwsePre, rRevTpexPre] = await Promise.all([
+        _fetchSafe("https://openapi.twse.com.tw/v1/opendata/t187ap05_L", { headers: BASE_HEADERS }, 6500),
+        _fetchSafe("https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O", { headers: BASE_HEADERS }, 6500),
+      ]);
+      const _ingestRevPre = (raw) => {
+        try {
+          const arr = JSON.parse(raw || "[]");
+          if (!Array.isArray(arr)) return;
+          for (const row of arr) {
+            const code = String(row["公司代號"] || "").trim();
+            if (!/^[1-9][0-9]{3}$/.test(code)) continue;
+            const yoy = _cleanNumPre(row["營業收入-去年同月增減(%)"]);
+            const mom = _cleanNumPre(row["營業收入-上月比較增減(%)"]);
+            const cumYoy = _cleanNumPre(row["累計營業收入-前期比較增減(%)"]);
+            if (!isNaN(yoy)) {
+              revMap[code] = {
+                ym: String(row["資料年月"] || "").trim(),
+                yoy: +yoy.toFixed(1),
+                mom: !isNaN(mom) ? +mom.toFixed(1) : null,
+                cumYoy: !isNaN(cumYoy) ? +cumYoy.toFixed(1) : null,
+              };
+            }
+          }
+        } catch (_) {}
+      };
+      _ingestRevPre(rRevTwsePre && rRevTwsePre.text);
+      _ingestRevPre(rRevTpexPre && rRevTpexPre.text);
+      if (Object.keys(revMap).length > 50) _memSet("bscan:rev_all", revMap, 43200000);
+    }
+    const hasRevenue = Object.keys(revMap).length > 0;
 
     const snap = await _getOrBuildTwAllDaily(false);
     const stocksMeta = (snap && snap.stocks) ? snap.stocks : {};
@@ -3994,12 +4030,19 @@ async function _handleGet(request, env, ctx) {
         const range = (hi > lo) ? (hi - lo) : 0;
         const closeNearHigh = range > 0 ? ((p - lo) / range) : 0.5;
         let preScore = 0;
-        if (isRedK) preScore += 20;
-        preScore += closeNearHigh * 20;
+        if (isRedK) preScore += 18;
+        preScore += closeNearHigh * 18;
         if (chgPct >= 1.5 && chgPct <= 7.5) preScore += 20;
         else if (chgPct > 7.5) preScore += 10;
         else preScore += 8;
-        preScore += Math.min(20, Math.log10(Math.max(1000, p * volLots)) * 4);
+        // v4.97：降低成交值偏重（20→8），並把全市場月營收 YoY 拉進初篩，讓中小型成長股與上櫃股更容易出線
+        preScore += Math.min(8, Math.log10(Math.max(1000, p * volLots)) * 1.6);
+        const rvPre = revMap[sym];
+        if (rvPre) {
+          if (rvPre.yoy >= 20 && (rvPre.cumYoy == null || rvPre.cumYoy > 0)) preScore += 18;
+          else if (rvPre.yoy >= 10 && (rvPre.cumYoy == null || rvPre.cumYoy >= 0)) preScore += 10;
+          else if (rvPre.yoy <= -15 && (rvPre.cumYoy == null || rvPre.cumYoy < 0)) preScore -= 12;
+        }
         preList.push({ sym, preScore });
       }
       preList.sort((a, b) => b.preScore - a.preScore);
@@ -4009,14 +4052,11 @@ async function _handleGet(request, env, ctx) {
       }
     }
 
-    // 並行抓取：大盤 ^TWII（6個月日K）、三大法人 T86、個股融資 MI_MARGN、全市場月營收（上市＋上櫃，12小時記憶體快取）
-    const cachedRevMap = _memGet("bscan:rev_all");
-    const [rTwii, rT86, rMg, rRevTwse, rRevTpex] = await Promise.all([
+    // 並行抓取：大盤 ^TWII（6個月日K）、三大法人 T86、個股融資 MI_MARGN
+    const [rTwii, rT86, rMg] = await Promise.all([
       _fetchSafe("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?interval=1d&range=6mo", { headers: BASE_HEADERS }, 6000),
       _fetchSafe("https://www.twse.com.tw/rwd/zh/fund/T86?response=json&selectType=ALLBUT0999", { headers: BASE_HEADERS }, 7000),
       _fetchSafe("https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&selectType=ALL", { headers: BASE_HEADERS }, 7000),
-      cachedRevMap ? Promise.resolve(null) : _fetchSafe("https://openapi.twse.com.tw/v1/opendata/t187ap05_L", { headers: BASE_HEADERS }, 7000),
-      cachedRevMap ? Promise.resolve(null) : _fetchSafe("https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O", { headers: BASE_HEADERS }, 7000),
     ]);
 
     const _extractCloses = (raw) => {
@@ -4115,36 +4155,6 @@ async function _handleGet(request, env, ctx) {
         }
       }
     } catch (_) {}
-
-    // 3.5. 全市場月營收 YoY（v4.96：證交所 t187ap05_L ＋ 櫃買 mopsfin_t187ap05_O，0耗富果）
-    const revMap = cachedRevMap ? { ...cachedRevMap } : {};
-    if (!cachedRevMap) {
-      const _ingestRev = (raw) => {
-        try {
-          const arr = JSON.parse(raw || "[]");
-          if (!Array.isArray(arr)) return;
-          for (const row of arr) {
-            const code = String(row["公司代號"] || "").trim();
-            if (!/^[1-9][0-9]{3}$/.test(code)) continue;
-            const yoy = _cleanNum(row["營業收入-去年同月增減(%)"]);
-            const mom = _cleanNum(row["營業收入-上月比較增減(%)"]);
-            const cumYoy = _cleanNum(row["累計營業收入-前期比較增減(%)"]);
-            if (!isNaN(yoy)) {
-              revMap[code] = {
-                ym: String(row["資料年月"] || "").trim(),
-                yoy: +yoy.toFixed(1),
-                mom: !isNaN(mom) ? +mom.toFixed(1) : null,
-                cumYoy: !isNaN(cumYoy) ? +cumYoy.toFixed(1) : null,
-              };
-            }
-          }
-        } catch (_) {}
-      };
-      _ingestRev(rRevTwse && rRevTwse.text);
-      _ingestRev(rRevTpex && rRevTpex.text);
-      if (Object.keys(revMap).length > 50) _memSet("bscan:rev_all", revMap, 43200000);
-    }
-    const hasRevenue = Object.keys(revMap).length > 0;
 
     // 4. 並行抓取候選股 1 年日 K（Yahoo Finance）＋合約負債（FinMind 7天KV快取，0耗富果）
     const clStartDate = new Date(Date.now() - 550 * 86400000).toISOString().slice(0, 10);
@@ -4418,7 +4428,8 @@ async function _handleGet(request, env, ctx) {
     items.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
     const outScan = {
       ok: true,
-      version: "v4.96",
+      version: "v4.97",
+      scanScope: isCustom ? "custom_watchlist" : "intraday_fair_top25",
       updated: new Date().toISOString(),
       marketBull: mktBull60,
       marketBull20: mktBull20,
@@ -4439,7 +4450,7 @@ async function _handleGet(request, env, ctx) {
     const ttl = _getMarketSessionFlags(false).isTwOpen ? 300 : 1800;
     _edgeCachePut(ckScan, outStr, ttl, ctx);
     if (!isCustom && env && env.STOCK_KV && items.length > 0) {
-      try { await env.STOCK_KV.put("breakout_scan_v3", outStr, { expirationTtl: 43200 }); } catch (_) {}
+      try { await env.STOCK_KV.put("breakout_scan_v4", outStr, { expirationTtl: 43200 }); } catch (_) {}
     }
     return _jsonResponse(outScan);
   }

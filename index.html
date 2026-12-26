@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.96</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.97</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -304,7 +304,8 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="breakout-scan-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition">掃描熱門股</button>
+            <button id="breakout-all-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition">全市場盤後</button>
+            <button id="breakout-scan-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer transition">即時掃描</button>
             <button id="breakout-wl-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer transition">掃描自選</button>
           </div>
         </div>
@@ -6958,7 +6959,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.96',
+          version: 'v18.97',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7576,7 +7577,8 @@
           const mgTxt = data.hasMargin ? "含融資水位" : "融資待補";
           const revTxt = data.hasRevenue ? "・含月營收" : "";
           const clTxt = data.hasContractLiab ? "・含合約負債" : "";
-          metaEl.textContent = `全市場掃描 ${data.allMarketCount || "--"} 檔 → 精算 ${data.scannedCount} 檔（顯示前 ${top4.length} 檔，其餘 ${rest.length} 檔可展開檢視）｜加權 ${data.twiiClose || "--"} vs 季線 ${data.twiiMa60 || data.twiiMa20 || "--"}｜${chipTxt}・${mgTxt}${revTxt}${clTxt}｜更新 ${tStr}`;
+          const scopeTxt = data.scanScope === "full_market_all_twse_tpex" ? "全市場上市櫃盤後地毯掃描" : (data.scanScope === "custom_watchlist" ? "自選清單精算" : "盤中即時掃描（月營收初篩）");
+          metaEl.textContent = `${scopeTxt} ${data.allMarketCount || "--"} 檔 → 精算 ${data.scannedCount} 檔（顯示前 ${top4.length} 檔，其餘 ${rest.length} 檔可展開檢視）｜加權 ${data.twiiClose || "--"} vs 季線 ${data.twiiMa60 || data.twiiMa20 || "--"}｜${chipTxt}・${mgTxt}${revTxt}${clTxt}｜更新 ${tStr}`;
           metaEl.classList.remove("hidden");
         }
 
@@ -7675,8 +7677,26 @@
         }
       };
 
+      const allBtn = document.getElementById("breakout-all-btn");
+      const loadFullMarketSnapshot = async (silent = false) => {
+        if (!silent) listEl.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-4 text-center">正在載入全市場上市櫃盤後掃描結果…</div>`;
+        try {
+          const res = await fetch(`./data/breakout_all.json?t=${Math.floor(Date.now() / 300000)}`, { cache: "no-store" });
+          if (!res.ok) throw new Error("尚未產生盤後掃描檔");
+          const data = await res.json();
+          if (data && data.ok && Array.isArray(data.items) && data.items.length > 0) {
+            renderBreakout(data);
+            return true;
+          }
+        } catch (_) {}
+        if (!silent) return runScan(false);
+        return false;
+      };
+
+      if (allBtn) allBtn.addEventListener("click", () => loadFullMarketSnapshot(false));
       scanBtn.addEventListener("click", () => runScan(false));
       if (wlBtn) wlBtn.addEventListener("click", () => runScan(true));
+      loadFullMarketSnapshot(true);
     })();
 
     // ========== 大仁哥正2 再平衡燈號控制器（v18.94：支援每檔獨立儲存＋庫存成本價損益＋現金自動扣成本） ==========

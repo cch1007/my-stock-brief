@@ -1,0 +1,37 @@
+name: Daily Full-Market Breakout Scan (TWSE + TPEx)
+
+on:
+  schedule:
+    - cron: "30 7 * * 1-5"
+    - cron: "30 12 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run full-market breakout scan (TWSE + TPEx)
+        run: node scripts/scan_all_breakout.mjs
+
+      - name: Commit and push updated data/breakout_all.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet data/breakout_all.json 2>/dev/null && [ -z "$(git status --porcelain data/breakout_all.json)" ]; then
+            echo "No changes in data/breakout_all.json"
+            exit 0
+          fi
+          git add data/breakout_all.json
+          git commit -m "chore: update full-market breakout scan ($(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M'))"
+          git push

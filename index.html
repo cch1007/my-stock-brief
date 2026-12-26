@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.97</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v18.98</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -309,9 +309,23 @@
             <button id="breakout-wl-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer transition">掃描自選</button>
           </div>
         </div>
+        <div id="breakout-legend" class="rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 px-2.5 py-2 text-[11px] space-y-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-bold text-slate-700 dark:text-slate-200 mr-0.5">買進燈號</span>
+            <span class="px-1.5 py-0.5 rounded-md border bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 font-bold">🔥 90+ 爆發主升段</span>
+            <span class="px-1.5 py-0.5 rounded-md border bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold">🟢 85～89 黃金買進</span>
+            <span class="px-1.5 py-0.5 rounded-md border bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800 font-bold">🟢 80～84 波段切入</span>
+            <span class="px-1.5 py-0.5 rounded-md border bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-bold">🟡 70～79 精選試單</span>
+            <span class="px-1.5 py-0.5 rounded-md border bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-semibold">⚪ &lt;70 觀望</span>
+            <span class="px-1.5 py-0.5 rounded-md border bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 font-bold">⚠️ 含警訊先等拉回</span>
+          </div>
+          <div class="text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+            <b>操作紀律：</b>80+ 分為主要買點（85～89 分短中期勝率最高）；若見紅字警訊（乖離偏大／季線偏空／營收衰退／法人調節）改等拉回。停利參考：漲 +10%～+15% 先出一半鎖利，剩餘守月線或認錯價。
+          </div>
+        </div>
         <div id="breakout-meta" class="text-[11px] text-slate-500 dark:text-slate-400 hidden"></div>
         <div id="breakout-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <div class="col-span-full text-xs text-slate-500 dark:text-slate-400 py-4 text-center">點擊「掃描熱門股」或「掃描自選」，系統將自動依 5 步起漲邏輯評分排序（0 耗富果額度）。</div>
+          <div class="col-span-full text-xs text-slate-500 dark:text-slate-400 py-4 text-center">點擊「全市場盤後」、「即時掃描」或「掃描自選」，系統將自動依起漲邏輯評分並標示買進燈號（0 耗富果額度）。</div>
         </div>
       </section>
 
@@ -6959,7 +6973,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v18.97',
+          version: 'v18.98',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7474,11 +7488,51 @@
       };
 
       const cardHtml = (it, idPrefix) => {
-        const isStrong = it.score >= 75;
-        const isWatch = it.score >= 60 && it.score < 75;
-        const scoreCls = isStrong
-          ? "bg-emerald-600 text-white"
-          : (isWatch ? "bg-amber-500 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200");
+        const tagsArr = Array.isArray(it.tags) ? it.tags : [];
+        const warnKeys = ["乖離偏大", "季線偏空", "營收衰退", "留意法人調節"];
+        const hitWarns = tagsArr.filter((t) => warnKeys.some((k) => String(t).includes(k)));
+        const hasStage2 = tagsArr.some((t) => String(t).includes("Stage2"));
+        const hasSqueezeFire = it.squeezeState === "fire" || tagsArr.some((t) => String(t).includes("Squeeze能量釋放"));
+        const hasFund = tagsArr.some((t) => String(t).includes("營收年增") || String(t).includes("合約負債"));
+
+        let sigIcon = "⚪";
+        let sigLabel = "觀望略過";
+        let sigTip = "動能尚未成型，先觀察";
+        let sigCls = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700";
+        let scoreCls = "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200";
+        if (hitWarns.length > 0 && it.score >= 70) {
+          sigIcon = "⚠️";
+          sigLabel = "留意警訊・等拉回";
+          sigTip = `觸發警訊：${hitWarns.join("、")}`;
+          sigCls = "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800";
+          scoreCls = it.score >= 80 ? "bg-amber-600 text-white" : "bg-amber-500 text-white";
+        } else if (it.score >= 90) {
+          sigIcon = "🔥";
+          sigLabel = "爆發主升段";
+          sigTip = "極強爆發力（5Y 60D 均漲 +20%），忌追高分批切入";
+          sigCls = "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800";
+          scoreCls = "bg-rose-600 text-white";
+        } else if (it.score >= 85) {
+          sigIcon = "🟢";
+          sigLabel = "黃金買進區";
+          sigTip = "短中期勝率最高甜蜜點（5Y 20D 勝率 76.5%）";
+          sigCls = "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800";
+          scoreCls = "bg-emerald-600 text-white";
+        } else if (it.score >= 80) {
+          sigIcon = "🟢";
+          sigLabel = "波段切入區";
+          sigTip = "波段勝率最高區間（5Y 120D 勝率 72.0%）";
+          sigCls = "bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800";
+          scoreCls = "bg-teal-600 text-white";
+        } else if (it.score >= 70) {
+          const isPrimeProbe = hasStage2 && hasSqueezeFire && hasFund;
+          sigIcon = "🟡";
+          sigLabel = isPrimeProbe ? "試單首選" : "精選試單區";
+          sigTip = isPrimeProbe ? "兼具 Stage2＋Squeeze 釋放＋基本面成長" : "挑有 Stage2 與營收成長者小部位試單";
+          sigCls = "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800";
+          scoreCls = "bg-amber-500 text-white";
+        }
+
         const chgCls = it.chgPct > 0 ? "text-rose-500" : (it.chgPct < 0 ? "text-emerald-500" : "text-slate-500");
         const chgStr = `${it.chgPct > 0 ? "+" : ""}${Number(it.chgPct).toFixed(2)}%`;
         const instStr = it.instTotalLots !== null ? `${it.instTotalLots > 0 ? "+" : ""}${it.instTotalLots} 張` : "待補";
@@ -7489,7 +7543,17 @@
           : (it.squeezeState === "on"
             ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-[10px] font-bold text-amber-700 dark:text-amber-300">Squeeze蓄勢</span>`
             : "");
-        const tagsHtml = (it.tags || []).map((t) => `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-300">${t}</span>`).join("");
+        const tagsHtml = tagsArr.map((t) => {
+          const s = String(t);
+          const isWarn = warnKeys.some((k) => s.includes(k));
+          const isBoost = !isWarn && (s.includes("Stage2") || s.includes("營收年增") || s.includes("合約負債"));
+          const cls = isWarn
+            ? "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 font-bold"
+            : (isBoost
+              ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-semibold"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium");
+          return `<span class="px-1.5 py-0.5 rounded text-[10px] ${cls}">${s}</span>`;
+        }).join("");
         return `
           <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-2" data-bscan-card="${it.sym}">
             <div class="flex items-start justify-between gap-2">
@@ -7507,9 +7571,9 @@
                   <span class="text-[11px] text-slate-500">RS ${rsStr}</span>
                 </div>
               </div>
-              <div class="text-right shrink-0">
+              <div class="text-right shrink-0 flex flex-col items-end gap-1">
                 <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${scoreCls}">${it.score} 分</span>
-                <div class="text-[10px] text-slate-500 mt-0.5">${it.grade}</div>
+                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[10px] font-bold leading-tight ${sigCls}" title="${sigTip}">${sigIcon} ${sigLabel}</span>
               </div>
             </div>
             <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/60 p-1.5">

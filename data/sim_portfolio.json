@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "version": "sim-v1.0",
+  "version": "sim-v2.0",
   "createdDate": "2026-12-26",
   "lastRunDate": "2026-12-26",
-  "updated": "2026-12-27T14:18:20.327Z",
+  "updated": "2026-12-27T23:08:34.965Z",
   "baseTwii": 38040.02,
   "config": {
     "baseCapital": 1000000,
@@ -20,7 +20,12 @@
     "hardStopPct": 0.07,
     "minStopPct": 0.03,
     "trailTriggerPct": 0.1,
-    "trailDropPct": 0.08
+    "trailDropPct": 0.08,
+    "entryMode": "next_open_0905",
+    "maxGapUpPct": 0.04,
+    "maxGapDownPct": -0.05,
+    "backupSlots": 3,
+    "tPlusOneSellOnly": true
   },
   "cash": 1000000,
   "positions": [],
@@ -47,6 +52,7 @@
     "unrealizedPnl": 0,
     "positionCount": 0,
     "maxPositions": 5,
+    "pendingBuyCount": 0,
     "closedTrades": 0,
     "winCount": 0,
     "lossCount": 0,
@@ -56,5 +62,6 @@
     "twiiReturnPct": 0
   },
   "marketAllowNewBuy": false,
-  "marketStatusText": "大盤（38,040.02）低於月線／季線｜風控暫停開新倉（既有持股照紀律防守）"
+  "marketStatusText": "大盤（38,040.02）低於月線／季線｜風控暫停開新倉（既有持股照紀律防守）",
+  "pendingBuys": []
 }

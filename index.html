@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.01</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.02</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -398,13 +398,14 @@
           <button type="button" data-sim-tab="rules" class="sim-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">自動買賣規則</button>
         </div>
 
+        <div id="sim-pending-bar" class="hidden rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 p-2.5 text-xs space-y-1.5"></div>
         <div id="sim-panel-positions" class="overflow-x-auto"></div>
         <div id="sim-panel-trades" class="overflow-x-auto hidden"></div>
         <div id="sim-panel-rules" class="hidden rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 p-3 text-xs text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
-          <div><strong class="text-slate-900 dark:text-white">自動排程：</strong>每個交易日盤後（15:30 / 20:30）由 GitHub Actions 接續起漲點雷達掃描自動執行，不開網頁也會持續記帳。</div>
-          <div><strong class="text-slate-900 dark:text-white">進場條件：</strong>大盤站上月線與季線（<code>^TWII &gt; MA20 &amp; MA60</code>）、無 ⚠ 警示燈，且評分 <strong>≥ 80 分</strong> 或觸發 <strong>🔄 第二波回後買（≥ 75 分）</strong>，依分數由高到低進場。</div>
-          <div><strong class="text-slate-900 dark:text-white">整張資金控管：</strong>最多同時持有 <strong>5 檔</strong>，每檔目標配置總資產 <strong>20%</strong>，嚴格限買<strong>整張（1,000 股）</strong>（單張略超過 20% 但在 25% 內且現金足夠時允許買 1 張；超出上限則自動略過）。</div>
-          <div><strong class="text-slate-900 dark:text-white">停損與移動停利：</strong>收盤跌破雷達防守價 <code>stopLoss</code>（最深 -7%、最緊 -3%）自動停損；帳面獲利達 <strong>+10%</strong> 後啟動移動停利，自波段最高價回落 <strong>-8%</strong> 自動獲利了結。</div>
+          <div><strong class="text-slate-900 dark:text-white">台股實戰雙段排程：</strong>T 日盤後（15:30 / 20:30）由 GitHub Actions 產出明日候選買單（空位 ＋ 3 檔備取）；T+1 日 <strong>09:05</strong> 由 Home Assistant Green 抓 TWSE/TPEx MIS <strong>最佳委賣一檔價（Ask 1）</strong>實價進場，09:06–13:30 每 2 分鐘以<strong>最佳委買一檔價（Bid 1）</strong>盤中靜默防守出場。</div>
+          <div><strong class="text-slate-900 dark:text-white">開盤防追高與撮合濾網：</strong>大盤站上月線與季線（<code>^TWII &gt; MA20 &amp; MA60</code>）、無 ⚠ 警示燈，評分 <strong>≥ 80 分</strong> 或 <strong>🔄 第二波回後買（≥ 75 分）</strong>；隔日開盤若<strong>漲停鎖死買不到</strong>、<strong>跳空 &gt; +4% 不追高</strong>、或<strong>重挫 &lt; -5% / 破防守價</strong>皆自動跳過並遞補備取。</div>
+          <div><strong class="text-slate-900 dark:text-white">整張資金與 T+1 規則：</strong>最多同時持有 <strong>5 檔</strong>，每檔配置 <strong>20%</strong>，嚴格限買<strong>整張（1,000 股）</strong>（單張 25% 容錯）；符合台股波段非當沖實務，當日新買進之持股最快於 <strong>T+1 次交易日</strong>起才納入賣出防守，遇<strong>跌停鎖死</strong>則不假成交、持續待打開後出場。</div>
+          <div><strong class="text-slate-900 dark:text-white">停損與移動停利：</strong>盤中跌破防守價 <code>stopLoss</code>（相對進場價 -3%～-7%）自動停損；波段獲利達 <strong>+10%</strong> 啟動移動停利，自最高價回落 <strong>-8%</strong> 自動獲利了結。</div>
           <div><strong class="text-slate-900 dark:text-white">交易成本：</strong>買賣皆計入台股公定手續費 0.1425% × 自訂折數（最低 20 元），賣出計入 0.3% 證交稅。</div>
         </div>
       </section>
@@ -6884,7 +6885,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.01',
+          version: 'v19.02',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7682,7 +7683,7 @@
       loadFullMarketSnapshot(true);
     })();
 
-    // ========== 起漲點自動模擬買賣倉控制器（v19.01：每日盤後自動執行＋前端自訂金額整張重算） ==========
+    // ========== 起漲點自動模擬買賣倉控制器（v19.02：每日盤後自動執行＋前端自訂金額整張重算） ==========
     (function initBreakoutSim() {
       const STORAGE_KEY = "breakout_sim_settings_v1";
       const budgetEl = document.getElementById("sim-budget-input");
@@ -7962,6 +7963,23 @@
         setTxt("sim-kpi-mdd", `最大回撤 ${Number(s.maxDrawdownPct || 0).toFixed(2)}%`);
 
         renderChart(view.equityCurve);
+
+        // 次交易日 09:05 排隊候選名單
+        const pendingBar = document.getElementById("sim-pending-bar");
+        if (pendingBar) {
+          const pend = Array.isArray(rawData.pendingBuys) ? rawData.pendingBuys : [];
+          if (pend.length > 0) {
+            pendingBar.classList.remove("hidden");
+            const chips = pend.map((b) => {
+              const tag = b.isBackup ? `<span class="text-[10px] px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">備取</span>` : `<span class="text-[10px] px-1 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">正取</span>`;
+              return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800/60 tabular-nums">${tag}<strong>${b.sym} ${b.name}</strong> <span class="text-slate-500">收${b.refClose}｜上限${b.maxBuyPrice}</span></span>`;
+            }).join("");
+            pendingBar.innerHTML = `<div class="font-bold text-amber-800 dark:text-amber-300">📋 次交易日 09:05 排隊買進名單（共 ${pend.length} 檔｜開盤賣一價 ≤ +4% 且未漲停鎖死才進場）</div><div class="flex flex-wrap gap-1.5">${chips}</div>`;
+          } else {
+            pendingBar.classList.add("hidden");
+            pendingBar.innerHTML = "";
+          }
+        }
 
         // 目前模擬持股
         if (!view.positions.length) {

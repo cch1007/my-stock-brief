@@ -1,0 +1,735 @@
+#!/usr/bin/env node
+/**
+ * 科技業產業趨勢與美台供應鏈連動引擎（v19.04 / tech-trends-v1.0）
+ *
+ * 1. 8 大科技次產業動能評分（美股領先 ↔ 台股供應鏈）＋ TSM ADR 溢價率 ＋ SOXX/IGV 軟硬體輪動
+ * 2. 15 家美股科技巨頭最新談話／法說擷取 → 混合 AI（Gemini 2.5 Flash）或規則知識圖譜研判台股連動
+ * 3. 台股科技龍頭官方月營收 YoY / MoM（TWSE + TPEx OpenAPI）
+ * 4. 15 家美股巨頭財報／法說倒數雷達（Nasdaq Earnings Calendar）
+ * 5. 輸出完整版 data/tech_trends.json（看盤網頁）與精簡版 data/tech_trends_ha.json（<14KB 給 HA Green）
+ */
+import fs from "node:fs";
+import path from "node:path";
+
+const UA = "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)";
+const ROOT = process.cwd();
+const OUT_FULL = path.join(ROOT, "data", "tech_trends.json");
+const OUT_HA = path.join(ROOT, "data", "tech_trends_ha.json");
+
+const GIANTS_15 = {
+  NVDA: { nameZh: "輝達 NVIDIA", ceo: "黃仁勳", sector: "ai_compute", twStocks: ["2330 台積電", "2382 廣達", "3231 緯創", "3017 奇鋐", "3711 日月光投控"], theme: "AI GPU、Blackwell/Rubin 平台、CoWoS 與液冷伺服器" },
+  TSM:  { nameZh: "台積電 ADR", ceo: "魏哲家", sector: "ai_compute", twStocks: ["2330 台積電", "3131 弘塑", "3711 日月光投控", "3583 辛耘"], theme: "先進製程 2nm/N3、CoWoS 擴產與 AI 晶圓代工" },
+  AVGO: { nameZh: "博通 Broadcom", ceo: "陳福陽", sector: "ai_compute", twStocks: ["2330 台積電", "2345 智邦", "3661 世芯-KY", "3711 日月光投控"], theme: "客製化 AI ASIC 晶片、高速乙太網交換器與光通訊" },
+  AMD:  { nameZh: "超微 AMD", ceo: "蘇姿丰", sector: "ai_compute", twStocks: ["2330 台積電", "3231 緯創", "2356 英業達", "3653 健策"], theme: "MI 系列 AI 加速器、伺服器 CPU 與先進封裝" },
+  ASML: { nameZh: "艾司摩爾 ASML", ceo: "Christophe Fouquet", sector: "ai_compute", twStocks: ["2330 台積電", "3680 家登", "3131 弘塑", "6196 帆宣"], theme: "EUV / High-NA 曝光機訂單與半導體設備資本支出" },
+  MSFT: { nameZh: "微軟 Microsoft", ceo: "Satya Nadella", sector: "cloud_capex", twStocks: ["2382 廣達", "6669 緯穎", "2345 智邦", "2308 台達電"], theme: "Azure AI 雲端資本支出、自研 Maia 晶片與資料中心建置" },
+  GOOGL:{ nameZh: "Alphabet (Google)", ceo: "Sundar Pichai", sector: "cloud_capex", twStocks: ["2330 台積電", "2382 廣達", "2345 智邦", "2383 台光電"], theme: "TPU 客製化晶片、AI 資料中心 CapEx 與高速交換器" },
+  AMZN: { nameZh: "亞馬遜 Amazon", ceo: "Andy Jassy", sector: "cloud_capex", twStocks: ["6669 緯穎", "3661 世芯-KY", "2345 智邦", "2383 台光電"], theme: "AWS Trainium 自研 ASIC、雲端 AI 伺服器擴產" },
+  META: { nameZh: "Meta", ceo: "Mark Zuckerberg", sector: "cloud_capex", twStocks: ["6669 緯穎", "2382 廣達", "3017 奇鋐", "2345 智邦"], theme: "大型 AI 訓練叢集、開源模型與高階伺服器資本支出" },
+  TSLA: { nameZh: "特斯拉 Tesla", ceo: "Elon Musk", sector: "robotics_ev", twStocks: ["2308 台達電", "1536 和大", "2049 上銀", "2359 所羅門"], theme: "FSD 自駕、Optimus 人形機器人、Dojo 超算與儲能" },
+  AAPL: { nameZh: "蘋果 Apple", ceo: "Tim Cook", sector: "edge_ai", twStocks: ["2330 台積電", "2317 鴻海", "3008 大立光", "2313 華通"], theme: "Apple Intelligence 邊緣 AI、iPhone 換機週期與自研晶片" },
+  MU:   { nameZh: "美光 Micron", ceo: "Sanjay Mehrotra", sector: "memory_hbm", twStocks: ["2408 南亞科", "8299 群聯", "3260 威剛", "3711 日月光投控"], theme: "HBM3E / HBM4 高頻寬記憶體供需與 DRAM/NAND 報價" },
+  MRVL: { nameZh: "邁威爾 Marvell", ceo: "Matt Murphy", sector: "cpo_network", twStocks: ["2330 台積電", "2345 智邦", "3163 波若威", "6442 光聖"], theme: "光電互連 DSP、矽光子 CPO 與客製化雲端晶片" },
+  VRT:  { nameZh: "維諦 Vertiv", ceo: "Giordano Albertazzi", sector: "ai_server", twStocks: ["3017 奇鋐", "3324 雙鴻", "2308 台達電", "2301 光寶科"], theme: "AI 資料中心液冷散熱、高瓦數電源與機櫃熱管理" },
+  SMCI: { nameZh: "美超微 Supermicro", ceo: "梁見後", sector: "ai_server", twStocks: ["2382 廣達", "3231 緯創", "3017 奇鋐", "2324 仁寶"], theme: "AI 液冷整機櫃出貨進度與伺服器毛利率風向" },
+};
+
+const SECTORS = [
+  {
+    id: "ai_compute", name: "AI 算力與先進製程", short: "AI算力",
+    us: ["NVDA", "TSM", "AVGO", "AMD", "ASML"],
+    tw: [{ sym: "2330.TW", code: "2330", name: "台積電" }, { sym: "3711.TW", code: "3711", name: "日月光投控" }, { sym: "3661.TW", code: "3661", name: "世芯-KY" }, { sym: "3131.TWO", code: "3131", name: "弘塑" }],
+  },
+  {
+    id: "ai_server", name: "AI 伺服器與液冷電源", short: "AI伺服器",
+    us: ["VRT", "SMCI", "DELL"],
+    tw: [{ sym: "2382.TW", code: "2382", name: "廣達" }, { sym: "3231.TW", code: "3231", name: "緯創" }, { sym: "2317.TW", code: "2317", name: "鴻海" }, { sym: "3017.TW", code: "3017", name: "奇鋐" }, { sym: "2308.TW", code: "2308", name: "台達電" }],
+  },
+  {
+    id: "memory_hbm", name: "HBM 與記憶體", short: "記憶體",
+    us: ["MU", "WDC"],
+    tw: [{ sym: "2408.TW", code: "2408", name: "南亞科" }, { sym: "8299.TWO", code: "8299", name: "群聯" }, { sym: "3260.TWO", code: "3260", name: "威剛" }],
+  },
+  {
+    id: "cpo_network", name: "矽光子 CPO 與網通", short: "矽光子CPO",
+    us: ["MRVL", "ANET", "COHR"],
+    tw: [{ sym: "2345.TW", code: "2345", name: "智邦" }, { sym: "3163.TWO", code: "3163", name: "波若威" }, { sym: "6442.TW", code: "6442", name: "光聖" }],
+  },
+  {
+    id: "cloud_capex", name: "四大雲端巨頭 CapEx", short: "雲端巨頭",
+    us: ["MSFT", "GOOGL", "AMZN", "META"],
+    tw: [{ sym: "2382.TW", code: "2382", name: "廣達" }, { sym: "6669.TW", code: "6669", name: "緯穎" }, { sym: "2345.TW", code: "2345", name: "智邦" }],
+  },
+  {
+    id: "edge_ai", name: "消費電子與邊緣 AI", short: "邊緣AI",
+    us: ["AAPL", "QCOM"],
+    tw: [{ sym: "2454.TW", code: "2454", name: "聯發科" }, { sym: "2317.TW", code: "2317", name: "鴻海" }, { sym: "3008.TW", code: "3008", name: "大立光" }],
+  },
+  {
+    id: "robotics_ev", name: "機器人與自駕", short: "機器人",
+    us: ["TSLA", "ISRG"],
+    tw: [{ sym: "2049.TW", code: "2049", name: "上銀" }, { sym: "2359.TW", code: "2359", name: "所羅門" }, { sym: "1590.TW", code: "1590", name: "亞德客-KY" }],
+  },
+  {
+    id: "satellite", name: "低軌衛星與航太", short: "低軌衛星",
+    us: ["RKLB", "ASTS"],
+    tw: [{ sym: "2313.TW", code: "2313", name: "華通" }, { sym: "3491.TWO", code: "3491", name: "昇達科" }, { sym: "6285.TW", code: "6285", name: "啟碁" }],
+  },
+];
+
+const TW_REV_TARGETS = new Set([
+  "2330", "2317", "2382", "3231", "6669", "3017", "2308", "2345",
+  "2454", "3711", "3661", "2408", "3131", "8299", "3163", "3491", "6442", "2383",
+]);
+
+function round2(n) {
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+}
+
+function taipeiNow() {
+  const d = new Date(Date.now() + 8 * 3600 * 1000);
+  return {
+    date: d.toISOString().slice(0, 10),
+    time: d.toISOString().slice(11, 16),
+    iso: d.toISOString().replace("Z", "+08:00"),
+  };
+}
+
+async function fetchWithTimeout(url, options = {}, ms = 12000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal, headers: { "User-Agent": UA, ...(options.headers || {}) } });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function fetchYahooSeries(symbol) {
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=4mo&interval=1d`;
+    const r = await fetchWithTimeout(url);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const res = j?.chart?.result?.[0];
+    const closes = (res?.indicators?.quote?.[0]?.close || []).filter((x) => typeof x === "number" && x > 0);
+    if (closes.length < 6) return null;
+    const last = closes[closes.length - 1];
+    const pct = (days) => {
+      const idx = Math.max(0, closes.length - 1 - days);
+      const base = closes[idx];
+      return base > 0 ? round2(((last - base) / base) * 100) : null;
+    };
+    return {
+      symbol,
+      price: round2(last),
+      ret1d: pct(1),
+      ret5d: pct(5),
+      ret20d: pct(20),
+      ret60d: pct(Math.min(60, closes.length - 1)),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let i = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) {
+      const idx = i++;
+      out[idx] = await fn(items[idx], idx);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+function avg(arr) {
+  const valid = arr.filter((x) => typeof x === "number" && Number.isFinite(x));
+  return valid.length ? round2(valid.reduce((a, b) => a + b, 0) / valid.length) : null;
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function decodeXml(str) {
+  return String(str || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function parseRssItems(xml, defaultSource = "RSS") {
+  const items = [];
+  const blocks = String(xml || "").match(/<item\b[\s\S]*?<\/item>/gi) || [];
+  for (const b of blocks) {
+    const get = (tag) => {
+      const m = b.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
+      return m ? decodeXml(m[1]) : "";
+    };
+    const title = get("title");
+    const link = get("link");
+    const pubDate = get("pubDate");
+    const desc = get("description");
+    const source = get("source") || defaultSource;
+    if (!title || !link) continue;
+    const ts = Date.parse(pubDate);
+    items.push({
+      title,
+      link,
+      desc: desc.slice(0, 260),
+      source,
+      pubDate: Number.isFinite(ts) ? new Date(ts).toISOString().slice(0, 10) : "",
+      ts: Number.isFinite(ts) ? ts : 0,
+    });
+  }
+  return items;
+}
+
+function matchGiants(text) {
+  const t = String(text || "");
+  const patterns = [
+    ["NVDA", /\b(NVDA|Nvidia|Jensen Huang|Blackwell|Rubin)\b/i],
+    ["TSM",  /\b(TSM|TSMC|Taiwan Semiconductor|CoWoS|C\.?C\.?\s*Wei)\b/i],
+    ["AVGO", /\b(AVGO|Broadcom|Hock Tan)\b/i],
+    ["AMD",  /\b(AMD|Lisa Su|MI3[05]0|MI400)\b/i],
+    ["ASML", /\b(ASML|Christophe Fouquet|High-NA|EUV)\b/i],
+    ["MSFT", /\b(MSFT|Microsoft|Satya Nadella|Azure)\b/i],
+    ["GOOGL",/\b(GOOGL|GOOG|Alphabet|Google Cloud|Sundar Pichai|TPU)\b/i],
+    ["AMZN", /\b(AMZN|Amazon|AWS|Andy Jassy|Trainium)\b/i],
+    ["META", /\b(META|Meta Platforms|Zuckerberg|Llama)\b/i],
+    ["TSLA", /\b(TSLA|Tesla|Elon Musk|Optimus|Robotaxi|FSD)\b/i],
+    ["AAPL", /\b(AAPL|Apple|Tim Cook|iPhone|Apple Intelligence)\b/i],
+    ["MU",   /\b(MU|Micron|HBM3E|HBM4)\b/i],
+    ["MRVL", /\b(MRVL|Marvell|Matt Murphy)\b/i],
+    ["VRT",  /\b(VRT|Vertiv|liquid cooling)\b/i],
+    ["SMCI", /\b(SMCI|Super Micro|Supermicro|Charles Liang)\b/i],
+  ];
+  const matched = [];
+  for (const [sym, re] of patterns) {
+    if (re.test(t)) matched.push(sym);
+  }
+  return matched;
+}
+
+const CLICKBAIT_RE = /\b(3 stocks to buy|2 stocks to buy|billionaire|if you invested \$1,000|better buy|should you buy|motley fool|zacks rank|top dividend|wall street analysts think)\b/i;
+const SIGNAL_RE = /\b(CEO|CFO|earnings|guidance|outlook|CapEx|capital expenditure|forecast|revenue|quarter|call|transcript|demand|capacity|CoWoS|HBM|Rubin|Blackwell|ASIC|AI server|liquid cooling|supply chain|foundry|tariff|export|margin|order|backlog|data center|chip|semiconductor|investment|billion)\b/i;
+
+async function fetchGiantNews() {
+  const tickerBatches = [
+    "NVDA,TSM,AVGO,AMD,ASML",
+    "MSFT,GOOGL,AMZN,META,TSLA",
+    "AAPL,MU,MRVL,VRT,SMCI",
+  ];
+  const gnewsQueries = [
+    '(Nvidia OR TSMC OR Broadcom OR AMD OR ASML) (CEO OR earnings OR CapEx OR guidance OR CoWoS) when:5d',
+    '(Microsoft OR Alphabet OR Amazon OR Meta OR Tesla) (AI CapEx OR earnings OR CEO OR data center) when:5d',
+    '(Apple OR Micron OR Marvell OR Vertiv OR Supermicro) (CEO OR earnings OR HBM OR "liquid cooling" OR guidance) when:5d',
+  ];
+
+  const urls = [
+    ...tickerBatches.map((s) => ({ src: "Yahoo Finance", url: `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${s}&region=US&lang=en-US` })),
+    ...gnewsQueries.map((q) => ({ src: "Google News", url: `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en` })),
+  ];
+
+  const rawLists = await mapLimit(urls, 4, async ({ src, url }) => {
+    try {
+      const r = await fetchWithTimeout(url, {}, 12000);
+      if (!r.ok) return [];
+      return parseRssItems(await r.text(), src);
+    } catch {
+      return [];
+    }
+  });
+
+  const cutoff = Date.now() - 7 * 24 * 3600 * 1000;
+  const seen = new Set();
+  const candidates = [];
+
+  for (const item of rawLists.flat()) {
+    if (item.ts && item.ts < cutoff) continue;
+    if (CLICKBAIT_RE.test(item.title)) continue;
+    const norm = item.title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 48);
+    if (!norm || seen.has(norm)) continue;
+    const companies = matchGiants(`${item.title} ${item.desc}`);
+    if (!companies.length) continue;
+    seen.add(norm);
+
+    let priority = 0;
+    if (SIGNAL_RE.test(item.title)) priority += 3;
+    if (/\b(CEO|CFO|earnings|guidance|CapEx|outlook|says|warns|raises|cuts|expects)\b/i.test(item.title)) priority += 4;
+    if (companies.length >= 2) priority += 1;
+    if (item.ts && Date.now() - item.ts < 48 * 3600 * 1000) priority += 2;
+
+    candidates.push({ ...item, companies, primaryCompany: companies[0], priority });
+  }
+
+  candidates.sort((a, b) => (b.priority - a.priority) || (b.ts - a.ts));
+  // Ensure diversity: max 2 per primary company in top 15
+  const picked = [];
+  const count = {};
+  for (const c of candidates) {
+    const k = c.primaryCompany;
+    if ((count[k] || 0) >= 2) continue;
+    count[k] = (count[k] || 0) + 1;
+    picked.push(c);
+    if (picked.length >= 15) break;
+  }
+  return picked;
+}
+
+function ruleBasedAnalyze(candidates, sectors, macro) {
+  const BULL_RE = /\b(surge|soar|beat|raises|boost|expand|record|strong|boom|rally|upside|acceler|outperform|higher|increase|jump|upgrade|breakthrough|ramp|partnership|invests|billion)\b/i;
+  const BEAR_RE = /\b(cut|miss|warn|slow|drop|fall|slump|curb|ban|tariff|delay|shortage|probe|lawsuit|downgrade|weak|plunge|risk|concern|pressure|layoff|headwind)\b/i;
+
+  const insights = candidates.slice(0, 8).map((c) => {
+    const g = GIANTS_15[c.primaryCompany] || GIANTS_15.NVDA;
+    const txt = `${c.title} ${c.desc}`;
+    const bull = BULL_RE.test(txt);
+    const bear = BEAR_RE.test(txt);
+    let sentiment = "neutral";
+    let sentimentLabel = "🟡 中性觀察";
+    if (bull && !bear) { sentiment = "bullish"; sentimentLabel = "🔴 明確利多"; }
+    else if (bear && !bull) { sentiment = "bearish"; sentimentLabel = "🟢 潛在利空"; }
+
+    const impactVerb = sentiment === "bullish"
+      ? `強化${g.theme}需求能見度，直接支撐台股相關供應鏈訂單動能`
+      : sentiment === "bearish"
+        ? `短線恐壓抑${g.theme}市場情緒，須留意台股連動族群拉回風險`
+        : `涉及${g.theme}最新進展，持續觀察對台股供應鏈後續拉貨節奏`;
+
+    return {
+      company: c.primaryCompany,
+      companyZh: g.nameZh,
+      speaker: `${g.ceo}／${c.primaryCompany}`,
+      headlineZh: c.title,
+      sentiment,
+      sentimentLabel,
+      twImpact: impactVerb,
+      twStocks: g.twStocks.slice(0, 4),
+      date: c.pubDate || taipeiNow().date,
+      url: c.link,
+      source: c.source,
+    };
+  });
+
+  const topSector = [...sectors].sort((a, b) => b.score - a.score)[0];
+  const weakSector = [...sectors].sort((a, b) => a.score - b.score)[0];
+  const bullCount = insights.filter((x) => x.sentiment === "bullish").length;
+  const bearCount = insights.filter((x) => x.sentiment === "bearish").length;
+
+  const executiveSummary =
+    `目前科技資金聚焦「${topSector?.name || "AI 算力"}」（動能 ${topSector?.score ?? "-"} 分），「${weakSector?.name || "弱勢族群"}」相對偏弱（${weakSector?.score ?? "-"} 分）；` +
+    `近期 15 家美股科技巨頭焦點呈現 ${bullCount} 利多／${bearCount} 利空，` +
+    (macro.tsmAdrPremiumPct !== null ? `台積電 ADR 溢價率 ${macro.tsmAdrPremiumPct >= 0 ? "+" : ""}${macro.tsmAdrPremiumPct}%，` : "") +
+    `軟硬體輪動呈現「${macro.hwSwLabel}」。`;
+
+  return { engine: "rule-fallback", executiveSummary, insights };
+}
+
+async function geminiAnalyze(candidates, sectors, macro) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || !candidates.length) return null;
+
+  const supplyMap = Object.entries(GIANTS_15)
+    .map(([k, v]) => `${k}(${v.nameZh}, ${v.ceo}): ${v.twStocks.join("、")}｜${v.theme}`)
+    .join("\n");
+
+  const newsBlock = candidates.map((c, idx) =>
+    `[${idx + 1}] ${c.primaryCompany} (${c.pubDate}) | ${c.title} | ${c.desc} | SRC:${c.source}`
+  ).join("\n");
+
+  const sectorSnap = sectors.map((s) => `${s.name}:分數${s.score}(美20D:${s.usRet20d}%,台20D:${s.twRet20d}%)`).join("；");
+
+  const prompt = `你是專業台美股科技產業分析師。請根據以下「15家美股科技巨頭最新新聞／談話／法說」與「美台供應鏈對照表」，以台灣繁體中文輸出嚴格 JSON：
+
+【美台供應鏈對照表】
+${supplyMap}
+
+【今日次產業動能】
+${sectorSnap}
+台積電 ADR 溢價率：${macro.tsmAdrPremiumPct ?? "N/A"}%，軟硬體輪動：${macro.hwSwLabel}
+
+【待研判最新美股科技消息】
+${newsBlock}
+
+請挑出最具實質產業趨勢與台股供應鏈連動意義的 6~8 則（優先挑選執行長談話、法說會財測、CapEx 資本支出、產能瓶頸、新品進度），輸出如下 JSON 格式（不要加 markdown 圍欄）：
+{
+  "executiveSummary": "2句話白話總結今日美股科技主軸與對台股供應鏈的影響（70~110字，繁體中文）",
+  "insights": [
+    {
+      "idx": 1,
+      "company": "NVDA",
+      "speaker": "黃仁勳／NVDA 法說（或具體發言主體）",
+      "headlineZh": "18~32字精準繁體中文重點標題",
+      "sentiment": "bullish 或 neutral 或 bearish（注意反轉語氣：財報優於預期但財測下修屬 bearish）",
+      "twImpact": "25~45字白話說明為何影響台股供應鏈與具體環節",
+      "twStocks": ["2330 台積電", "2382 廣達", "3017 奇鋐"]
+    }
+  ]
+}`;
+
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const r = await fetchWithTimeout(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+      }),
+    }, 30000);
+
+    if (!r.ok) {
+      console.error("Gemini API status:", r.status);
+      return null;
+    }
+    const j = await r.json();
+    const rawText = j?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) return null;
+    const parsed = JSON.parse(rawText);
+    if (!Array.isArray(parsed?.insights) || !parsed.insights.length) return null;
+
+    const labelMap = { bullish: "🔴 明確利多", neutral: "🟡 中性觀察", bearish: "🟢 潛在利空" };
+    const insights = parsed.insights.slice(0, 8).map((it) => {
+      const srcItem = candidates[(Number(it.idx) || 1) - 1] || candidates[0];
+      const comp = GIANTS_15[it.company] ? it.company : srcItem.primaryCompany;
+      const g = GIANTS_15[comp];
+      const sent = ["bullish", "neutral", "bearish"].includes(it.sentiment) ? it.sentiment : "neutral";
+      return {
+        company: comp,
+        companyZh: g.nameZh,
+        speaker: it.speaker || `${g.ceo}／${comp}`,
+        headlineZh: it.headlineZh || srcItem.title,
+        sentiment: sent,
+        sentimentLabel: labelMap[sent],
+        twImpact: it.twImpact || "",
+        twStocks: Array.isArray(it.twStocks) && it.twStocks.length ? it.twStocks.slice(0, 4) : g.twStocks.slice(0, 4),
+        date: srcItem.pubDate || taipeiNow().date,
+        url: srcItem.link,
+        source: srcItem.source,
+      };
+    });
+
+    return {
+      engine: "gemini-2.5-flash",
+      executiveSummary: String(parsed.executiveSummary || "").trim(),
+      insights,
+    };
+  } catch (e) {
+    console.error("Gemini analyze failed, using rule fallback:", e.message);
+    return null;
+  }
+}
+
+async function fetchTwMonthlyRevenue() {
+  const urls = [
+    { market: "上市", url: "https://openapi.twse.com.tw/v1/opendata/t187ap05_L" },
+    { market: "上櫃", url: "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O" },
+  ];
+  const rows = [];
+  for (const { market, url } of urls) {
+    try {
+      const r = await fetchWithTimeout(url, {}, 15000);
+      if (!r.ok) continue;
+      const arr = await r.json();
+      if (!Array.isArray(arr)) continue;
+      for (const x of arr) {
+        const code = String(x["公司代號"] || "").trim();
+        if (!TW_REV_TARGETS.has(code)) continue;
+        const ymRaw = String(x["資料年月"] || "").trim();
+        const ym = ymRaw.length >= 5
+          ? `${Number(ymRaw.slice(0, ymRaw.length - 2)) + 1911}-${ymRaw.slice(-2)}`
+          : ymRaw;
+        const revK = Number(x["營業收入-當月營收"]);
+        const mom = round2(Number(x["營業收入-上月比較增減(%)"]));
+        const yoy = round2(Number(x["營業收入-去年同月增減(%)"]));
+        const cumYoy = round2(Number(x["累計營業收入-前期比較增減(%)"]));
+        rows.push({
+          code,
+          name: String(x["公司名稱"] || code).trim(),
+          market,
+          industry: String(x["產業別"] || "").trim(),
+          ym,
+          revBillion: Number.isFinite(revK) ? round2(revK / 100000) : null, // 億元
+          momPct: mom,
+          yoyPct: yoy,
+          cumYoyPct: cumYoy,
+          tag: (yoy !== null && yoy >= 25) ? "🔥 高成長" : (yoy > 0 && mom > 0 ? "📈 雙成長" : ""),
+        });
+      }
+    } catch {
+      // ignore individual endpoint error
+    }
+  }
+  rows.sort((a, b) => (b.yoyPct ?? -999) - (a.yoyPct ?? -999));
+  return rows;
+}
+
+async function fetchUpcomingEarnings(todayStr) {
+  const targetSet = new Set(Object.keys(GIANTS_15));
+  const dates = [];
+  const start = new Date(`${todayStr}T00:00:00Z`);
+  for (let d = 0; d <= 38; d++) {
+    const dt = new Date(start.getTime() + d * 86400 * 1000);
+    const dow = dt.getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    dates.push({ date: dt.toISOString().slice(0, 10), daysLeft: d });
+  }
+
+  const found = new Map();
+  await mapLimit(dates, 5, async ({ date, daysLeft }) => {
+    try {
+      const url = `https://api.nasdaq.com/api/calendar/earnings?date=${date}`;
+      const r = await fetchWithTimeout(url, { headers: { Accept: "application/json" } }, 8000);
+      if (!r.ok) return;
+      const j = await r.json();
+      const rows = j?.data?.rows || [];
+      for (const row of rows) {
+        const sym = String(row.symbol || "").trim().toUpperCase();
+        if (!targetSet.has(sym) || found.has(sym)) continue;
+        const g = GIANTS_15[sym];
+        const rawTime = String(row.time || "");
+        const session = rawTime.includes("pre") ? "盤前" : rawTime.includes("after") ? "盤後" : "待公布";
+        found.set(sym, {
+          sym,
+          nameZh: g.nameZh,
+          date,
+          daysLeft,
+          session,
+          epsForecast: row.epsForecast || "-",
+          twStocks: g.twStocks.slice(0, 3),
+        });
+      }
+    } catch {
+      // ignore
+    }
+  });
+
+  return [...found.values()].sort((a, b) => a.daysLeft - b.daysLeft);
+}
+
+async function main() {
+  const now = taipeiNow();
+  console.log(`[tech-trends] Start run at ${now.iso}`);
+
+  // 1. Fetch all US + TW + benchmark symbols
+  const symSet = new Set(["^GSPC", "^SOX", "SOXX", "IGV", "^TWII", "TWD=X", "TSM", "2330.TW"]);
+  for (const s of SECTORS) {
+    s.us.forEach((x) => symSet.add(x));
+    s.tw.forEach((x) => symSet.add(x.sym));
+  }
+  const symList = [...symSet];
+  const seriesArr = await mapLimit(symList, 8, fetchYahooSeries);
+  const priceMap = Object.fromEntries(symList.map((sym, i) => [sym, seriesArr[i]]));
+
+  const gspc = priceMap["^GSPC"];
+  const sox = priceMap["^SOX"];
+  const soxx = priceMap["SOXX"];
+  const igv = priceMap["IGV"];
+  const twii = priceMap["^TWII"];
+  const fx = priceMap["TWD=X"];
+  const tsmAdr = priceMap["TSM"];
+  const tw2330 = priceMap["2330.TW"];
+
+  let tsmAdrPremiumPct = null;
+  if (tsmAdr?.price && fx?.price && tw2330?.price) {
+    const implied2330 = (tsmAdr.price / 5) * fx.price;
+    tsmAdrPremiumPct = round2(((implied2330 - tw2330.price) / tw2330.price) * 100);
+  }
+
+  const hwSwSpread20d = (soxx?.ret20d !== null && soxx?.ret20d !== undefined && igv?.ret20d !== null && igv?.ret20d !== undefined)
+    ? round2(soxx.ret20d - igv.ret20d)
+    : null;
+  const hwSwLabel = hwSwSpread20d === null
+    ? "資料待更新"
+    : hwSwSpread20d >= 3
+      ? `硬體領漲 (+${hwSwSpread20d}%)`
+      : hwSwSpread20d <= -3
+        ? `軟體補漲 (${hwSwSpread20d}%)`
+        : `軟硬均衡 (${hwSwSpread20d >= 0 ? "+" : ""}${hwSwSpread20d}%)`;
+
+  const macro = {
+    soxPrice: sox?.price ?? null,
+    soxRet5d: sox?.ret5d ?? null,
+    soxRet20d: sox?.ret20d ?? null,
+    gspcRet20d: gspc?.ret20d ?? null,
+    twiiRet20d: twii?.ret20d ?? null,
+    usdTwd: fx?.price ?? null,
+    tsmAdrPrice: tsmAdr?.price ?? null,
+    tw2330Price: tw2330?.price ?? null,
+    tsmAdrPremiumPct,
+    soxxRet20d: soxx?.ret20d ?? null,
+    igvRet20d: igv?.ret20d ?? null,
+    hwSwSpread20d,
+    hwSwLabel,
+  };
+
+  // 2. Score 8 tech sectors
+  const sectors = SECTORS.map((s) => {
+    const usItems = s.us.map((sym) => ({ sym, ...priceMap[sym] })).filter((x) => x.price);
+    const twItems = s.tw.map((t) => ({ ...t, ...priceMap[t.sym] })).filter((x) => x.price);
+
+    const usRet5d = avg(usItems.map((x) => x.ret5d));
+    const usRet20d = avg(usItems.map((x) => x.ret20d));
+    const usRet60d = avg(usItems.map((x) => x.ret60d));
+    const twRet5d = avg(twItems.map((x) => x.ret5d));
+    const twRet20d = avg(twItems.map((x) => x.ret20d));
+    const twRet60d = avg(twItems.map((x) => x.ret60d));
+
+    const rs20d = (usRet20d !== null && gspc?.ret20d !== null && gspc?.ret20d !== undefined)
+      ? round2(usRet20d - gspc.ret20d)
+      : 0;
+
+    // Composite trend score (0-100)
+    const rawScore = 50
+      + (usRet20d ?? 0) * 1.4
+      + (usRet5d ?? 0) * 1.2
+      + (twRet20d ?? 0) * 0.9
+      + (rs20d ?? 0) * 1.0
+      + ((usRet60d ?? 0) * 0.25);
+    const score = Math.round(clamp(rawScore, 5, 99));
+
+    const status = score >= 70 ? "🔥 主升強勢"
+      : score >= 55 ? "🌱 剛轉強"
+      : score >= 40 ? "⚖️ 整理觀望"
+      : "❄️ 資金流出";
+
+    const topUs = [...usItems].sort((a, b) => (b.ret20d ?? -999) - (a.ret20d ?? -999))[0];
+    const topTw = [...twItems].sort((a, b) => (b.ret20d ?? -999) - (a.ret20d ?? -999))[0];
+
+    return {
+      id: s.id,
+      name: s.name,
+      short: s.short,
+      score,
+      status,
+      usRet5d, usRet20d, usRet60d,
+      twRet5d, twRet20d, twRet60d,
+      rs20d,
+      topUs: topUs ? { sym: topUs.sym, ret20d: topUs.ret20d } : null,
+      topTw: topTw ? { code: topTw.code, name: topTw.name, ret20d: topTw.ret20d } : null,
+      twCodes: s.tw.map((x) => x.code),
+    };
+  }).sort((a, b) => b.score - a.score);
+
+  // 3. Parallel fetch: 15-giant news, TW monthly revenue, Nasdaq upcoming earnings
+  const [candidates, twRevenues, upcomingEarnings] = await Promise.all([
+    fetchGiantNews(),
+    fetchTwMonthlyRevenue(),
+    fetchUpcomingEarnings(now.date),
+  ]);
+
+  // 4. Hybrid AI (Gemini 2.5 Flash) or Rule-Based supply-chain linkage analysis
+  const aiRes = await geminiAnalyze(candidates, sectors, macro);
+  const analysis = aiRes || ruleBasedAnalyze(candidates, sectors, macro);
+
+  // 5. Build Taiwan stock cross-reference map for Breakout Radar badges!
+  const twStockSignals = {};
+  for (const sec of sectors) {
+    for (const code of sec.twCodes) {
+      if (!twStockSignals[code] || sec.score > twStockSignals[code].sectorScore) {
+        twStockSignals[code] = {
+          sectorName: sec.short,
+          sectorStatus: sec.status,
+          sectorScore: sec.score,
+          catalyst: null,
+        };
+      }
+    }
+  }
+  for (const ins of analysis.insights) {
+    for (const label of ins.twStocks || []) {
+      const m = String(label).match(/^(\d{4})/);
+      if (!m) continue;
+      const code = m[1];
+      if (!twStockSignals[code]) {
+        twStockSignals[code] = { sectorName: ins.company, sectorStatus: ins.sentimentLabel, sectorScore: 60, catalyst: null };
+      }
+      if (!twStockSignals[code].catalyst) {
+        twStockSignals[code].catalyst = `${ins.company} ${ins.sentiment === "bullish" ? "利多" : ins.sentiment === "bearish" ? "利空" : "關注"}`;
+        twStockSignals[code].sentiment = ins.sentiment;
+      }
+    }
+  }
+
+  const fullPayload = {
+    ok: true,
+    version: "tech-trends-v1.0",
+    updatedDate: now.date,
+    updatedTime: now.time,
+    updated: now.iso,
+    engine: analysis.engine,
+    trackedGiantsCount: Object.keys(GIANTS_15).length,
+    executiveSummary: analysis.executiveSummary,
+    macro,
+    sectors,
+    insights: analysis.insights,
+    twRevenues,
+    upcomingEarnings,
+    twStockSignals,
+  };
+
+  // Compact HA payload (< 14 KB guaranteed for HA 16 KB recorder attribute limit)
+  const topLeader = sectors[0];
+  const nextEarn = upcomingEarnings[0];
+  const haPayload = {
+    status: topLeader ? `${topLeader.short}領漲(${topLeader.score})` : "監控中",
+    updated: `${now.date} ${now.time}`,
+    engine: analysis.engine,
+    summary: analysis.executiveSummary.slice(0, 160),
+    tsm_adr_premium: tsmAdrPremiumPct,
+    hw_sw: hwSwLabel,
+    sox_20d: macro.soxRet20d,
+    next_earnings: nextEarn ? `${nextEarn.sym} ${nextEarn.date} (${nextEarn.daysLeft}天)` : "未來35日無",
+    sectors: sectors.map((s) => ({
+      name: s.short,
+      score: s.score,
+      status: s.status,
+      us20d: s.usRet20d,
+      tw20d: s.twRet20d,
+      top_tw: s.topTw ? `${s.topTw.code}${s.topTw.name}` : "-",
+    })),
+    insights: analysis.insights.slice(0, 5).map((x) => ({
+      co: x.company,
+      tag: x.sentimentLabel,
+      title: x.headlineZh.slice(0, 65),
+      impact: x.twImpact.slice(0, 70),
+      tw: (x.twStocks || []).slice(0, 3).join("、"),
+    })),
+    top_revenues: twRevenues.slice(0, 5).map((r) => ({
+      code: r.code,
+      name: r.name,
+      ym: r.ym,
+      yoy: r.yoyPct,
+      mom: r.momPct,
+    })),
+    earnings: upcomingEarnings.slice(0, 5).map((e) => ({
+      sym: e.sym,
+      date: e.date,
+      days: e.daysLeft,
+      session: e.session,
+    })),
+  };
+
+  fs.mkdirSync(path.dirname(OUT_FULL), { recursive: true });
+  fs.writeFileSync(OUT_FULL, JSON.stringify(fullPayload, null, 2) + "\n", "utf8");
+  fs.writeFileSync(OUT_HA, JSON.stringify(haPayload, null, 2) + "\n", "utf8");
+
+  const haBytes = Buffer.byteLength(JSON.stringify(haPayload), "utf8");
+  console.log(`[tech-trends] Done! engine=${analysis.engine}, sectors=${sectors.length}, insights=${analysis.insights.length}, twRev=${twRevenues.length}, earnings=${upcomingEarnings.length}, haBytes=${haBytes}`);
+}
+
+main().catch((e) => {
+  console.error("[tech-trends] Fatal:", e);
+  process.exit(1);
+});

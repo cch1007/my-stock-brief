@@ -1,0 +1,23 @@
+# Home Assistant Green — 科技業產業趨勢雷達感測器（完全靜音，零手機通知）
+# 使用方式：將以下 rest 區塊貼入 /config/configuration.yaml（或 packages/tech_trends.yaml）後重新載入 REST 實體
+rest:
+  - resource: https://cch1007.github.io/my-stock-brief/data/tech_trends_ha.json
+    scan_interval: 900
+    timeout: 15
+    sensor:
+      - name: "科技業產業趨勢雷達"
+        unique_id: tech_trend_radar_v1
+        icon: mdi:chip
+        value_template: "{{ value_json.status | default('待同步') }}"
+        json_attributes:
+          - updated
+          - engine
+          - summary
+          - tsm_adr_premium
+          - hw_sw
+          - sox_20d
+          - next_earnings
+          - sectors
+          - insights
+          - top_revenues
+          - earnings

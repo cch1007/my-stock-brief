@@ -1,0 +1,104 @@
+# Home Assistant 平板／iPad／車機 —「科技趨勢」分頁（100% 原生卡片，免裝 HACS 套件）
+# 使用方式：在儀表板編輯器新增一個分頁（或貼入 views: 清單中）
+title: 科技趨勢
+path: tech-trends
+icon: mdi:chip
+type: sections
+max_columns: 2
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: 科技趨勢總覽（美台供應鏈）
+        heading_style: title
+        icon: mdi:radar
+      - type: tile
+        entity: sensor.tech_trend_radar
+        name: 今日科技主軸
+        icon: mdi:trending-up
+        color: deep-purple
+        grid_options:
+          columns: 12
+          rows: 1
+      - type: markdown
+        title: 今日科技總評與宏觀風向
+        content: >
+          {% set s = 'sensor.tech_trend_radar' %}
+          {% set adr = state_attr(s, 'tsm_adr_premium') %}
+          {% set sox = state_attr(s, 'sox_20d') %}
+          {{ state_attr(s, 'summary') or '尚無資料，等待 GitHub Actions 更新' }}
+
+          - **台積電 ADR 溢價**：{{ ('+' ~ adr ~ '%') if (adr is number and adr >= 0) else (adr ~ '%' if adr is number else '-') }}
+          - **軟硬體輪動 (SOXX/IGV)**：{{ state_attr(s, 'hw_sw') or '-' }}
+          - **費半近 20 日**：{{ ('+' ~ sox ~ '%') if (sox is number and sox >= 0) else (sox ~ '%' if sox is number else '-') }}
+          - **最近重大財報**：{{ state_attr(s, 'next_earnings') or '-' }}
+          - **更新時間**：{{ state_attr(s, 'updated') or '-' }}（{{ state_attr(s, 'engine') or '-' }}）
+        grid_options:
+          columns: 12
+          rows: auto
+
+  - type: grid
+    cards:
+      - type: heading
+        heading: 8 大科技次產業動能
+        heading_style: title
+        icon: mdi:chart-bar
+      - type: markdown
+        content: >
+          | 次產業 | 分數 | 燈號 | 美20D | 台20D | 台股領漲 |
+          | :--- | :---: | :---: | :---: | :---: | :--- |
+          {% for r in state_attr('sensor.tech_trend_radar', 'sectors') or [] -%}
+          | **{{ r.name }}** | {{ r.score }} | {{ r.status }} | {{ ('+' ~ r.us20d ~ '%') if (r.us20d is number and r.us20d >= 0) else (r.us20d ~ '%' if r.us20d is number else '-') }} | {{ ('+' ~ r.tw20d ~ '%') if (r.tw20d is number and r.tw20d >= 0) else (r.tw20d ~ '%' if r.tw20d is number else '-') }} | {{ r.top_tw }} |
+          {% endfor %}
+        grid_options:
+          columns: 12
+          rows: auto
+
+  - type: grid
+    cards:
+      - type: heading
+        heading: 美股 15 大巨頭談話／法說 → 台股連動
+        heading_style: title
+        icon: mdi:account-voice
+      - type: markdown
+        content: >
+          {% for i in state_attr('sensor.tech_trend_radar', 'insights') or [] -%}
+          **{{ i.tag }}｜{{ i.co }}** — {{ i.title }}
+          > 連動：{{ i.impact }}
+          > 台股：`{{ i.tw }}`
+
+          {% else -%}
+          目前無最新美股科技巨頭談話摘要。
+          {% endfor %}
+        grid_options:
+          columns: 12
+          rows: auto
+
+  - type: grid
+    cards:
+      - type: heading
+        heading: 台股龍頭月營收＆美股財報倒數
+        heading_style: title
+        icon: mdi:calendar-clock
+      - type: markdown
+        title: 美股科技財報倒數
+        content: >
+          {% for e in state_attr('sensor.tech_trend_radar', 'earnings') or [] -%}
+          - **{{ e.sym }}**：{{ e.date }}（{{ e.session }}，倒數 **{{ e.days }} 天**）
+          {% else -%}
+          未來 35 日無目標巨頭財報。
+          {% endfor %}
+        grid_options:
+          columns: 12
+          rows: auto
+      - type: markdown
+        title: 台股科技龍頭月營收 YoY Top 5
+        content: >
+          | 個股 | 年月 | YoY | MoM |
+          | :--- | :---: | :---: | :---: |
+          {% for r in state_attr('sensor.tech_trend_radar', 'top_revenues') or [] -%}
+          | {{ r.code }} {{ r.name }} | {{ r.ym }} | **{{ ('+' ~ r.yoy ~ '%') if (r.yoy is number and r.yoy >= 0) else (r.yoy ~ '%') }}** | {{ ('+' ~ r.mom ~ '%') if (r.mom is number and r.mom >= 0) else (r.mom ~ '%') }} |
+          {% endfor %}
+        grid_options:
+          columns: 12
+          rows: auto

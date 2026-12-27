@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.03</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.04</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -163,6 +163,7 @@
             <a href="#sec-watchlist" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">個人自選股</a>
             <a href="#sec-breakout-radar" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition whitespace-nowrap font-semibold">起漲點雷達</a>
             <a href="#sec-breakout-sim" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition whitespace-nowrap font-semibold">自動模擬倉</a>
+            <a href="#sec-tech-trends" class="px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/50 transition whitespace-nowrap font-semibold">科技趨勢</a>
             <a href="#sec-daren-rebalance" class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition whitespace-nowrap font-semibold">正2再平衡</a>
             <a href="#sec-etf" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition whitespace-nowrap">台股 ETF</a>
             <a href="#sec-chips" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">六大籌碼＆趨勢</a>
@@ -409,6 +410,82 @@
           <div><strong class="text-slate-900 dark:text-white">動態防護與時間停損：</strong>盤中跌破防守價 <code>stopLoss</code>（-3%～-7%）停損；獲利達 <strong>+10%</strong> 啟動移動停利（多頭回落 <strong>-8%</strong>，大盤跌破月線自動收緊至 <strong>-5%</strong>）；持有滿 <strong>10 交易日</strong>且報酬仍 <strong>&lt; +3%</strong> 自動換股釋放資金；單一產業最多 <strong>2 檔</strong>。</div>
           <div><strong class="text-slate-900 dark:text-white">除權息防誤殺與 MFE/MAE 健檢：</strong>自動串接證交所／櫃買除權息預告，除息日等額下調防守價並將現金股利入帳；每筆交易同步追蹤持有期間最大浮盈（<strong>MFE</strong>）與最大回撤（<strong>MAE</strong>）供參數健檢。</div>
           <div><strong class="text-slate-900 dark:text-white">交易成本：</strong>買賣皆計入台股公定手續費 0.1425% × 自訂折數（最低 20 元），賣出計入 0.3% 證交稅。</div>
+        </div>
+      </section>
+
+      <!-- ===== 3.75 科技業產業趨勢與美台供應鏈連動雷達（v19.04） ===== -->
+      <section id="sec-tech-trends" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-violet-200/80 dark:border-violet-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="科技業產業趨勢與美台供應鏈連動">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-8 h-8 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 inline-flex items-center justify-center shrink-0">
+              <i data-lucide="cpu" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h2 class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">科技業產業趨勢＆美台供應鏈連動</h2>
+                <span id="tt-engine-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300">載入中</span>
+              </div>
+              <p id="tt-updated-text" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">追蹤 15 大美股科技巨頭談話／法說 × 8 大次產業動能 × 台股月營收（同步 HA Green）</p>
+            </div>
+          </div>
+          <button id="tt-reload-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 重新整理
+          </button>
+        </div>
+
+        <!-- 總評與 4 格宏觀風向 -->
+        <div class="rounded-xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200/70 dark:border-violet-800/40 p-3 space-y-2.5">
+          <p id="tt-exec-summary" class="text-xs md:text-sm font-medium text-slate-800 dark:text-slate-100 leading-relaxed">正在讀取最新美股科技談話與台股供應鏈連動分析…</p>
+          <div id="tt-macro-grid" class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs"></div>
+        </div>
+
+        <!-- 子分頁切換 -->
+        <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+          <button type="button" data-tt-tab="insights" class="tt-tab-btn px-3 py-1.5 rounded-lg bg-violet-600 text-white transition">美股談話→台股連動</button>
+          <button type="button" data-tt-tab="sectors" class="tt-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">8 大次產業動能</button>
+          <button type="button" data-tt-tab="fund" class="tt-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">月營收＆財報倒數</button>
+        </div>
+
+        <!-- Panel 1: 美股 15 大巨頭談話／法說 → 台股供應鏈連動 -->
+        <div id="tt-panel-insights" class="space-y-2.5"></div>
+
+        <!-- Panel 2: 8 大次產業動能評分 -->
+        <div id="tt-panel-sectors" class="hidden overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                <th class="py-2 pr-2 font-semibold">次產業</th>
+                <th class="py-2 px-2 font-semibold text-center">趨勢分數</th>
+                <th class="py-2 px-2 font-semibold text-center">燈號</th>
+                <th class="py-2 px-2 font-semibold text-right">美股 5D / 20D</th>
+                <th class="py-2 px-2 font-semibold text-right">台股 20D</th>
+                <th class="py-2 pl-2 font-semibold">美台領漲代表</th>
+              </tr>
+            </thead>
+            <tbody id="tt-sectors-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+          </table>
+        </div>
+
+        <!-- Panel 3: 台股龍頭月營收 ＋ 美股巨頭財報倒數 -->
+        <div id="tt-panel-fund" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-2">
+            <h3 class="text-xs font-extrabold text-slate-800 dark:text-slate-100">美股 15 大巨頭法說／財報倒數</h3>
+            <div id="tt-earnings-list" class="space-y-1.5 text-xs"></div>
+          </div>
+          <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-2 overflow-x-auto">
+            <h3 class="text-xs font-extrabold text-slate-800 dark:text-slate-100">台股科技龍頭官方最新月營收（YoY 排序）</h3>
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                  <th class="py-1.5 pr-2">個股</th>
+                  <th class="py-1.5 px-1.5 text-right">年月</th>
+                  <th class="py-1.5 px-1.5 text-right">YoY</th>
+                  <th class="py-1.5 pl-1.5 text-right">MoM</th>
+                </tr>
+              </thead>
+              <tbody id="tt-rev-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -6887,7 +6964,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.03',
+          version: 'v19.04',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -8114,6 +8191,196 @@
       loadSimPortfolio();
     })();
 
+
+    // ========== 科技業產業趨勢＆美台供應鏈連動控制器（v19.04） ==========
+    (function initTechTrends() {
+      const sec = document.getElementById("sec-tech-trends");
+      if (!sec) return;
+      const badgeEl = document.getElementById("tt-engine-badge");
+      const updEl = document.getElementById("tt-updated-text");
+      const sumEl = document.getElementById("tt-exec-summary");
+      const macroEl = document.getElementById("tt-macro-grid");
+      const insPanel = document.getElementById("tt-panel-insights");
+      const secPanel = document.getElementById("tt-panel-sectors");
+      const fundPanel = document.getElementById("tt-panel-fund");
+      const secTbody = document.getElementById("tt-sectors-tbody");
+      const earnEl = document.getElementById("tt-earnings-list");
+      const revTbody = document.getElementById("tt-rev-tbody");
+      const reloadBtn = document.getElementById("tt-reload-btn");
+
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      const fmtPct = (v) => {
+        if (v === null || v === undefined || Number.isNaN(Number(v))) return '<span class="text-slate-400">-</span>';
+        const n = Number(v);
+        const cls = n > 0 ? "text-rose-600 dark:text-rose-400" : n < 0 ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500";
+        return `<span class="${cls} font-bold tabular-nums">${n > 0 ? "+" : ""}${n.toFixed(2)}%</span>`;
+      };
+
+      const decorateBreakoutWithTechTrends = () => {
+        const sigMap = window.__techTrendsStockSignals;
+        const radarSec = document.getElementById("sec-breakout-radar");
+        if (!sigMap || !radarSec) return;
+        radarSec.querySelectorAll("[data-breakout-sym], td, .font-mono").forEach((el) => {
+          if (el.dataset.ttDecorated) return;
+          const m = (el.textContent || "").trim().match(/^(\d{4})$/);
+          if (!m) return;
+          const info = sigMap[m[1]];
+          if (!info) return;
+          if (info.sectorScore < 60 && !info.catalyst) return;
+          el.dataset.ttDecorated = "1";
+          const tag = document.createElement("span");
+          const isBear = info.sentiment === "bearish";
+          tag.className = isBear
+            ? "ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+            : "ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300";
+          tag.textContent = info.catalyst ? info.catalyst : `🔥${info.sectorName}`;
+          tag.title = `科技產業趨勢：${info.sectorName}（${info.sectorScore}分｜${info.sectorStatus}）`;
+          el.appendChild(tag);
+        });
+      };
+
+      const renderTechTrends = (d) => {
+        window.__techTrendsStockSignals = d.twStockSignals || {};
+        const isAi = String(d.engine || "").includes("gemini");
+        if (badgeEl) {
+          badgeEl.textContent = isAi ? "Gemini AI 研判" : "供應鏈規則引擎";
+          badgeEl.className = isAi
+            ? "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-600 text-white"
+            : "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300";
+        }
+        if (updEl) updEl.textContent = `更新：${d.updatedDate || ""} ${d.updatedTime || ""}（追蹤 ${d.trackedGiantsCount || 15} 家美股科技巨頭 × 8 大次產業，同步 HA Green）`;
+        if (sumEl) sumEl.textContent = d.executiveSummary || "尚無總評資料";
+
+        const m = d.macro || {};
+        const nextE = (d.upcomingEarnings || [])[0];
+        if (macroEl) {
+          macroEl.innerHTML = `
+            <div class="rounded-lg bg-white/90 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2">
+              <div class="text-[10px] text-slate-500 dark:text-slate-400">台積電 ADR 溢價率</div>
+              <div class="text-sm font-extrabold mt-0.5">${fmtPct(m.tsmAdrPremiumPct)}</div>
+            </div>
+            <div class="rounded-lg bg-white/90 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2">
+              <div class="text-[10px] text-slate-500 dark:text-slate-400">費半 SOX 20D</div>
+              <div class="text-sm font-extrabold mt-0.5">${fmtPct(m.soxRet20d)}</div>
+            </div>
+            <div class="rounded-lg bg-white/90 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2">
+              <div class="text-[10px] text-slate-500 dark:text-slate-400">軟硬體輪動 (SOXX/IGV)</div>
+              <div class="text-xs font-extrabold mt-1 text-slate-800 dark:text-slate-100">${esc(m.hwSwLabel || "-")}</div>
+            </div>
+            <div class="rounded-lg bg-white/90 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2">
+              <div class="text-[10px] text-slate-500 dark:text-slate-400">最近巨頭財報</div>
+              <div class="text-xs font-extrabold mt-1 ${nextE && nextE.daysLeft <= 7 ? "text-rose-600 dark:text-rose-400" : "text-slate-800 dark:text-slate-100"}">${nextE ? `${esc(nextE.sym)} ${esc(nextE.date)} (${nextE.daysLeft}天)` : "35日內無"}</div>
+            </div>`;
+        }
+
+        if (insPanel) {
+          const list = d.insights || [];
+          insPanel.innerHTML = list.length ? list.map((it) => {
+            const borderCls = it.sentiment === "bullish"
+              ? "border-rose-200/80 dark:border-rose-900/50 bg-rose-50/30 dark:bg-rose-950/15"
+              : it.sentiment === "bearish"
+                ? "border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/30 dark:bg-emerald-950/15"
+                : "border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30";
+            const chips = (it.twStocks || []).map((st) =>
+              `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">${esc(st)}</span>`
+            ).join("");
+            return `
+              <div class="rounded-xl border ${borderCls} p-3 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-extrabold">${esc(it.sentimentLabel || "🟡 中性觀察")}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 text-[11px] font-extrabold">${esc(it.company)}</span>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400">${esc(it.speaker || "")}</span>
+                  </div>
+                  <span class="text-[10px] text-slate-400 tabular-nums">${esc(it.date || "")} · ${esc(it.source || "")}</span>
+                </div>
+                <a href="${esc(it.url || "#")}" target="_blank" rel="noopener noreferrer" class="block text-xs md:text-sm font-bold text-slate-900 dark:text-white hover:text-violet-600 dark:hover:text-violet-400 transition">${esc(it.headlineZh || "")}</a>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">🔗 ${esc(it.twImpact || "")}</p>
+                <div class="flex flex-wrap items-center gap-1 pt-0.5">${chips}</div>
+              </div>`;
+          }).join("") : '<div class="text-xs text-slate-400 py-4 text-center">目前無最新美股巨頭談話紀錄</div>';
+        }
+
+        if (secTbody) {
+          secTbody.innerHTML = (d.sectors || []).map((s) => {
+            const barColor = s.score >= 70 ? "bg-rose-500" : s.score >= 55 ? "bg-amber-500" : s.score >= 40 ? "bg-slate-400" : "bg-emerald-500";
+            return `
+              <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                <td class="py-2 pr-2 font-bold text-slate-900 dark:text-white whitespace-nowrap">${esc(s.name)}</td>
+                <td class="py-2 px-2 text-center">
+                  <div class="inline-flex items-center gap-1.5">
+                    <span class="font-extrabold tabular-nums text-slate-800 dark:text-slate-100">${s.score}</span>
+                    <div class="w-12 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full ${barColor}" style="width:${s.score}%"></div></div>
+                  </div>
+                </td>
+                <td class="py-2 px-2 text-center whitespace-nowrap font-bold">${esc(s.status)}</td>
+                <td class="py-2 px-2 text-right whitespace-nowrap">${fmtPct(s.usRet5d)} <span class="text-slate-300">/</span> ${fmtPct(s.usRet20d)}</td>
+                <td class="py-2 px-2 text-right whitespace-nowrap">${fmtPct(s.twRet20d)}</td>
+                <td class="py-2 pl-2 text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">${s.topUs ? `${esc(s.topUs.sym)}` : "-"} · ${s.topTw ? `${esc(s.topTw.code)}${esc(s.topTw.name)}` : "-"}</td>
+              </tr>`;
+          }).join("");
+        }
+
+        if (earnEl) {
+          const earns = d.upcomingEarnings || [];
+          earnEl.innerHTML = earns.length ? earns.map((e) => `
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg ${e.daysLeft <= 7 ? "bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50" : "bg-slate-50 dark:bg-slate-800/50"}">
+              <div>
+                <span class="font-extrabold text-slate-900 dark:text-white">${esc(e.sym)}</span>
+                <span class="text-slate-500 dark:text-slate-400 ml-1">${esc(e.nameZh)}</span>
+                <div class="text-[10px] text-slate-400 mt-0.5">連動：${esc((e.twStocks || []).join("、"))}</div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="font-bold tabular-nums ${e.daysLeft <= 7 ? "text-rose-600 dark:text-rose-400" : "text-slate-700 dark:text-slate-200"}">${esc(e.date)} (${e.session})</div>
+                <div class="text-[10px] text-slate-500">倒數 ${e.daysLeft} 天</div>
+              </div>
+            </div>`).join("") : '<div class="text-slate-400 py-2">未來 35 日無目標 15 家巨頭財報排程</div>';
+        }
+
+        if (revTbody) {
+          revTbody.innerHTML = (d.twRevenues || []).slice(0, 12).map((r) => `
+            <tr>
+              <td class="py-1.5 pr-2 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">${esc(r.code)} ${esc(r.name)} ${r.tag ? `<span class="text-[10px] ml-0.5">${esc(r.tag)}</span>` : ""}</td>
+              <td class="py-1.5 px-1.5 text-right text-slate-500 tabular-nums">${esc(r.ym)}</td>
+              <td class="py-1.5 px-1.5 text-right">${fmtPct(r.yoyPct)}</td>
+              <td class="py-1.5 pl-1.5 text-right">${fmtPct(r.momPct)}</td>
+            </tr>`).join("");
+        }
+
+        decorateBreakoutWithTechTrends();
+      };
+
+      const loadTechTrends = async () => {
+        try {
+          const r = await fetch(`./data/tech_trends.json?_=${Date.now()}`, { cache: "no-store" });
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          renderTechTrends(await r.json());
+        } catch (e) {
+          if (sumEl) sumEl.textContent = "科技趨勢資料尚未同步，請稍後重試。";
+        }
+      };
+
+      sec.querySelectorAll(".tt-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tab = btn.dataset.ttTab;
+          sec.querySelectorAll(".tt-tab-btn").forEach((b) => {
+            b.className = b.dataset.ttTab === tab
+              ? "tt-tab-btn px-3 py-1.5 rounded-lg bg-violet-600 text-white transition"
+              : "tt-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition";
+          });
+          if (insPanel) insPanel.classList.toggle("hidden", tab !== "insights");
+          if (secPanel) secPanel.classList.toggle("hidden", tab !== "sectors");
+          if (fundPanel) fundPanel.classList.toggle("hidden", tab !== "fund");
+        });
+      });
+
+      const radarSec = document.getElementById("sec-breakout-radar");
+      if (radarSec && typeof MutationObserver !== "undefined") {
+        new MutationObserver(decorateBreakoutWithTechTrends).observe(radarSec, { childList: true, subtree: true });
+      }
+      if (reloadBtn) reloadBtn.addEventListener("click", loadTechTrends);
+      loadTechTrends();
+    })();
 
     // ========== 大仁哥正2 再平衡燈號控制器（v18.94：支援每檔獨立儲存＋庫存成本價損益＋現金自動扣成本） ==========
     (function initDarenRebalance() {

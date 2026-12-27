@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.00</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.01</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -162,6 +162,7 @@
             <a href="#sec-indices" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">大盤期貨</a>
             <a href="#sec-watchlist" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">個人自選股</a>
             <a href="#sec-breakout-radar" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition whitespace-nowrap font-semibold">起漲點雷達</a>
+            <a href="#sec-breakout-sim" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition whitespace-nowrap font-semibold">自動模擬倉</a>
             <a href="#sec-daren-rebalance" class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition whitespace-nowrap font-semibold">正2再平衡</a>
             <a href="#sec-etf" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition whitespace-nowrap">台股 ETF</a>
             <a href="#sec-chips" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">六大籌碼＆趨勢</a>
@@ -307,6 +308,104 @@
         <div id="breakout-meta" class="text-[11px] text-slate-500 dark:text-slate-400 hidden"></div>
         <div id="breakout-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <div class="col-span-full text-xs text-slate-500 dark:text-slate-400 py-4 text-center">點擊「全市場盤後」、「即時掃描」或「掃描自選」，系統將自動依起漲邏輯評分並標示買進燈號（0 耗富果額度）。</div>
+        </div>
+      </section>
+
+      <!-- 起漲點自動模擬買賣倉（限買整張 1,000 股 · 每日盤後自動執行 · 前端可自訂投資金額） -->
+      <section id="sec-breakout-sim" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-indigo-200/80 dark:border-indigo-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="起漲點自動模擬買賣倉">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <h2 class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">🤖 起漲點自動模擬買賣倉</h2>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">限買整張 1,000 股</span>
+            <span id="sim-market-pill" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">載入帳本中…</span>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span id="sim-updated-label" class="tabular-nums">更新：--</span>
+            <button id="sim-reload-btn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 font-bold transition">重新載入</button>
+          </div>
+        </div>
+
+        <!-- 自訂投資金額與手續費折數控制列 -->
+        <div class="rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 p-2.5 md:p-3 space-y-2">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end text-xs">
+            <label class="md:col-span-5 space-y-1">
+              <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">自訂總投資金額（元，即時依整張 1,000 股重算）</span>
+              <input id="sim-budget-input" type="number" min="100000" step="100000" value="1000000" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-extrabold text-slate-900 dark:text-white tabular-nums" />
+            </label>
+            <div class="md:col-span-4 flex flex-wrap items-center gap-1.5">
+              <button type="button" data-sim-preset="500000" class="sim-preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition">50 萬</button>
+              <button type="button" data-sim-preset="1000000" class="sim-preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition">100 萬</button>
+              <button type="button" data-sim-preset="2000000" class="sim-preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition">200 萬</button>
+              <button type="button" data-sim-preset="5000000" class="sim-preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition">500 萬</button>
+            </div>
+            <label class="md:col-span-3 space-y-1">
+              <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">手續費折數（折）</span>
+              <input id="sim-discount-input" type="number" min="0.1" max="10" step="0.1" value="2.8" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-bold text-slate-900 dark:text-white tabular-nums" />
+            </label>
+          </div>
+          <div id="sim-sizing-hint" class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1">
+            <span>單檔上限 20% = 200,000 元｜最多 5 檔｜每日盤後自動執行買賣</span>
+            <span id="sim-market-status-text" class="font-medium"></span>
+          </div>
+        </div>
+
+        <!-- 6 大績效 KPI 卡 -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 p-2.5">
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">模擬總資產</div>
+            <div id="sim-kpi-equity" class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 p-2.5">
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">總報酬率</div>
+            <div id="sim-kpi-return" class="text-sm md:text-base font-extrabold tabular-nums mt-0.5">--</div>
+            <div id="sim-kpi-twii" class="text-[10px] text-slate-400 tabular-nums">同期大盤 --</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 p-2.5">
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">未實現損益</div>
+            <div id="sim-kpi-unrealized" class="text-sm md:text-base font-extrabold tabular-nums mt-0.5">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 p-2.5">
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">已實現損益</div>
+            <div id="sim-kpi-realized" class="text-sm md:text-base font-extrabold tabular-nums mt-0.5">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 p-2.5">
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">可用現金</div>
+            <div id="sim-kpi-cash" class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 p-2.5">
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">持股 / 勝率</div>
+            <div id="sim-kpi-stats" class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">--</div>
+            <div id="sim-kpi-mdd" class="text-[10px] text-slate-400 tabular-nums">最大回撤 --</div>
+          </div>
+        </div>
+
+        <!-- 淨值曲線圖 -->
+        <div id="sim-equity-chart-wrap" class="rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/50 p-2.5">
+          <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
+            <span class="font-bold text-slate-700 dark:text-slate-200">📈 累積報酬率走勢（模擬倉 vs. 大盤 ^TWII）</span>
+            <span class="flex items-center gap-3">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 bg-indigo-500 inline-block"></span>模擬倉</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 bg-slate-400 inline-block border-t border-dashed"></span>大盤</span>
+            </span>
+          </div>
+          <div id="sim-equity-chart" class="w-full overflow-hidden"></div>
+        </div>
+
+        <!-- 分頁切換：目前持股 / 自動買賣紀錄 / 策略規則 -->
+        <div class="flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2 text-xs font-bold">
+          <button type="button" data-sim-tab="positions" class="sim-tab-btn px-3 py-1.5 rounded-lg bg-indigo-600 text-white transition">目前模擬持股</button>
+          <button type="button" data-sim-tab="trades" class="sim-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">自動買賣紀錄</button>
+          <button type="button" data-sim-tab="rules" class="sim-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">自動買賣規則</button>
+        </div>
+
+        <div id="sim-panel-positions" class="overflow-x-auto"></div>
+        <div id="sim-panel-trades" class="overflow-x-auto hidden"></div>
+        <div id="sim-panel-rules" class="hidden rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 p-3 text-xs text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
+          <div><strong class="text-slate-900 dark:text-white">自動排程：</strong>每個交易日盤後（15:30 / 20:30）由 GitHub Actions 接續起漲點雷達掃描自動執行，不開網頁也會持續記帳。</div>
+          <div><strong class="text-slate-900 dark:text-white">進場條件：</strong>大盤站上月線與季線（<code>^TWII &gt; MA20 &amp; MA60</code>）、無 ⚠ 警示燈，且評分 <strong>≥ 80 分</strong> 或觸發 <strong>🔄 第二波回後買（≥ 75 分）</strong>，依分數由高到低進場。</div>
+          <div><strong class="text-slate-900 dark:text-white">整張資金控管：</strong>最多同時持有 <strong>5 檔</strong>，每檔目標配置總資產 <strong>20%</strong>，嚴格限買<strong>整張（1,000 股）</strong>（單張略超過 20% 但在 25% 內且現金足夠時允許買 1 張；超出上限則自動略過）。</div>
+          <div><strong class="text-slate-900 dark:text-white">停損與移動停利：</strong>收盤跌破雷達防守價 <code>stopLoss</code>（最深 -7%、最緊 -3%）自動停損；帳面獲利達 <strong>+10%</strong> 後啟動移動停利，自波段最高價回落 <strong>-8%</strong> 自動獲利了結。</div>
+          <div><strong class="text-slate-900 dark:text-white">交易成本：</strong>買賣皆計入台股公定手續費 0.1425% × 自訂折數（最低 20 元），賣出計入 0.3% 證交稅。</div>
         </div>
       </section>
 
@@ -6785,7 +6884,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.00',
+          version: 'v19.01',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7582,6 +7681,405 @@
       if (wlBtn) wlBtn.addEventListener("click", () => runScan(true));
       loadFullMarketSnapshot(true);
     })();
+
+    // ========== 起漲點自動模擬買賣倉控制器（v19.01：每日盤後自動執行＋前端自訂金額整張重算） ==========
+    (function initBreakoutSim() {
+      const STORAGE_KEY = "breakout_sim_settings_v1";
+      const budgetEl = document.getElementById("sim-budget-input");
+      const discountEl = document.getElementById("sim-discount-input");
+      const reloadBtn = document.getElementById("sim-reload-btn");
+      const pillEl = document.getElementById("sim-market-pill");
+      const updatedEl = document.getElementById("sim-updated-label");
+      const hintEl = document.getElementById("sim-sizing-hint");
+      const statusTextEl = document.getElementById("sim-market-status-text");
+      const posPanel = document.getElementById("sim-panel-positions");
+      const tradePanel = document.getElementById("sim-panel-trades");
+      const rulesPanel = document.getElementById("sim-panel-rules");
+      const chartEl = document.getElementById("sim-equity-chart");
+      if (!budgetEl || !posPanel) return;
+
+      const fmtMoney = (n) => {
+        const v = Math.round(Number(n) || 0);
+        return (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US");
+      };
+      const fmtSignedMoney = (n) => {
+        const v = Math.round(Number(n) || 0);
+        if (v > 0) return "+$" + v.toLocaleString("en-US");
+        if (v < 0) return "-$" + Math.abs(v).toLocaleString("en-US");
+        return "$0";
+      };
+      const fmtPct = (n) => {
+        const v = Number(n) || 0;
+        return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
+      };
+      const pnlColor = (n) => {
+        const v = Number(n) || 0;
+        if (v > 0) return "text-rose-600 dark:text-rose-400";
+        if (v < 0) return "text-emerald-600 dark:text-emerald-400";
+        return "text-slate-600 dark:text-slate-300";
+      };
+
+      const loadSettings = () => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+          return {
+            budget: Math.max(100000, Number(saved.budget) || 1000000),
+            discount: Math.min(10, Math.max(0.1, Number(saved.discount) || 2.8)),
+          };
+        } catch (_) {
+          return { budget: 1000000, discount: 2.8 };
+        }
+      };
+
+      const saveSettings = (s) => {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (_) {}
+      };
+
+      let settings = loadSettings();
+      budgetEl.value = settings.budget;
+      if (discountEl) discountEl.value = settings.discount;
+
+      let rawData = null;
+
+      // 依使用者自訂投資金額與手續費折數，嚴格以「整張 1,000 股」重播歷史自動買賣訊號
+      const replayForUser = (data, userBudget, userDiscountZhe) => {
+        const cfg = data.config || {};
+        const feeRate = cfg.feeRate || 0.001425;
+        const feeDisc = (Number(userDiscountZhe) || 2.8) / 10;
+        const minFee = cfg.minFee || 20;
+        const taxRate = cfg.taxRate || 0.003;
+        const lotSize = cfg.lotSize || 1000;
+        const maxPositions = cfg.maxPositions || 5;
+        const posPct = cfg.positionPct || 0.20;
+        const singleLotMaxPct = cfg.singleLotMaxPct || 0.25;
+        const calcFee = (amt) => Math.max(minFee, Math.round(amt * feeRate * feeDisc));
+        const calcTax = (amt) => Math.round(amt * taxRate);
+
+        const basePosMap = new Map((data.positions || []).map((p) => [String(p.sym), p]));
+        const isDefault = Math.round(userBudget) === (cfg.baseCapital || 1000000) && Math.abs(feeDisc - (cfg.feeDiscount || 0.28)) < 0.0005;
+
+        if (isDefault) {
+          return {
+            capital: cfg.baseCapital || 1000000,
+            cash: data.cash ?? 1000000,
+            positions: data.positions || [],
+            trades: data.trades || [],
+            equityCurve: data.equityCurve || [],
+            summary: data.summary || {},
+          };
+        }
+
+        let cash = userBudget;
+        const openMap = new Map();
+        const trades = [];
+
+        for (const tr of (data.trades || [])) {
+          const sym = String(tr.sym);
+          if (tr.action === "BUY") {
+            if (openMap.has(sym) || openMap.size >= maxPositions) continue;
+            const curMkt = Array.from(openMap.values()).reduce((s, p) => s + p.entryPrice * p.shares, 0);
+            const eqNow = cash + curMkt;
+            const slotBudget = Math.min(cash, eqNow * posPct);
+            const oneLotAmt = tr.price * lotSize;
+            const oneLotTot = oneLotAmt + calcFee(oneLotAmt);
+            let lots = Math.floor(slotBudget / (oneLotAmt * (1 + feeRate * feeDisc)));
+            if (lots === 0 && oneLotAmt <= eqNow * singleLotMaxPct && cash >= oneLotTot) lots = 1;
+            if (lots <= 0) continue;
+            let shares = lots * lotSize;
+            let gross = tr.price * shares;
+            let fee = calcFee(gross);
+            if (gross + fee > cash) {
+              lots = Math.max(0, lots - 1);
+              if (lots <= 0) continue;
+              shares = lots * lotSize;
+              gross = tr.price * shares;
+              fee = calcFee(gross);
+            }
+            const totalCost = gross + fee;
+            cash -= totalCost;
+            const basePos = basePosMap.get(sym);
+            const posObj = {
+              sym,
+              name: tr.name,
+              market: tr.market,
+              entryDate: tr.date,
+              entryPrice: tr.price,
+              currentPrice: basePos ? basePos.currentPrice : tr.price,
+              highPrice: basePos ? basePos.highPrice : tr.price,
+              lots,
+              shares,
+              buyFee: fee,
+              totalCost,
+              stopLoss: tr.stopLoss || (basePos ? basePos.stopLoss : Math.round(tr.price * 93) / 100),
+              trailingActive: basePos ? Boolean(basePos.trailingActive) : false,
+              trailingStop: basePos ? basePos.trailingStop : null,
+              activeStop: basePos ? basePos.activeStop : (tr.stopLoss || Math.round(tr.price * 93) / 100),
+              entryScore: tr.score || 0,
+              isWave2Pullback: Boolean(tr.isWave2Pullback),
+              buyReason: tr.reason,
+            };
+            openMap.set(sym, posObj);
+            trades.push({ ...tr, lots, shares, grossAmount: gross, fee, tax: 0, netAmount: totalCost });
+          } else if (tr.action === "SELL") {
+            const pos = openMap.get(sym);
+            if (!pos) continue;
+            const gross = tr.price * pos.shares;
+            const fee = calcFee(gross);
+            const tax = calcTax(gross);
+            const netProceeds = gross - fee - tax;
+            const pnl = netProceeds - pos.totalCost;
+            const pnlPct = (pnl / pos.totalCost) * 100;
+            cash += netProceeds;
+            openMap.delete(sym);
+            trades.push({ ...tr, lots: pos.lots, shares: pos.shares, grossAmount: gross, fee, tax, netAmount: netProceeds, pnl, pnlPct });
+          }
+        }
+
+        const positions = Array.from(openMap.values()).map((p) => {
+          const curVal = (p.currentPrice || p.entryPrice) * p.shares;
+          const estExit = calcFee(curVal) + calcTax(curVal);
+          const unrealizedPnl = curVal - estExit - p.totalCost;
+          const unrealizedPct = (unrealizedPnl / p.totalCost) * 100;
+          return { ...p, unrealizedPnl, unrealizedPct };
+        });
+
+        const marketValue = positions.reduce((s, p) => s + (p.currentPrice || p.entryPrice) * p.shares, 0);
+        const totalEquity = cash + marketValue;
+        const totalPnl = totalEquity - userBudget;
+        const totalReturnPct = (totalPnl / userBudget) * 100;
+        const sells = trades.filter((t) => t.action === "SELL");
+        const realizedPnl = sells.reduce((s, t) => s + (t.pnl || 0), 0);
+        const unrealizedPnl = positions.reduce((s, p) => s + (p.unrealizedPnl || 0), 0);
+        const winCount = sells.filter((t) => (t.pnl || 0) > 0).length;
+        const winRate = sells.length > 0 ? (winCount / sells.length) * 100 : null;
+        const scaleRatio = userBudget / (cfg.baseCapital || 1000000);
+        const equityCurve = (data.equityCurve || []).map((pt, idx, arr) => ({
+          ...pt,
+          equity: idx === arr.length - 1 ? Math.round(totalEquity) : Math.round(pt.equity * scaleRatio),
+          returnPct: idx === arr.length - 1 ? Math.round(totalReturnPct * 100) / 100 : pt.returnPct,
+        }));
+
+        return {
+          capital: userBudget,
+          cash,
+          positions,
+          trades,
+          equityCurve,
+          summary: {
+            baseCapital: userBudget,
+            cash,
+            marketValue,
+            totalEquity,
+            totalPnl,
+            totalReturnPct,
+            realizedPnl,
+            unrealizedPnl,
+            positionCount: positions.length,
+            maxPositions,
+            closedTrades: sells.length,
+            winCount,
+            winRate,
+            maxDrawdownPct: data.summary?.maxDrawdownPct ?? 0,
+            twiiReturnPct: data.summary?.twiiReturnPct ?? 0,
+          },
+        };
+      };
+
+      const renderChart = (curve) => {
+        if (!chartEl) return;
+        if (!Array.isArray(curve) || curve.length < 2) {
+          const pt = curve && curve[0];
+          chartEl.innerHTML = `<div class="text-[11px] text-slate-500 dark:text-slate-400 py-3 text-center">已建立起算基準日（${pt ? pt.date : "--"}，大盤 ${pt && pt.twii ? Number(pt.twii).toLocaleString() : "--"}）；累積 2 個交易日後將自動繪製模擬倉 vs. 大盤報酬曲線。</div>`;
+          return;
+        }
+        const W = 640, H = 130, PL = 36, PR = 12, PT = 12, PB = 22;
+        const vals = curve.flatMap((p) => [Number(p.returnPct) || 0, Number(p.twiiReturnPct) || 0, 0]);
+        let minV = Math.min(...vals), maxV = Math.max(...vals);
+        if (maxV - minV < 2) { minV -= 1; maxV += 1; }
+        const xOf = (i) => PL + (i / (curve.length - 1)) * (W - PL - PR);
+        const yOf = (v) => PT + (1 - (v - minV) / (maxV - minV)) * (H - PT - PB);
+        const simPts = curve.map((p, i) => `${xOf(i).toFixed(1)},${yOf(Number(p.returnPct) || 0).toFixed(1)}`).join(" ");
+        const twiiPts = curve.map((p, i) => `${xOf(i).toFixed(1)},${yOf(Number(p.twiiReturnPct) || 0).toFixed(1)}`).join(" ");
+        const y0 = yOf(0).toFixed(1);
+        chartEl.innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" class="w-full h-32 block">
+            <line x1="${PL}" y1="${y0}" x2="${W - PR}" y2="${y0}" stroke="currentColor" class="text-slate-300 dark:text-slate-700" stroke-width="1" stroke-dasharray="3,3" />
+            <text x="4" y="${PT + 6}" class="fill-slate-400 text-[9px]">${maxV.toFixed(1)}%</text>
+            <text x="4" y="${H - PB}" class="fill-slate-400 text-[9px]">${minV.toFixed(1)}%</text>
+            <polyline fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,3" points="${twiiPts}" />
+            <polyline fill="none" stroke="#6366f1" stroke-width="2.2" points="${simPts}" />
+            <text x="${PL}" y="${H - 5}" class="fill-slate-400 text-[9px]">${curve[0].date}</text>
+            <text x="${W - PR - 55}" y="${H - 5}" class="fill-slate-400 text-[9px]">${curve[curve.length - 1].date}</text>
+          </svg>`;
+      };
+
+      const renderSim = () => {
+        if (!rawData) return;
+        const view = replayForUser(rawData, settings.budget, settings.discount);
+        const s = view.summary;
+
+        // 狀態膠囊與更新時間
+        if (pillEl) {
+          if (rawData.marketAllowNewBuy) {
+            pillEl.className = "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800";
+            pillEl.textContent = "🟢 自動買賣運作中";
+          } else {
+            pillEl.className = "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800";
+            pillEl.textContent = "🛡️ 大盤風控・暫停開新倉";
+          }
+        }
+        if (updatedEl) updatedEl.textContent = `帳本日：${rawData.lastRunDate || "--"}`;
+        if (hintEl) {
+          const slotAmt = Math.round(settings.budget * ((rawData.config?.positionPct) || 0.2));
+          hintEl.firstElementChild.textContent = `單檔配置 20% ≈ ${slotAmt.toLocaleString()} 元｜最多 ${s.maxPositions || 5} 檔｜限買整張 1,000 股｜手續費 ${settings.discount} 折`;
+        }
+        if (statusTextEl) statusTextEl.textContent = rawData.marketStatusText || "";
+
+        // 標亮目前預設金額按鈕
+        document.querySelectorAll(".sim-preset-btn").forEach((btn) => {
+          const active = Number(btn.dataset.simPreset) === Math.round(settings.budget);
+          btn.classList.toggle("border-indigo-500", active);
+          btn.classList.toggle("text-indigo-600", active);
+          btn.classList.toggle("dark:text-indigo-300", active);
+          btn.classList.toggle("bg-indigo-50", active);
+        });
+
+        // 6 KPI
+        const setTxt = (id, txt, cls) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = txt;
+          if (cls) el.className = cls;
+        };
+        setTxt("sim-kpi-equity", fmtMoney(s.totalEquity));
+        setTxt("sim-kpi-return", fmtPct(s.totalReturnPct), `text-sm md:text-base font-extrabold tabular-nums mt-0.5 ${pnlColor(s.totalReturnPct)}`);
+        setTxt("sim-kpi-twii", `同期大盤 ${fmtPct(s.twiiReturnPct)}`);
+        setTxt("sim-kpi-unrealized", fmtSignedMoney(s.unrealizedPnl), `text-sm md:text-base font-extrabold tabular-nums mt-0.5 ${pnlColor(s.unrealizedPnl)}`);
+        setTxt("sim-kpi-realized", fmtSignedMoney(s.realizedPnl), `text-sm md:text-base font-extrabold tabular-nums mt-0.5 ${pnlColor(s.realizedPnl)}`);
+        setTxt("sim-kpi-cash", fmtMoney(s.cash));
+        const wrTxt = s.winRate === null || s.winRate === undefined ? "尚無平倉" : `${Number(s.winRate).toFixed(0)}% (${s.winCount}/${s.closedTrades})`;
+        setTxt("sim-kpi-stats", `${s.positionCount}/${s.maxPositions || 5} 檔 · ${wrTxt}`);
+        setTxt("sim-kpi-mdd", `最大回撤 ${Number(s.maxDrawdownPct || 0).toFixed(2)}%`);
+
+        renderChart(view.equityCurve);
+
+        // 目前模擬持股
+        if (!view.positions.length) {
+          const reasonMsg = rawData.marketAllowNewBuy
+            ? "目前空手等待下一個符合條件（≥ 80 分或 🔄 第二波回後買 ≥ 75 分，且單張金額在配置上限內）的標的。"
+            : (rawData.marketStatusText || "目前大盤低於月線／季線，依風控規則維持空手保護現金，待大盤轉強後自動進場。");
+          posPanel.innerHTML = `<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500 dark:text-slate-400">目前無模擬持股（現金持有 100%）。<br/><span class="text-[11px] mt-1 inline-block">${reasonMsg}</span></div>`;
+        } else {
+          const rows = view.positions.map((p) => {
+            const distStop = p.currentPrice > 0 ? (((p.currentPrice - p.activeStop) / p.currentPrice) * 100).toFixed(1) : "--";
+            const stopBadge = p.trailingActive
+              ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 text-[10px] font-bold">移動停利 ${p.activeStop}</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">停損 ${p.activeStop}</span>`;
+            return `<tr class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+              <td class="py-2 pr-2 font-bold text-slate-900 dark:text-white whitespace-nowrap">${p.sym} ${p.name}<div class="text-[10px] font-normal text-slate-400">${p.entryDate} · ${p.buyReason || ""}</div></td>
+              <td class="py-2 px-2 text-right tabular-nums whitespace-nowrap font-bold">${p.lots} 張<div class="text-[10px] font-normal text-slate-400">${p.shares.toLocaleString()} 股</div></td>
+              <td class="py-2 px-2 text-right tabular-nums whitespace-nowrap">${Number(p.entryPrice).toFixed(2)}</td>
+              <td class="py-2 px-2 text-right tabular-nums whitespace-nowrap font-bold">${Number(p.currentPrice).toFixed(2)}</td>
+              <td class="py-2 px-2 text-right tabular-nums whitespace-nowrap font-extrabold ${pnlColor(p.unrealizedPnl)}">${fmtSignedMoney(p.unrealizedPnl)}<div class="text-[10px]">${fmtPct(p.unrealizedPct)}</div></td>
+              <td class="py-2 pl-2 text-right whitespace-nowrap">${stopBadge}<div class="text-[10px] text-slate-400 tabular-nums mt-0.5">緩衝 ${distStop}%</div></td>
+            </tr>`;
+          }).join("");
+          posPanel.innerHTML = `<table class="w-full text-xs">
+            <thead><tr class="text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+              <th class="text-left py-1.5 pr-2">標的 / 進場訊號</th>
+              <th class="text-right py-1.5 px-2">張數</th>
+              <th class="text-right py-1.5 px-2">買進價</th>
+              <th class="text-right py-1.5 px-2">最新價</th>
+              <th class="text-right py-1.5 px-2">未實現損益</th>
+              <th class="text-right py-1.5 pl-2">防守價</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+        }
+
+        // 自動買賣紀錄
+        if (!view.trades.length) {
+          tradePanel.innerHTML = `<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500 dark:text-slate-400">尚無歷史自動成交紀錄，系統將於每個交易日盤後自動執行並記錄。</div>`;
+        } else {
+          const tRows = [...view.trades].reverse().map((t) => {
+            const isBuy = t.action === "BUY";
+            const actBadge = isBuy
+              ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 font-bold text-[10px]">買進</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">賣出</span>`;
+            const costTxt = `費 $${(t.fee || 0).toLocaleString()}${t.tax ? ` / 稅 $${t.tax.toLocaleString()}` : ""}`;
+            const pnlCell = isBuy
+              ? `<span class="text-slate-400">--</span>`
+              : `<span class="font-extrabold ${pnlColor(t.pnl)}">${fmtSignedMoney(t.pnl)} (${fmtPct(t.pnlPct)})</span>`;
+            return `<tr class="border-b border-slate-100 dark:border-slate-800/80">
+              <td class="py-2 pr-2 tabular-nums text-slate-500 whitespace-nowrap">${t.date}</td>
+              <td class="py-2 px-1.5 whitespace-nowrap">${actBadge}</td>
+              <td class="py-2 px-2 font-bold text-slate-900 dark:text-white whitespace-nowrap">${t.sym} ${t.name}</td>
+              <td class="py-2 px-2 text-right tabular-nums whitespace-nowrap">${t.lots} 張 @${Number(t.price).toFixed(2)}</td>
+              <td class="py-2 px-2 text-right tabular-nums text-[11px] text-slate-500 whitespace-nowrap">${costTxt}</td>
+              <td class="py-2 px-2 text-right tabular-nums whitespace-nowrap">${pnlCell}</td>
+              <td class="py-2 pl-2 text-[11px] text-slate-500 dark:text-slate-400">${t.reason || ""}</td>
+            </tr>`;
+          }).join("");
+          tradePanel.innerHTML = `<table class="w-full text-xs">
+            <thead><tr class="text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+              <th class="text-left py-1.5 pr-2">日期</th>
+              <th class="text-left py-1.5 px-1.5">方向</th>
+              <th class="text-left py-1.5 px-2">標的</th>
+              <th class="text-right py-1.5 px-2">張數 / 價格</th>
+              <th class="text-right py-1.5 px-2">成本稅費</th>
+              <th class="text-right py-1.5 px-2">已實現損益</th>
+              <th class="text-left py-1.5 pl-2">觸發原因</th>
+            </tr></thead>
+            <tbody>${tRows}</tbody>
+          </table>`;
+        }
+      };
+
+      const loadSimPortfolio = async () => {
+        try {
+          const res = await fetch(`./data/sim_portfolio.json?t=${Math.floor(Date.now() / 300000)}`, { cache: "no-store" });
+          if (!res.ok) throw new Error("尚未建立模擬帳本");
+          rawData = await res.json();
+          renderSim();
+        } catch (err) {
+          if (pillEl) pillEl.textContent = "等待首次盤後排程";
+          posPanel.innerHTML = `<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500">尚未載入模擬帳本（data/sim_portfolio.json），請先確認更新檔已上傳至 GitHub 並執行一次 Actions 排程。</div>`;
+        }
+      };
+
+      const onSettingChange = () => {
+        settings.budget = Math.max(100000, Number(budgetEl.value) || 1000000);
+        settings.discount = Math.min(10, Math.max(0.1, Number(discountEl?.value) || 2.8));
+        saveSettings(settings);
+        renderSim();
+      };
+
+      budgetEl.addEventListener("input", onSettingChange);
+      if (discountEl) discountEl.addEventListener("input", onSettingChange);
+      document.querySelectorAll(".sim-preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          budgetEl.value = btn.dataset.simPreset;
+          onSettingChange();
+        });
+      });
+      document.querySelectorAll(".sim-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tab = btn.dataset.simTab;
+          document.querySelectorAll(".sim-tab-btn").forEach((b) => {
+            const active = b.dataset.simTab === tab;
+            b.className = active
+              ? "sim-tab-btn px-3 py-1.5 rounded-lg bg-indigo-600 text-white transition"
+              : "sim-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition";
+          });
+          posPanel.classList.toggle("hidden", tab !== "positions");
+          tradePanel.classList.toggle("hidden", tab !== "trades");
+          rulesPanel.classList.toggle("hidden", tab !== "rules");
+        });
+      });
+      if (reloadBtn) reloadBtn.addEventListener("click", loadSimPortfolio);
+      loadSimPortfolio();
+    })();
+
 
     // ========== 大仁哥正2 再平衡燈號控制器（v18.94：支援每檔獨立儲存＋庫存成本價損益＋現金自動扣成本） ==========
     (function initDarenRebalance() {

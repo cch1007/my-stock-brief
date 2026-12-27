@@ -24,14 +24,17 @@ jobs:
       - name: Run full-market breakout scan (TWSE + TPEx)
         run: node scripts/scan_all_breakout.mjs
 
-      - name: Commit and push updated data/breakout_all.json
+      - name: Run breakout auto-simulation trader (1,000-share lots)
+        run: node scripts/sim_breakout_trader.mjs
+
+      - name: Commit and push updated data/breakout_all.json and data/sim_portfolio.json
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet data/breakout_all.json 2>/dev/null && [ -z "$(git status --porcelain data/breakout_all.json)" ]; then
-            echo "No changes in data/breakout_all.json"
+          if git diff --quiet data/breakout_all.json data/sim_portfolio.json 2>/dev/null && [ -z "$(git status --porcelain data/breakout_all.json data/sim_portfolio.json)" ]; then
+            echo "No changes in breakout or sim_portfolio data"
             exit 0
           fi
-          git add data/breakout_all.json
-          git commit -m "chore: update full-market breakout scan ($(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M'))"
+          git add data/breakout_all.json data/sim_portfolio.json
+          git commit -m "chore: update breakout scan & auto sim portfolio ($(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M'))"
           git push

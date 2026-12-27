@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.02</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.03</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -390,6 +390,7 @@
           </div>
           <div id="sim-equity-chart" class="w-full overflow-hidden"></div>
         </div>
+        <div id="sim-quant-bar" class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/50 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300 tabular-nums"></div>
 
         <!-- 分頁切換：目前持股 / 自動買賣紀錄 / 策略規則 -->
         <div class="flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2 text-xs font-bold">
@@ -405,7 +406,8 @@
           <div><strong class="text-slate-900 dark:text-white">台股實戰雙段排程：</strong>T 日盤後（15:30 / 20:30）由 GitHub Actions 產出明日候選買單（空位 ＋ 3 檔備取）；T+1 日 <strong>09:05</strong> 由 Home Assistant Green 抓 TWSE/TPEx MIS <strong>最佳委賣一檔價（Ask 1）</strong>實價進場，09:06–13:30 每 2 分鐘以<strong>最佳委買一檔價（Bid 1）</strong>盤中靜默防守出場。</div>
           <div><strong class="text-slate-900 dark:text-white">開盤防追高與撮合濾網：</strong>大盤站上月線與季線（<code>^TWII &gt; MA20 &amp; MA60</code>）、無 ⚠ 警示燈，評分 <strong>≥ 80 分</strong> 或 <strong>🔄 第二波回後買（≥ 75 分）</strong>；隔日開盤若<strong>漲停鎖死買不到</strong>、<strong>跳空 &gt; +4% 不追高</strong>、或<strong>重挫 &lt; -5% / 破防守價</strong>皆自動跳過並遞補備取。</div>
           <div><strong class="text-slate-900 dark:text-white">整張資金與 T+1 規則：</strong>最多同時持有 <strong>5 檔</strong>，每檔配置 <strong>20%</strong>，嚴格限買<strong>整張（1,000 股）</strong>（單張 25% 容錯）；符合台股波段非當沖實務，當日新買進之持股最快於 <strong>T+1 次交易日</strong>起才納入賣出防守，遇<strong>跌停鎖死</strong>則不假成交、持續待打開後出場。</div>
-          <div><strong class="text-slate-900 dark:text-white">停損與移動停利：</strong>盤中跌破防守價 <code>stopLoss</code>（相對進場價 -3%～-7%）自動停損；波段獲利達 <strong>+10%</strong> 啟動移動停利，自最高價回落 <strong>-8%</strong> 自動獲利了結。</div>
+          <div><strong class="text-slate-900 dark:text-white">動態防護與時間停損：</strong>盤中跌破防守價 <code>stopLoss</code>（-3%～-7%）停損；獲利達 <strong>+10%</strong> 啟動移動停利（多頭回落 <strong>-8%</strong>，大盤跌破月線自動收緊至 <strong>-5%</strong>）；持有滿 <strong>10 交易日</strong>且報酬仍 <strong>&lt; +3%</strong> 自動換股釋放資金；單一產業最多 <strong>2 檔</strong>。</div>
+          <div><strong class="text-slate-900 dark:text-white">除權息防誤殺與 MFE/MAE 健檢：</strong>自動串接證交所／櫃買除權息預告，除息日等額下調防守價並將現金股利入帳；每筆交易同步追蹤持有期間最大浮盈（<strong>MFE</strong>）與最大回撤（<strong>MAE</strong>）供參數健檢。</div>
           <div><strong class="text-slate-900 dark:text-white">交易成本：</strong>買賣皆計入台股公定手續費 0.1425% × 自訂折數（最低 20 元），賣出計入 0.3% 證交稅。</div>
         </div>
       </section>
@@ -6885,7 +6887,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.02',
+          version: 'v19.03',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7683,7 +7685,7 @@
       loadFullMarketSnapshot(true);
     })();
 
-    // ========== 起漲點自動模擬買賣倉控制器（v19.02：每日盤後自動執行＋前端自訂金額整張重算） ==========
+    // ========== 起漲點自動模擬買賣倉控制器（v19.03：每日盤後自動執行＋前端自訂金額整張重算） ==========
     (function initBreakoutSim() {
       const STORAGE_KEY = "breakout_sim_settings_v1";
       const budgetEl = document.getElementById("sim-budget-input");
@@ -7963,6 +7965,14 @@
         setTxt("sim-kpi-mdd", `最大回撤 ${Number(s.maxDrawdownPct || 0).toFixed(2)}%`);
 
         renderChart(view.equityCurve);
+        const qBar = document.getElementById("sim-quant-bar");
+        if (qBar) {
+          const mfeTxt = s.avgMfePct != null ? `+${Number(s.avgMfePct).toFixed(1)}%` : "--";
+          const maeTxt = s.avgMaePct != null ? `${Number(s.avgMaePct).toFixed(1)}%` : "--";
+          const divTxt = fmtMoney(s.totalDividends || 0);
+          const trailTxt = `-${s.activeTrailDropPct || (rawData.marketBull20 === false ? 5 : 8)}%${rawData.marketBull20 === false ? "（破月線收緊）" : ""}`;
+          qBar.innerHTML = `<span>📊 <strong>交易健檢</strong>：平均最大浮盈 MFE <strong class="text-rose-600 dark:text-rose-400">${mfeTxt}</strong>｜平均最大回撤 MAE <strong class="text-emerald-600 dark:text-emerald-400">${maeTxt}</strong></span><span>💰 累積除息 <strong>${divTxt}</strong>｜移動停利 <strong>${trailTxt}</strong>｜單產業上限 <strong>2 檔</strong>｜時間停損 <strong>10 日 &lt;3%</strong></span>`;
+        }
 
         // 次交易日 09:05 排隊候選名單
         const pendingBar = document.getElementById("sim-pending-bar");
@@ -7994,7 +8004,7 @@
               ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 text-[10px] font-bold">移動停利 ${p.activeStop}</span>`
               : `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">停損 ${p.activeStop}</span>`;
             return `<tr class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-              <td class="py-2 pr-2 font-bold text-slate-900 dark:text-white whitespace-nowrap">${p.sym} ${p.name}<div class="text-[10px] font-normal text-slate-400">${p.entryDate} · ${p.buyReason || ""}</div></td>
+              <td class="py-2 pr-2 font-bold text-slate-900 dark:text-white whitespace-nowrap">${p.sym} ${p.name} ${p.industry ? `<span class="text-[10px] font-normal px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">${p.industry}</span>` : ""}<div class="text-[10px] font-normal text-slate-400">${p.entryDate}（持有 ${p.holdDays || 0} 日）· MFE ${p.mfePct != null ? `+${p.mfePct}%` : "--"} / MAE ${p.maePct != null ? `${p.maePct}%` : "--"}</div></td>
               <td class="py-2 px-2 text-right tabular-nums whitespace-nowrap font-bold">${p.lots} 張<div class="text-[10px] font-normal text-slate-400">${p.shares.toLocaleString()} 股</div></td>
               <td class="py-2 px-2 text-right tabular-nums whitespace-nowrap">${Number(p.entryPrice).toFixed(2)}</td>
               <td class="py-2 px-2 text-right tabular-nums whitespace-nowrap font-bold">${Number(p.currentPrice).toFixed(2)}</td>
@@ -8021,13 +8031,19 @@
         } else {
           const tRows = [...view.trades].reverse().map((t) => {
             const isBuy = t.action === "BUY";
-            const actBadge = isBuy
-              ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 font-bold text-[10px]">買進</span>`
-              : `<span class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">賣出</span>`;
-            const costTxt = `費 $${(t.fee || 0).toLocaleString()}${t.tax ? ` / 稅 $${t.tax.toLocaleString()}` : ""}`;
+            const isDiv = t.action === "DIVIDEND";
+            const actBadge = isDiv
+              ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 font-bold text-[10px]">除息</span>`
+              : isBuy
+                ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 font-bold text-[10px]">買進</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">賣出</span>`;
+            const costTxt = isDiv ? "現金股利入帳" : `費 $${(t.fee || 0).toLocaleString()}${t.tax ? ` / 稅 $${t.tax.toLocaleString()}` : ""}`;
+            const mfeTag = (!isBuy && !isDiv && t.mfePct != null) ? `<div class="text-[10px] text-slate-400">MFE +${t.mfePct}% / MAE ${t.maePct ?? 0}%</div>` : "";
             const pnlCell = isBuy
               ? `<span class="text-slate-400">--</span>`
-              : `<span class="font-extrabold ${pnlColor(t.pnl)}">${fmtSignedMoney(t.pnl)} (${fmtPct(t.pnlPct)})</span>`;
+              : isDiv
+                ? `<span class="font-extrabold text-rose-600 dark:text-rose-400">${fmtSignedMoney(t.netAmount)}</span>`
+                : `<span class="font-extrabold ${pnlColor(t.pnl)}">${fmtSignedMoney(t.pnl)} (${fmtPct(t.pnlPct)})</span>${mfeTag}`;
             return `<tr class="border-b border-slate-100 dark:border-slate-800/80">
               <td class="py-2 pr-2 tabular-nums text-slate-500 whitespace-nowrap">${t.date}</td>
               <td class="py-2 px-1.5 whitespace-nowrap">${actBadge}</td>

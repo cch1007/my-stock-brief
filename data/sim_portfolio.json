@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "version": "sim-v2.0",
+  "version": "sim-v2.1",
   "createdDate": "2026-12-26",
   "lastRunDate": "2026-12-26",
-  "updated": "2026-12-27T23:08:34.965Z",
+  "updated": "2026-12-27T23:29:27.495Z",
   "baseTwii": 38040.02,
   "config": {
     "baseCapital": 1000000,
@@ -21,11 +21,15 @@
     "minStopPct": 0.03,
     "trailTriggerPct": 0.1,
     "trailDropPct": 0.08,
+    "bearTrailDropPct": 0.05,
     "entryMode": "next_open_0905",
     "maxGapUpPct": 0.04,
     "maxGapDownPct": -0.05,
     "backupSlots": 3,
-    "tPlusOneSellOnly": true
+    "tPlusOneSellOnly": true,
+    "timeStopDays": 10,
+    "timeStopMinReturnPct": 3,
+    "maxPerIndustry": 2
   },
   "cash": 1000000,
   "positions": [],
@@ -50,6 +54,7 @@
     "totalReturnPct": 0,
     "realizedPnl": 0,
     "unrealizedPnl": 0,
+    "totalDividends": 0,
     "positionCount": 0,
     "maxPositions": 5,
     "pendingBuyCount": 0,
@@ -58,10 +63,14 @@
     "lossCount": 0,
     "winRate": null,
     "profitFactor": null,
+    "avgMfePct": null,
+    "avgMaePct": null,
+    "activeTrailDropPct": 5,
     "maxDrawdownPct": 0,
     "twiiReturnPct": 0
   },
   "marketAllowNewBuy": false,
-  "marketStatusText": "大盤（38,040.02）低於月線／季線｜風控暫停開新倉（既有持股照紀律防守）",
-  "pendingBuys": []
+  "marketStatusText": "大盤（38,040.02）低於月／季線｜暫停開新倉，既有持股移動停利自動收緊至 -5%",
+  "pendingBuys": [],
+  "marketBull20": false
 }

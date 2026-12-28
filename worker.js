@@ -3474,10 +3474,8 @@ async function _handleGet(request, env, ctx) {
       return _jsonResponse({ ok: false, error: "invalid_symbol", message: "請輸入正確的台股代碼（例如 2330、3017、00663L）" }, 400);
     }
     const cacheKey = `v499_valuation_${rawSym}`;
-    if (!bypassCache) {
-      const hit = await _edgeCacheGet(cacheKey);
-      if (hit) return _jsonResponse(hit);
-    }
+    const hit = await _edgeCacheGet(cacheKey, bypassCache);
+    if (hit) return _jsonResponse(hit);
 
     const r2 = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
     const fmtRocDate = (s) => {
@@ -3492,9 +3490,9 @@ async function _handleGet(request, env, ctx) {
     for (const sfx of [".TW", ".TWO"]) {
       try {
         const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(rawSym + sfx)}?range=2y&interval=1d`;
-        const yr = await _fetchWithTimeout(yUrl, { headers: BASE_HEADERS }, 9000);
-        if (yr.ok) {
-          const yj = await yr.json();
+        const yr = await _fetchSafe(yUrl, { headers: BASE_HEADERS }, 9000);
+        if (yr.ok && yr.text) {
+          const yj = JSON.parse(yr.text);
           const res0 = yj?.chart?.result?.[0];
           const closes = (res0?.indicators?.quote?.[0]?.close || []).filter((x) => typeof x === "number" && x > 0);
           if (closes.length >= 30) {
@@ -3527,16 +3525,18 @@ async function _handleGet(request, env, ctx) {
     // 2. Fetch official TWSE/TPEx PE/PB table (6h edge cache)
     const fetchFundMap = async () => {
       const fk = "v499_tw_pepb_map";
-      const cached = await _edgeCacheGet(fk);
-      if (cached) return cached;
+      const cached = await _edgeCacheGet(fk, false);
+      if (cached) {
+        try { return JSON.parse(cached); } catch (_) {}
+      }
       const map = {};
       try {
         const [rTwse, rTpex] = await Promise.all([
-          _fetchWithTimeout("https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL", { headers: BASE_HEADERS }, 10000),
-          _fetchWithTimeout("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis", { headers: BASE_HEADERS }, 10000),
+          _fetchSafe("https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL", { headers: BASE_HEADERS }, 10000),
+          _fetchSafe("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis", { headers: BASE_HEADERS }, 10000),
         ]);
-        if (rTwse.ok) {
-          const arr = await rTwse.json();
+        if (rTwse.ok && rTwse.text) {
+          const arr = JSON.parse(rTwse.text);
           for (const x of Array.isArray(arr) ? arr : []) {
             const c = String(x.Code || "").trim();
             if (!c) continue;
@@ -3550,8 +3550,8 @@ async function _handleGet(request, env, ctx) {
             };
           }
         }
-        if (rTpex.ok) {
-          const arr = await rTpex.json();
+        if (rTpex.ok && rTpex.text) {
+          const arr = JSON.parse(rTpex.text);
           for (const x of Array.isArray(arr) ? arr : []) {
             const c = String(x.SecuritiesCompanyCode || "").trim();
             if (!c || map[c]) continue;
@@ -3567,7 +3567,7 @@ async function _handleGet(request, env, ctx) {
         }
       } catch (_) {}
       if (Object.keys(map).length > 500) {
-        await _edgeCachePut(fk, map, 21600, ctx);
+        _edgeCachePut(fk, JSON.stringify(map), 21600, ctx);
       }
       return map;
     };
@@ -3727,7 +3727,7 @@ async function _handleGet(request, env, ctx) {
       chartSeries,
     };
 
-    await _edgeCachePut(cacheKey, payload, 600, ctx);
+    _edgeCachePut(cacheKey, JSON.stringify(payload), 600, ctx);
     return _jsonResponse(payload);
   }
 

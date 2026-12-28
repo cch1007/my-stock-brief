@@ -1,0 +1,41 @@
+name: Daily Tech Industry Trend & US-TW Supply Chain Radar
+
+on:
+  schedule:
+    - cron: "15 0 * * 1-6"
+    - cron: "30 6 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tech-trends:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Fetch tech industry trends & US-TW linkage
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/fetch_tech_trends.mjs
+
+      - name: Commit and push updated tech trends JSON
+        env:
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+        run: |
+          if git diff --quiet data/tech_trends.json data/tech_trends_ha.json 2>/dev/null && [ -z "$(git status --porcelain data/tech_trends.json data/tech_trends_ha.json)" ]; then
+            exit 0
+          fi
+          git add data/tech_trends.json data/tech_trends_ha.json
+          git commit -m "chore(tech): update tech trend radar ($(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M'))"
+          git push

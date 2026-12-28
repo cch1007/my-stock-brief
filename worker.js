@@ -4766,8 +4766,10 @@ async function _handleGet(request, env, ctx) {
     return _jsonResponse(sigRes);
   }
 
-  // Mode: warm_targets (v4.64) -> 供 HA 每日 21:00 預載：自選股(日/週/月K) + 台股前150熱門股(日K) + 全市場ETF詳情
+  // Mode: warm_targets (v4.64 / v4.99.1 強制 syncKey 驗證) -> 供 HA 每日 21:00 預載：自選股(日/週/月K) + 台股前150熱門股(日K) + 全市場ETF詳情
   if (mode === "warm_targets") {
+    const authW = await _verifyOrInitSyncKey(env, params.get("syncKey") || request.headers.get("X-Sync-Key"));
+    if (!authW.ok) return _jsonResponse({ ok: false, error: authW.error }, 401);
     const stocks = [];
     const seenStk = new Set();
     try {

@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.09</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.10</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -515,7 +515,7 @@
           </div>
         </div>
 
-        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.09） -->
+        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.10） -->
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
           <div class="flex flex-wrap items-center gap-1 text-[11px] font-bold">
             <button type="button" data-iv-sym="^TWII" class="iv-sym-btn px-2 py-1 rounded-md bg-fuchsia-600 text-white transition">加權指數</button>
@@ -547,8 +547,8 @@
             </div>
             <span id="iv-chart-caption" class="font-bold text-fuchsia-700 dark:text-fuchsia-300">目前套用：短線 (1～2 週) 估值延伸帶</span>
           </div>
-          <div id="iv-chart-wrap" class="w-full overflow-x-auto"></div>
           <div id="iv-wave-box" class="hidden rounded-lg bg-cyan-50/70 dark:bg-cyan-950/30 border border-cyan-200/70 dark:border-cyan-900/50 px-2.5 py-2 text-[11px] text-slate-700 dark:text-slate-200"></div>
+          <div id="iv-chart-wrap" class="w-full overflow-x-auto"></div>
         </div>
 
         <!-- 短・中・長未來估值三卡 -->
@@ -7033,7 +7033,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.09',
+          version: 'v19.10',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -8429,7 +8429,7 @@
         if (d.indexValuation) renderIndexValuation(d.indexValuation);
       };
 
-      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.09） ---
+      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.10） ---
       let __ivIndexData = null;
       let __ivData = null;
       let __ivMode = "short";
@@ -8479,11 +8479,12 @@
         const series = __ivData.chartSeries;
         const h = __ivData.horizons || {};
         const f = __ivData.fundamental || {};
-        const W = 760, H = 265, padL = 12, padR = 84, padT = 16, padB = 24;
+        const W = 760, H = 275, padL = 12, padR = 96, padT = 16, padB = 24;
         const n = series.length;
-        const isRiver = (__ivMode === "pe" || __ivMode === "pb");
+        const isTwiiWave = (__ivCurrentSym === "^TWII" && __ivWaveOn && n >= 10);
+        const isRiver = (!isTwiiWave && (__ivMode === "pe" || __ivMode === "pb"));
         const plotW = W - padL - padR;
-        const histW = isRiver ? plotW : plotW * 0.78;
+        const histW = isRiver ? plotW : plotW * 0.76;
         const projX0 = padL + histW;
         const projX1 = W - padR;
 
@@ -8491,15 +8492,59 @@
         series.forEach((p) => { ys.push(p.h, p.l, p.bbU, p.bbL, p.ma240); });
         let overlay = null;
         let riverLines = [];
+        let waveCtx = null;
+
+        if (isTwiiWave) {
+          const calcZigZag = (arr, pct) => {
+            const pv = [];
+            let trend = 0, hiI = 0, loI = 0;
+            for (let i = 0; i < arr.length; i++) {
+              const b = arr[i];
+              if (trend === 0) {
+                if (b.h >= arr[loI].l * (1 + pct)) { pv.push({ t: "L", i: loI, v: arr[loI].l, d: arr[loI].d }); trend = 1; hiI = i; }
+                else if (b.l <= arr[hiI].h * (1 - pct)) { pv.push({ t: "H", i: hiI, v: arr[hiI].h, d: arr[hiI].d }); trend = -1; loI = i; }
+                else { if (b.h > arr[hiI].h) hiI = i; if (b.l < arr[loI].l) loI = i; }
+              } else if (trend === 1) {
+                if (b.h >= arr[hiI].h) hiI = i;
+                else if (b.l <= arr[hiI].h * (1 - pct)) { pv.push({ t: "H", i: hiI, v: arr[hiI].h, d: arr[hiI].d }); trend = -1; loI = i; }
+              } else {
+                if (b.l <= arr[loI].l) loI = i;
+                else if (b.h >= arr[loI].l * (1 + pct)) { pv.push({ t: "L", i: loI, v: arr[loI].l, d: arr[loI].d }); trend = 1; hiI = i; }
+              }
+            }
+            if (trend === 1) pv.push({ t: "H", i: hiI, v: arr[hiI].h, d: arr[hiI].d });
+            else if (trend === -1) pv.push({ t: "L", i: loI, v: arr[loI].l, d: arr[loI].d });
+            return pv;
+          };
+          let pivots = calcZigZag(series, 0.045);
+          if (pivots.length < 3) pivots = calcZigZag(series, 0.03);
+          const hi90 = Math.max(...series.map((b) => b.h));
+          const lo90 = Math.min(...series.map((b) => b.l));
+          const span = Math.max(1, hi90 - lo90);
+          const f382 = lo90 + span * 0.382;
+          const f500 = lo90 + span * 0.500;
+          const f618 = lo90 + span * 0.618;
+          const ext1382 = lo90 + span * 1.382;
+          // Recent rebound high (B-wave peak) after lo90, fallback to last high or f382
+          let loIdx = 0;
+          series.forEach((b, idx) => { if (b.l === lo90) loIdx = idx; });
+          const afterLo = series.slice(loIdx);
+          const bHi = afterLo.length > 1 ? Math.max(...afterLo.map((b) => b.h)) : series[n - 1].h;
+          const cWave0618 = Math.max(1000, bHi - span * 0.618);
+          const cWave100 = Math.max(1000, bHi - span * 1.000);
+          waveCtx = { pivots, hi90, lo90, span, f382, f500, f618, ext1382, bHi, cWave0618, cWave100 };
+          ys.push(hi90, lo90, cWave0618);
+          if (cap) cap.textContent = "目前套用：🌊 大盤波浪雙向路徑（🔴 向上反彈／第5浪 vs 🟢 破底 C 浪測幅）";
+        }
 
         const bc = __ivData.brokerConsensus || null;
         const bcVal = bc ? (bc.median || bc.highMedian || null) : null;
-        if (!isRiver && h[__ivMode]) {
+        if (!isTwiiWave && !isRiver && h[__ivMode]) {
           overlay = h[__ivMode];
           ys.push(overlay.bear, overlay.mid, overlay.bull);
           if (__ivMode === "long" && bcVal) ys.push(bcVal);
           if (cap) cap.textContent = `目前套用：${overlay.label} 估值延伸帶（${overlay.method}）${__ivMode === "long" && bcVal ? " ＋ 券商中位數參考線" : ""}`;
-        } else if (__ivMode === "pe") {
+        } else if (!isTwiiWave && __ivMode === "pe") {
           riverLines = getPeLevels(f);
           if (riverLines.length) {
             riverLines.forEach((l) => ys.push(l[1]));
@@ -8507,7 +8552,7 @@
           } else if (cap) {
             cap.textContent = "此標的為 ETF 或當期無官方本益比，請切換短／中／長線技術估值帶";
           }
-        } else if (__ivMode === "pb") {
+        } else if (!isTwiiWave && __ivMode === "pb") {
           riverLines = getPbLevels(f);
           if (riverLines.length) {
             riverLines.forEach((l) => ys.push(l[1]));
@@ -8581,40 +8626,8 @@
 
         let waveSvg = "";
         const waveBox = document.getElementById("iv-wave-box");
-        const isTwii = (__ivCurrentSym === "^TWII");
-        if (isTwii && __ivWaveOn && n >= 10) {
-          const calcZigZag = (arr, pct) => {
-            const pv = [];
-            let trend = 0, hiI = 0, loI = 0;
-            for (let i = 0; i < arr.length; i++) {
-              const b = arr[i];
-              if (trend === 0) {
-                if (b.h >= arr[loI].l * (1 + pct)) { pv.push({ t: "L", i: loI, v: arr[loI].l, d: arr[loI].d }); trend = 1; hiI = i; }
-                else if (b.l <= arr[hiI].h * (1 - pct)) { pv.push({ t: "H", i: hiI, v: arr[hiI].h, d: arr[hiI].d }); trend = -1; loI = i; }
-                else { if (b.h > arr[hiI].h) hiI = i; if (b.l < arr[loI].l) loI = i; }
-              } else if (trend === 1) {
-                if (b.h >= arr[hiI].h) hiI = i;
-                else if (b.l <= arr[hiI].h * (1 - pct)) { pv.push({ t: "H", i: hiI, v: arr[hiI].h, d: arr[hiI].d }); trend = -1; loI = i; }
-              } else {
-                if (b.l <= arr[loI].l) loI = i;
-                else if (b.h >= arr[loI].l * (1 + pct)) { pv.push({ t: "L", i: loI, v: arr[loI].l, d: arr[loI].d }); trend = 1; hiI = i; }
-              }
-            }
-            if (trend === 1) pv.push({ t: "H", i: hiI, v: arr[hiI].h, d: arr[hiI].d });
-            else if (trend === -1) pv.push({ t: "L", i: loI, v: arr[loI].l, d: arr[loI].d });
-            return pv;
-          };
-          let pivots = calcZigZag(series, 0.045);
-          if (pivots.length < 3) pivots = calcZigZag(series, 0.03);
-          const hi90 = Math.max(...series.map((b) => b.h));
-          const lo90 = Math.min(...series.map((b) => b.l));
-          const span = Math.max(1, hi90 - lo90);
-          const f382 = lo90 + span * 0.382;
-          const f500 = lo90 + span * 0.500;
-          const f618 = lo90 + span * 0.618;
-          const ext100 = lo90 + span * 1.000;
-          const ext1618 = lo90 + span * 1.618;
-
+        if (isTwiiWave && waveCtx) {
+          const { pivots, hi90, lo90, f382, f500, f618, ext1382, bHi, cWave0618, cWave100 } = waveCtx;
           if (pivots.length >= 2) {
             const zzPath = pivots.map((p, idx) => `${idx === 0 ? "M" : "L"}${xOf(p.i).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(" ");
             waveSvg += `<path d="${zzPath}" fill="none" stroke="#06b6d4" stroke-width="1.8" stroke-linejoin="round" />`;
@@ -8630,18 +8643,42 @@
           }
           [[ "0.618", f618 ], [ "0.500", f500 ], [ "0.382", f382 ]].forEach(([lbl, val]) => {
             const y = yOf(val);
-            waveSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${projX0.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#06b6d4" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />`
+            waveSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${projX0.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#06b6d4" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="3,3" />`
                      + `<text x="${padL + 3}" y="${(y - 2).toFixed(1)}" font-size="8.5" font-weight="700" fill="#0891b2">Fib ${lbl}: ${fmtPx(val)}</text>`;
           });
+
+          // Right-side Dual Wave Future Projection Paths (🔴 Upside Wave-5 vs 🟢 Downside C-Wave)
+          const lastC = series[n - 1].c;
+          const yLast = yOf(lastC);
+          const xMid = projX0 + (projX1 - projX0) * 0.48;
+          const yHi = yOf(hi90), yF618 = yOf(f618), yLo = yOf(lo90), yC0618 = yOf(cWave0618);
+          waveSvg += `<line x1="${projX0.toFixed(1)}" y1="${padT}" x2="${projX0.toFixed(1)}" y2="${H - padB}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />`;
+          // Bullish wave fan (red)
+          waveSvg += `<polygon points="${projX0.toFixed(1)},${yLast.toFixed(1)} ${projX1.toFixed(1)},${yHi.toFixed(1)} ${projX1.toFixed(1)},${yF618.toFixed(1)}" fill="#e11d48" fill-opacity="0.11" />`;
+          waveSvg += `<path d="M${projX0.toFixed(1)},${yLast.toFixed(1)} L${xMid.toFixed(1)},${yF618.toFixed(1)} L${projX1.toFixed(1)},${yHi.toFixed(1)}" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="5,3" />`;
+          waveSvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yF618.toFixed(1)}" stroke="#f43f5e" stroke-width="1.2" stroke-dasharray="3,3" />`;
+          // Bearish C-wave fan (green)
+          waveSvg += `<polygon points="${projX0.toFixed(1)},${yLast.toFixed(1)} ${projX1.toFixed(1)},${yLo.toFixed(1)} ${projX1.toFixed(1)},${yC0618.toFixed(1)}" fill="#10b981" fill-opacity="0.12" />`;
+          waveSvg += `<path d="M${projX0.toFixed(1)},${yLast.toFixed(1)} L${xMid.toFixed(1)},${yLo.toFixed(1)} L${projX1.toFixed(1)},${yC0618.toFixed(1)}" fill="none" stroke="#10b981" stroke-width="1.8" stroke-dasharray="5,3" />`;
+          waveSvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yLo.toFixed(1)}" stroke="#059669" stroke-width="1.2" stroke-dasharray="3,3" />`;
+          // Right labels
+          waveSvg += `<text x="${projX1 + 4}" y="${(yHi + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#e11d48">前高 ${fmtPx(hi90)}</text>`;
+          waveSvg += `<text x="${projX1 + 4}" y="${(yF618 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#f43f5e">強壓 ${fmtPx(f618)}</text>`;
+          waveSvg += `<text x="${projX1 + 4}" y="${(yLo + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#059669">防守底 ${fmtPx(lo90)}</text>`;
+          waveSvg += `<text x="${projX1 + 4}" y="${(yC0618 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#10b981">C浪 ${fmtPx(cWave0618)}</text>`;
+
           if (waveBox) {
+            const pDiff = (v) => { const p = ((v - lastC) / lastC) * 100; return `${p >= 0 ? "+" : ""}${p.toFixed(1)}%`; };
             waveBox.classList.remove("hidden");
-            waveBox.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <span class="font-bold text-cyan-800 dark:text-cyan-300">🌊 大盤波浪轉折參考（近90日 ZigZag ${pivots.length} 轉折）</span>
-              <span class="tabular-nums">波段高 <strong class="text-rose-600 dark:text-rose-400">${fmtPx(hi90)}</strong> ｜ 關鍵防守底 <strong class="text-emerald-600 dark:text-emerald-400">${fmtPx(lo90)}</strong></span>
-            </div>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[10.5px] tabular-nums text-slate-600 dark:text-slate-300">
-              <span>黃金分割修復：<strong>0.382</strong> ${fmtPx(f382)} ／ <strong>0.500</strong> ${fmtPx(f500)} ／ <strong>0.618</strong> ${fmtPx(f618)}</span>
-              <span>波浪延伸測幅：<strong>1.0x</strong> ${fmtPx(ext100)} ／ <strong>1.618x</strong> ${fmtPx(ext1618)}</span>
+            waveBox.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] tabular-nums">
+              <div class="rounded-md bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900/50 px-2.5 py-1.5">
+                <div class="font-bold text-rose-700 dark:text-rose-300">🔴 向上推演（守住 ${fmtPx(lo90)} 走反彈／第 5 浪）</div>
+                <div class="text-slate-700 dark:text-slate-200 mt-0.5">0.382 <strong>${fmtPx(f382)}</strong> → 0.618 <strong>${fmtPx(f618)}</strong> → 前高 <strong class="text-rose-600 dark:text-rose-400">${fmtPx(hi90)}</strong> (${pDiff(hi90)}) → 1.382x <strong>${fmtPx(ext1382)}</strong></div>
+              </div>
+              <div class="rounded-md bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 px-2.5 py-1.5">
+                <div class="font-bold text-emerald-700 dark:text-emerald-300">🟢 向下警示（若有效跌破 ${fmtPx(lo90)} 轉大 C 浪）</div>
+                <div class="text-slate-700 dark:text-slate-200 mt-0.5">防守底 <strong>${fmtPx(lo90)}</strong> (${pDiff(lo90)}) → C浪 0.618x <strong class="text-emerald-600 dark:text-emerald-400">${fmtPx(cWave0618)}</strong> (${pDiff(cWave0618)}) → 等幅 C 浪 <strong>${fmtPx(cWave100)}</strong></div>
+              </div>
             </div>`;
           }
         } else if (waveBox) {

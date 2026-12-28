@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.05</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.06</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -511,6 +511,24 @@
             <button type="button" data-iv-mode="long" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">長線 6-12月</button>
             <button type="button" data-iv-mode="pe" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">PE 河流線</button>
             <button type="button" data-iv-mode="pb" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">PB 河流線</button>
+          </div>
+        </div>
+
+        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.06） -->
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+          <div class="flex flex-wrap items-center gap-1 text-[11px] font-bold">
+            <button type="button" data-iv-sym="^TWII" class="iv-sym-btn px-2 py-1 rounded-md bg-fuchsia-600 text-white transition">加權指數</button>
+            <button type="button" data-iv-sym="2330" class="iv-sym-btn px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-fuchsia-400 transition">2330</button>
+            <button type="button" data-iv-sym="2317" class="iv-sym-btn px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-fuchsia-400 transition">2317</button>
+            <button type="button" data-iv-sym="2382" class="iv-sym-btn px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-fuchsia-400 transition">2382</button>
+            <button type="button" data-iv-sym="2454" class="iv-sym-btn px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-fuchsia-400 transition">2454</button>
+            <button type="button" data-iv-sym="3017" class="iv-sym-btn px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-fuchsia-400 transition">3017</button>
+            <button type="button" data-iv-sym="00631L" class="iv-sym-btn px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-fuchsia-400 transition">00631L</button>
+            <button type="button" data-iv-sym="00663L" class="iv-sym-btn px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-fuchsia-400 transition">00663L</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="iv-sym-input" type="text" maxlength="8" placeholder="輸入代碼如 2330 / 8299 / 0050" class="w-40 md:w-48 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1 text-xs outline-none focus:border-fuchsia-500 uppercase" />
+            <button id="iv-sym-go" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-fuchsia-600 hover:bg-fuchsia-700 text-white transition whitespace-nowrap">查詢估值</button>
           </div>
         </div>
 
@@ -7013,7 +7031,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.05',
+          version: 'v19.06',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -8274,9 +8292,18 @@
           const m = (el.textContent || "").trim().match(/^(\d{4})$/);
           if (!m) return;
           const info = sigMap[m[1]];
-          if (!info) return;
-          if (info.sectorScore < 60 && !info.catalyst) return;
           el.dataset.ttDecorated = "1";
+          const jumpBtn = document.createElement("button");
+          jumpBtn.type = "button";
+          jumpBtn.className = "ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-fuchsia-50 dark:bg-fuchsia-950/60 text-fuchsia-700 dark:text-fuchsia-300 hover:bg-fuchsia-100 dark:hover:bg-fuchsia-900/70 transition";
+          jumpBtn.textContent = "估值";
+          jumpBtn.title = `一鍵查看 ${m[1]} 短中長雙軌估值與技術線型`;
+          jumpBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            if (typeof window.openValuationForSymbol === "function") window.openValuationForSymbol(m[1]);
+          });
+          el.appendChild(jumpBtn);
+          if (!info || (info.sectorScore < 60 && !info.catalyst)) return;
           const tag = document.createElement("span");
           const isBear = info.sentiment === "bearish";
           tag.className = isBear
@@ -8400,9 +8427,46 @@
         if (d.indexValuation) renderIndexValuation(d.indexValuation);
       };
 
-      // --- 三維共振｜短中長未來指數估值 × 技術線型 SVG 渲染 ---
+      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.06） ---
+      let __ivIndexData = null;
       let __ivData = null;
       let __ivMode = "short";
+      let __ivCurrentSym = "^TWII";
+
+      const fmtPx = (v) => {
+        if (v === null || v === undefined || Number.isNaN(Number(v))) return "-";
+        const n = Number(v);
+        if (Math.abs(n) >= 1000) return Math.round(n).toLocaleString();
+        return n.toLocaleString(undefined, { minimumFractionDigits: n < 100 ? 2 : 1, maximumFractionDigits: 2 });
+      };
+
+      const getPeLevels = (f) => {
+        if (!f || !f.peBands) return [];
+        if (Array.isArray(f.peBands.levels)) {
+          const cols = ["#10b981", "#c026d3", "#f59e0b", "#e11d48"];
+          return f.peBands.levels.map((x, idx) => [x.label, x.val, cols[idx] || "#c026d3"]).reverse();
+        }
+        return [
+          ["PE 22x", f.peBands.pe22, "#e11d48"],
+          ["PE 20x", f.peBands.pe20, "#f59e0b"],
+          ["PE 18x", f.peBands.pe18, "#c026d3"],
+          ["PE 15x", f.peBands.pe15, "#10b981"],
+        ];
+      };
+
+      const getPbLevels = (f) => {
+        if (!f || !f.pbBands) return [];
+        if (Array.isArray(f.pbBands.levels)) {
+          const cols = ["#10b981", "#c026d3", "#f59e0b", "#e11d48"];
+          return f.pbBands.levels.map((x, idx) => [x.label, x.val, cols[idx] || "#c026d3"]).reverse();
+        }
+        return [
+          ["PB 3.5x", f.pbBands.pb35, "#e11d48"],
+          ["PB 3.0x", f.pbBands.pb30, "#f59e0b"],
+          ["PB 2.5x", f.pbBands.pb25, "#c026d3"],
+          ["PB 2.0x", f.pbBands.pb20, "#10b981"],
+        ];
+      };
 
       const renderIvChart = () => {
         const wrap = document.getElementById("iv-chart-wrap");
@@ -8412,7 +8476,7 @@
         const series = __ivData.chartSeries;
         const h = __ivData.horizons || {};
         const f = __ivData.fundamental || {};
-        const W = 760, H = 265, padL = 12, padR = 76, padT = 16, padB = 24;
+        const W = 760, H = 265, padL = 12, padR = 84, padT = 16, padB = 24;
         const n = series.length;
         const isRiver = (__ivMode === "pe" || __ivMode === "pb");
         const plotW = W - padL - padR;
@@ -8420,25 +8484,36 @@
         const projX0 = padL + histW;
         const projX1 = W - padR;
 
-        // Gather Y min/max across candlesticks + overlay bands
         const ys = [];
         series.forEach((p) => { ys.push(p.h, p.l, p.bbU, p.bbL, p.ma240); });
         let overlay = null;
+        let riverLines = [];
+
         if (!isRiver && h[__ivMode]) {
           overlay = h[__ivMode];
           ys.push(overlay.bear, overlay.mid, overlay.bull);
           if (cap) cap.textContent = `目前套用：${overlay.label} 估值延伸帶（${overlay.method}）`;
-        } else if (__ivMode === "pe" && f.peBands) {
-          ys.push(f.peBands.pe15, f.peBands.pe22);
-          if (cap) cap.textContent = `目前套用：證交所官方全市場 PE 河流線（目前 ${f.pe}x｜隱含 EPS ${f.impliedEps}）`;
-        } else if (__ivMode === "pb" && f.pbBands) {
-          ys.push(f.pbBands.pb20, f.pbBands.pb35);
-          if (cap) cap.textContent = `目前套用：證交所官方全市場 PB 河流線（目前 ${f.pb}x｜隱含淨值 ${f.impliedBvps}）`;
+        } else if (__ivMode === "pe") {
+          riverLines = getPeLevels(f);
+          if (riverLines.length) {
+            riverLines.forEach((l) => ys.push(l[1]));
+            if (cap) cap.textContent = `目前套用：官方 PE 河流線（目前 ${f.pe}x｜隱含 EPS ${f.impliedEps}）`;
+          } else if (cap) {
+            cap.textContent = "此標的為 ETF 或當期無官方本益比，請切換短／中／長線技術估值帶";
+          }
+        } else if (__ivMode === "pb") {
+          riverLines = getPbLevels(f);
+          if (riverLines.length) {
+            riverLines.forEach((l) => ys.push(l[1]));
+            if (cap) cap.textContent = `目前套用：官方 PB 河流線（目前 ${f.pb}x｜隱含淨值 ${f.impliedBvps}）`;
+          } else if (cap) {
+            cap.textContent = "此標的為 ETF 或無官方股價淨值比，請切換短／中／長線技術估值帶";
+          }
         }
 
         const rawMin = Math.min(...ys.filter(Number.isFinite));
         const rawMax = Math.max(...ys.filter(Number.isFinite));
-        const margin = (rawMax - rawMin) * 0.06 || 500;
+        const margin = (rawMax - rawMin) * 0.06 || 1;
         const yMin = rawMin - margin;
         const yMax = rawMax + margin;
         const yOf = (v) => padT + ((yMax - v) / (yMax - yMin)) * (H - padT - padB);
@@ -8451,16 +8526,14 @@
           "Z",
         ].join(" ");
 
-        // Grid lines (4 levels)
         let gridSvg = "";
         for (let g = 0; g <= 4; g++) {
           const val = yMin + ((yMax - yMin) * g) / 4;
           const y = yOf(val);
           gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.1" stroke-dasharray="3,3" />`;
-          gridSvg += `<text x="${W - padR + 4}" y="${(y + 3).toFixed(1)}" font-size="9" fill="currentColor" fill-opacity="0.5">${Math.round(val).toLocaleString()}</text>`;
+          gridSvg += `<text x="${W - padR + 4}" y="${(y + 3).toFixed(1)}" font-size="9" fill="currentColor" fill-opacity="0.5">${fmtPx(val)}</text>`;
         }
 
-        // Candlesticks (Taiwan: red up, green down)
         const cw = Math.max(2, Math.min(5.5, (histW / n) * 0.65));
         const candlesSvg = series.map((p, i) => {
           const x = xOf(i);
@@ -8473,7 +8546,6 @@
                + `<rect x="${(x - cw / 2).toFixed(1)}" y="${yTop.toFixed(1)}" width="${cw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" rx="0.5" />`;
         }).join("");
 
-        // Overlay: Projection Cone OR PE/PB River Lines
         let overlaySvg = "";
         const lastP = series[n - 1];
         const yLast = yOf(lastP.c);
@@ -8485,36 +8557,17 @@
           overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yBull.toFixed(1)}" stroke="#e11d48" stroke-width="1.6" stroke-dasharray="4,3" />`;
           overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yMid.toFixed(1)}" stroke="#c026d3" stroke-width="2" />`;
           overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yBear.toFixed(1)}" stroke="#10b981" stroke-width="1.6" stroke-dasharray="4,3" />`;
-          overlaySvg += `<text x="${projX1 + 4}" y="${(yBull + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#e11d48">樂觀 ${overlay.bull.toLocaleString()}</text>`;
-          overlaySvg += `<text x="${projX1 + 4}" y="${(yMid + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#c026d3">中樞 ${overlay.mid.toLocaleString()}</text>`;
-          overlaySvg += `<text x="${projX1 + 4}" y="${(yBear + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#10b981">防守 ${overlay.bear.toLocaleString()}</text>`;
-        } else if (__ivMode === "pe" && f.peBands) {
-          const lines = [
-            ["PE 22x", f.peBands.pe22, "#e11d48"],
-            ["PE 20x", f.peBands.pe20, "#f59e0b"],
-            ["PE 18x", f.peBands.pe18, "#c026d3"],
-            ["PE 15x", f.peBands.pe15, "#10b981"],
-          ];
-          overlaySvg = lines.map(([lbl, val, col]) => {
+          overlaySvg += `<text x="${projX1 + 4}" y="${(yBull + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#e11d48">樂觀 ${fmtPx(overlay.bull)}</text>`;
+          overlaySvg += `<text x="${projX1 + 4}" y="${(yMid + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#c026d3">中樞 ${fmtPx(overlay.mid)}</text>`;
+          overlaySvg += `<text x="${projX1 + 4}" y="${(yBear + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#10b981">防守 ${fmtPx(overlay.bear)}</text>`;
+        } else if (riverLines.length) {
+          overlaySvg = riverLines.map(([lbl, val, col]) => {
             const y = yOf(val);
             return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.3" stroke-dasharray="5,3" />`
-                 + `<text x="${W - padR + 4}" y="${(y + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="${col}">${lbl} ${val.toLocaleString()}</text>`;
-          }).join("");
-        } else if (__ivMode === "pb" && f.pbBands) {
-          const lines = [
-            ["PB 3.5x", f.pbBands.pb35, "#e11d48"],
-            ["PB 3.0x", f.pbBands.pb30, "#f59e0b"],
-            ["PB 2.5x", f.pbBands.pb25, "#c026d3"],
-            ["PB 2.0x", f.pbBands.pb20, "#10b981"],
-          ];
-          overlaySvg = lines.map(([lbl, val, col]) => {
-            const y = yOf(val);
-            return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.3" stroke-dasharray="5,3" />`
-                 + `<text x="${W - padR + 4}" y="${(y + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="${col}">${lbl} ${val.toLocaleString()}</text>`;
+                 + `<text x="${W - padR + 4}" y="${(y + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="${col}">${lbl} ${fmtPx(val)}</text>`;
           }).join("");
         }
 
-        // X-axis dates
         const tickIdx = [0, Math.floor(n / 3), Math.floor((2 * n) / 3), n - 1];
         const xTicks = tickIdx.map((idx) => `<text x="${xOf(idx).toFixed(1)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="currentColor" fill-opacity="0.55">${series[idx].d.slice(5)}</text>`).join("");
 
@@ -8531,7 +8584,9 @@
       };
 
       const renderIndexValuation = (iv) => {
+        if (!iv.sym) __ivIndexData = iv;
         __ivData = iv;
+        __ivCurrentSym = iv.sym || "^TWII";
         const badge = document.getElementById("iv-stance-badge");
         const sub = document.getElementById("iv-subtitle");
         const kpi = document.getElementById("iv-kpi-grid");
@@ -8539,27 +8594,39 @@
         const fBox = document.getElementById("iv-fundamental-box");
         const t = iv.technicals || {};
         const f = iv.fundamental || {};
+        const titleLabel = iv.sym ? `${iv.sym} ${iv.name || ""}（${iv.market || "台股"}）` : "加權指數 (^TWII)";
 
         if (badge) badge.textContent = iv.stance || "雙軌評估中";
-        if (sub) sub.textContent = `基準日 ${iv.date}｜TWSE 官方估值日 ${f.date || "-"}（全市場 ${f.matchedStocks || "-"} 檔市值加權）`;
+        if (sub) {
+          sub.textContent = iv.sym
+            ? `目前標的：${titleLabel}｜基準日 ${iv.date}${f.pe ? `｜官方 PE/PB 日期 ${f.date || "-"}` : "｜純技術三維估值（ETF／無本益比）"}`
+            : `目前標的：${titleLabel}｜基準日 ${iv.date}｜TWSE 官方估值日 ${f.date || "-"}（全市場 ${f.matchedStocks || "-"} 檔市值加權）`;
+        }
+
+        document.querySelectorAll(".iv-sym-btn").forEach((b) => {
+          const active = b.dataset.ivSym === __ivCurrentSym;
+          b.className = active
+            ? "iv-sym-btn px-2 py-1 rounded-md bg-fuchsia-600 text-white transition"
+            : "iv-sym-btn px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-fuchsia-400 transition";
+        });
 
         if (kpi) {
           kpi.innerHTML = `
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
-              <div class="text-[10px] text-slate-500">加權指數 / ATR(14)</div>
-              <div class="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">${Number(iv.close || 0).toLocaleString()} <span class="text-[10px] font-semibold text-slate-400">±${t.atr14 || "-"}</span></div>
+              <div class="text-[10px] text-slate-500">${esc(iv.sym ? iv.sym + " 收盤 / ATR(14)" : "加權指數 / ATR(14)")}</div>
+              <div class="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">${fmtPx(iv.close)} <span class="text-[10px] font-semibold text-slate-400">±${fmtPx(t.atr14)}</span></div>
             </div>
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
-              <div class="text-[10px] text-slate-500">官方大盤本益比 (PE)</div>
-              <div class="text-sm font-extrabold text-fuchsia-700 dark:text-fuchsia-300 tabular-nums mt-0.5">${f.pe ? f.pe + "x" : "-"}</div>
+              <div class="text-[10px] text-slate-500">官方本益比 (PE)</div>
+              <div class="text-sm font-extrabold text-fuchsia-700 dark:text-fuchsia-300 tabular-nums mt-0.5">${f.pe ? f.pe + "x" : "無 / ETF"}</div>
             </div>
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
               <div class="text-[10px] text-slate-500">官方股價淨值比 (PB)</div>
-              <div class="text-sm font-extrabold text-violet-700 dark:text-violet-300 tabular-nums mt-0.5">${f.pb ? f.pb + "x" : "-"}</div>
+              <div class="text-sm font-extrabold text-violet-700 dark:text-violet-300 tabular-nums mt-0.5">${f.pb ? f.pb + "x" : "無 / ETF"}</div>
             </div>
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
-              <div class="text-[10px] text-slate-500">全市場現金殖利率</div>
-              <div class="text-sm font-extrabold text-rose-600 dark:text-rose-400 tabular-nums mt-0.5">${f.divYieldPct ? f.divYieldPct + "%" : "-"}</div>
+              <div class="text-[10px] text-slate-500">官方現金殖利率</div>
+              <div class="text-sm font-extrabold text-rose-600 dark:text-rose-400 tabular-nums mt-0.5">${f.divYieldPct !== null && f.divYieldPct !== undefined ? f.divYieldPct + "%" : "-"}</div>
             </div>
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
               <div class="text-[10px] text-slate-500">年線 (MA240) 乖離</div>
@@ -8576,24 +8643,24 @@
             const it = iv.horizons[k];
             return `
               <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5 bg-white dark:bg-slate-900/70">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-1">
                   <span class="font-extrabold text-slate-900 dark:text-white">${esc(it.label)}</span>
-                  <span class="text-[10px] text-slate-400">${esc(it.method)}</span>
+                  <span class="text-[10px] text-slate-400 truncate">${esc(it.method)}</span>
                 </div>
                 <div class="grid grid-cols-3 gap-1.5 text-center pt-1">
                   <div class="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 py-1.5 px-1">
                     <div class="text-[10px] text-emerald-700 dark:text-emerald-300">悲觀防守</div>
-                    <div class="font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">${it.bear.toLocaleString()}</div>
+                    <div class="font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">${fmtPx(it.bear)}</div>
                     <div class="text-[10px] text-emerald-600/80 tabular-nums">${pctDiff(it.bear)}</div>
                   </div>
                   <div class="rounded-lg bg-fuchsia-50/80 dark:bg-fuchsia-950/30 py-1.5 px-1 border border-fuchsia-200/70 dark:border-fuchsia-900/50">
                     <div class="text-[10px] text-fuchsia-700 dark:text-fuchsia-300">中性中樞</div>
-                    <div class="font-extrabold text-fuchsia-700 dark:text-fuchsia-300 tabular-nums">${it.mid.toLocaleString()}</div>
+                    <div class="font-extrabold text-fuchsia-700 dark:text-fuchsia-300 tabular-nums">${fmtPx(it.mid)}</div>
                     <div class="text-[10px] text-fuchsia-600/80 tabular-nums">${pctDiff(it.mid)}</div>
                   </div>
                   <div class="rounded-lg bg-rose-50/70 dark:bg-rose-950/30 py-1.5 px-1">
                     <div class="text-[10px] text-rose-700 dark:text-rose-300">樂觀上緣</div>
-                    <div class="font-extrabold text-rose-700 dark:text-rose-300 tabular-nums">${it.bull.toLocaleString()}</div>
+                    <div class="font-extrabold text-rose-700 dark:text-rose-300 tabular-nums">${fmtPx(it.bull)}</div>
                     <div class="text-[10px] text-rose-600/80 tabular-nums">${pctDiff(it.bull)}</div>
                   </div>
                 </div>
@@ -8601,16 +8668,51 @@
           }).join("");
         }
 
-        if (fBox && f.peBands && f.pbBands) {
-          fBox.innerHTML = `
-            <div class="font-extrabold text-fuchsia-800 dark:text-fuchsia-200">證交所官方本益比（PE）× 股價淨值比（PB）雙軌刻度（隱含大盤 EPS：${f.impliedEps}｜淨值：${f.impliedBvps}）</div>
-            <div class="flex flex-wrap gap-x-4 gap-y-1 text-slate-700 dark:text-slate-300 tabular-nums">
-              <span><strong>PE 軌道：</strong>15x <span class="text-emerald-600 font-bold">${f.peBands.pe15.toLocaleString()}</span> ｜ 18x <span class="text-fuchsia-600 font-bold">${f.peBands.pe18.toLocaleString()}</span> ｜ 20x <span class="text-amber-600 font-bold">${f.peBands.pe20.toLocaleString()}</span> ｜ 22x <span class="text-rose-600 font-bold">${f.peBands.pe22.toLocaleString()}</span></span>
-              <span><strong>PB 軌道：</strong>2.0x <span class="text-emerald-600 font-bold">${f.pbBands.pb20.toLocaleString()}</span> ｜ 2.5x <span class="text-fuchsia-600 font-bold">${f.pbBands.pb25.toLocaleString()}</span> ｜ 3.0x <span class="text-amber-600 font-bold">${f.pbBands.pb30.toLocaleString()}</span> ｜ 3.5x <span class="text-rose-600 font-bold">${f.pbBands.pb35.toLocaleString()}</span></span>
-            </div>`;
+        if (fBox) {
+          const peLv = getPeLevels(f).slice().reverse();
+          const pbLv = getPbLevels(f).slice().reverse();
+          if (peLv.length || pbLv.length) {
+            const peHtml = peLv.length ? `<span><strong>PE 軌道：</strong>${peLv.map(([lbl, val, col]) => `${lbl} <span style="color:${col}" class="font-bold">${fmtPx(val)}</span>`).join(" ｜ ")}</span>` : "";
+            const pbHtml = pbLv.length ? `<span><strong>PB 軌道：</strong>${pbLv.map(([lbl, val, col]) => `${lbl} <span style="color:${col}" class="font-bold">${fmtPx(val)}</span>`).join(" ｜ ")}</span>` : "";
+            fBox.innerHTML = `
+              <div class="font-extrabold text-fuchsia-800 dark:text-fuchsia-200">${esc(titleLabel)} 官方 PE × PB 雙軌刻度（隱含 EPS：${f.impliedEps ?? "-"}｜每股淨值：${f.impliedBvps ?? "-"}）</div>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 text-slate-700 dark:text-slate-300 tabular-nums">${peHtml}${pbHtml}</div>`;
+          } else {
+            fBox.innerHTML = `<div class="text-slate-600 dark:text-slate-300"><strong>${esc(titleLabel)}</strong> 屬 ETF 或當期無官方本益比，已自動採用「箱型布林 ATR × 威科夫費波那契 × 年線複利軸」純技術三維估值（MA20: ${fmtPx(t.ma20)}｜MA60: ${fmtPx(t.ma60)}｜MA240: ${fmtPx(t.ma240)}）。</div>`;
+          }
         }
 
         renderIvChart();
+      };
+
+      const loadSymbolValuation = async (sym) => {
+        const clean = String(sym || "").trim().toUpperCase().replace(/\.(TW|TWO)$/i, "");
+        if (!clean || clean === "^TWII") {
+          if (__ivIndexData) renderIndexValuation(__ivIndexData);
+          return;
+        }
+        const sub = document.getElementById("iv-subtitle");
+        const badge = document.getElementById("iv-stance-badge");
+        if (badge) badge.textContent = `載入 ${clean} 中…`;
+        if (sub) sub.textContent = `正在透過 Cloudflare Worker 抓取 ${clean} 近兩年日K與官方 PE/PB…`;
+        try {
+          const base = (typeof getApiBase === "function") ? getApiBase().replace(/\/$/, "") : "https://my-stock-api.cch1007.workers.dev";
+          const r = await fetch(`${base}/?mode=valuation&sym=${encodeURIComponent(clean)}`, { cache: "no-store" });
+          const j = await r.json();
+          if (!r.ok || !j.ok) throw new Error(j.message || `查無 ${clean}`);
+          renderIndexValuation(j);
+        } catch (e) {
+          if (badge) badge.textContent = "查詢失敗";
+          if (sub) sub.textContent = `${e.message || "無法取得該代碼估值"}（請確認代碼是否為上市櫃台股或 ETF）`;
+        }
+      };
+
+      window.openValuationForSymbol = (sym) => {
+        const secIv = document.getElementById("sec-index-valuation");
+        const inp = document.getElementById("iv-sym-input");
+        if (inp) inp.value = sym;
+        if (secIv) secIv.scrollIntoView({ behavior: "smooth", block: "start" });
+        loadSymbolValuation(sym);
       };
 
       document.querySelectorAll(".iv-mode-btn").forEach((btn) => {
@@ -8625,6 +8727,23 @@
         });
       });
 
+      document.querySelectorAll(".iv-sym-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const s = btn.dataset.ivSym;
+          const inp = document.getElementById("iv-sym-input");
+          if (inp) inp.value = s === "^TWII" ? "" : s;
+          loadSymbolValuation(s);
+        });
+      });
+
+      const ivGoBtn = document.getElementById("iv-sym-go");
+      const ivInp = document.getElementById("iv-sym-input");
+      if (ivGoBtn && ivInp) {
+        ivGoBtn.addEventListener("click", () => loadSymbolValuation(ivInp.value || "^TWII"));
+        ivInp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") loadSymbolValuation(ivInp.value || "^TWII");
+        });
+      }
 
       const loadTechTrends = async () => {
         try {

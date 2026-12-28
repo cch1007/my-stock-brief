@@ -3456,7 +3456,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v4.94",
+      service: "每日股市&ETF Cloudflare Worker v4.99",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -3464,6 +3464,271 @@ async function _handleGet(request, env, ctx) {
       finnhubEnabled: !!(env && env.FINNHUB_API_KEY),
       quotes: {}
     });
+  }
+
+
+  // Mode: valuation (v4.99) -> 任意台股個股／ETF 即時三維共振雙軌估值（Yahoo 2年日K ＋ TWSE/TPEx 官方 PE/PB）
+  if (mode === "valuation") {
+    const rawSym = String(params.get("sym") || "").trim().toUpperCase().replace(/\.(TW|TWO)$/i, "");
+    if (!rawSym || !/^[0-9A-Z]{4,6}$/.test(rawSym)) {
+      return _jsonResponse({ ok: false, error: "invalid_symbol", message: "請輸入正確的台股代碼（例如 2330、3017、00663L）" }, 400);
+    }
+    const cacheKey = `v499_valuation_${rawSym}`;
+    if (!bypassCache) {
+      const hit = await _edgeCacheGet(cacheKey);
+      if (hit) return _jsonResponse(hit);
+    }
+
+    const r2 = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
+    const fmtRocDate = (s) => {
+      const str = String(s || "").trim();
+      if (str.length === 7) return `${Number(str.slice(0, 3)) + 1911}-${str.slice(3, 5)}-${str.slice(5, 7)}`;
+      if (str.length === 8) return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`;
+      return str;
+    };
+
+    // 1. Fetch 2y daily OHLC (try .TW then .TWO)
+    let chartRes = null, usedSuffix = ".TW";
+    for (const sfx of [".TW", ".TWO"]) {
+      try {
+        const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(rawSym + sfx)}?range=2y&interval=1d`;
+        const yr = await _fetchWithTimeout(yUrl, { headers: BASE_HEADERS }, 9000);
+        if (yr.ok) {
+          const yj = await yr.json();
+          const res0 = yj?.chart?.result?.[0];
+          const closes = (res0?.indicators?.quote?.[0]?.close || []).filter((x) => typeof x === "number" && x > 0);
+          if (closes.length >= 30) {
+            chartRes = res0;
+            usedSuffix = sfx;
+            break;
+          }
+        }
+      } catch (_) {}
+    }
+    if (!chartRes) {
+      return _jsonResponse({ ok: false, error: "not_found", message: `找不到代碼 ${rawSym} 的日K線資料，請確認代碼是否正確` }, 404);
+    }
+
+    const q = chartRes.indicators?.quote?.[0] || {};
+    const ts = chartRes.timestamp || [];
+    const rows = [];
+    for (let i = 0; i < ts.length; i++) {
+      if (q.close?.[i] > 0 && q.high?.[i] > 0 && q.low?.[i] > 0 && q.open?.[i] > 0) {
+        rows.push({
+          d: new Date(ts[i] * 1000).toISOString().slice(0, 10),
+          o: r2(q.open[i]), h: r2(q.high[i]), l: r2(q.low[i]), c: r2(q.close[i]),
+        });
+      }
+    }
+    if (rows.length < 30) {
+      return _jsonResponse({ ok: false, error: "insufficient_history", message: `${rawSym} 歷史交易日不足 30 日` }, 404);
+    }
+
+    // 2. Fetch official TWSE/TPEx PE/PB table (6h edge cache)
+    const fetchFundMap = async () => {
+      const fk = "v499_tw_pepb_map";
+      const cached = await _edgeCacheGet(fk);
+      if (cached) return cached;
+      const map = {};
+      try {
+        const [rTwse, rTpex] = await Promise.all([
+          _fetchWithTimeout("https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL", { headers: BASE_HEADERS }, 10000),
+          _fetchWithTimeout("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis", { headers: BASE_HEADERS }, 10000),
+        ]);
+        if (rTwse.ok) {
+          const arr = await rTwse.json();
+          for (const x of Array.isArray(arr) ? arr : []) {
+            const c = String(x.Code || "").trim();
+            if (!c) continue;
+            map[c] = {
+              name: String(x.Name || c).trim(),
+              market: "上市",
+              date: fmtRocDate(x.Date),
+              pe: Number(x.PEratio) > 0 ? r2(Number(x.PEratio)) : null,
+              pb: Number(x.PBratio) > 0 ? r2(Number(x.PBratio)) : null,
+              divYieldPct: Number(x.DividendYield) >= 0 && x.DividendYield !== "" ? r2(Number(x.DividendYield)) : null,
+            };
+          }
+        }
+        if (rTpex.ok) {
+          const arr = await rTpex.json();
+          for (const x of Array.isArray(arr) ? arr : []) {
+            const c = String(x.SecuritiesCompanyCode || "").trim();
+            if (!c || map[c]) continue;
+            map[c] = {
+              name: String(x.CompanyName || c).trim(),
+              market: "上櫃",
+              date: fmtRocDate(x.Date),
+              pe: Number(x.PriceEarningRatio) > 0 ? r2(Number(x.PriceEarningRatio)) : null,
+              pb: Number(x.PriceBookRatio) > 0 ? r2(Number(x.PriceBookRatio)) : null,
+              divYieldPct: Number(x.YieldRatio) >= 0 && x.YieldRatio !== "" ? r2(Number(x.YieldRatio)) : null,
+            };
+          }
+        }
+      } catch (_) {}
+      if (Object.keys(map).length > 500) {
+        await _edgeCachePut(fk, map, 21600, ctx);
+      }
+      return map;
+    };
+
+    const fundMap = await fetchFundMap();
+    const fRec = fundMap[rawSym] || null;
+    const isEtf = /^00/.test(rawSym);
+    const metaName = fRec?.name || chartRes.meta?.shortName || rawSym;
+    const marketLabel = fRec?.market || (usedSuffix === ".TWO" ? "上櫃" : "上市");
+
+    const n = rows.length;
+    const last = rows[n - 1];
+    const smaAt = (idx, k) => {
+      const st = Math.max(0, idx - k + 1);
+      let s = 0;
+      for (let i = st; i <= idx; i++) s += rows[i].c;
+      return s / (idx - st + 1);
+    };
+    const stdAt = (idx, k) => {
+      const m = smaAt(idx, k);
+      const st = Math.max(0, idx - k + 1);
+      let s = 0;
+      for (let i = st; i <= idx; i++) s += (rows[i].c - m) ** 2;
+      return Math.sqrt(s / (idx - st + 1));
+    };
+
+    const ma5 = r2(smaAt(n - 1, 5));
+    const ma20 = r2(smaAt(n - 1, 20));
+    const ma60 = r2(smaAt(n - 1, Math.min(60, n)));
+    const ma120 = r2(smaAt(n - 1, Math.min(120, n)));
+    const ma240 = r2(smaAt(n - 1, Math.min(240, n)));
+    const sd20 = stdAt(n - 1, 20);
+    const bbUpper = r2(ma20 + 2 * sd20);
+    const bbLower = r2(Math.max(0.01, ma20 - 2 * sd20));
+
+    let atrSum = 0;
+    const atrLen = Math.min(14, n - 1);
+    for (let i = n - atrLen; i < n; i++) {
+      const pc = rows[i - 1].c;
+      atrSum += Math.max(rows[i].h - rows[i].l, Math.abs(rows[i].h - pc), Math.abs(rows[i].l - pc));
+    }
+    const atr14 = r2(atrSum / atrLen);
+
+    const s60 = rows.slice(-Math.min(60, n));
+    const hi60 = Math.max(...s60.map((x) => x.h));
+    const lo60 = Math.min(...s60.map((x) => x.l));
+    const span60 = Math.max(0.01, hi60 - lo60);
+
+    // Short-term (1-2w): Box + Bollinger + ATR
+    const shortBear = r2(Math.max(0.01, Math.min(bbLower, last.c - 2 * atr14)));
+    const shortMid = ma20;
+    const shortBull = r2(Math.max(bbUpper, last.c + 2.5 * atr14));
+
+    // Official PE / PB Adaptive River Bands
+    const pe = (!isEtf && fRec?.pe > 0 && fRec.pe < 300) ? fRec.pe : null;
+    const pb = (!isEtf && fRec?.pb > 0 && fRec.pb < 50) ? fRec.pb : null;
+    const impliedEps = pe ? r2(last.c / pe) : null;
+    const impliedBvps = pb ? r2(last.c / pb) : null;
+
+    let peBands = null;
+    if (impliedEps && impliedEps > 0) {
+      const m1 = Math.max(6, Math.round(pe * 0.78));
+      const m2 = Math.max(m1 + 2, Math.round(pe * 0.96));
+      const m3 = Math.max(m2 + 2, Math.round(pe * 1.12));
+      const m4 = Math.max(m3 + 2, Math.round(pe * 1.30));
+      peBands = {
+        levels: [
+          { label: `PE ${m1}x`, mult: m1, val: r2(impliedEps * m1) },
+          { label: `PE ${m2}x`, mult: m2, val: r2(impliedEps * m2) },
+          { label: `PE ${m3}x`, mult: m3, val: r2(impliedEps * m3) },
+          { label: `PE ${m4}x`, mult: m4, val: r2(impliedEps * m4) },
+        ],
+        fwd12mBear: r2(impliedEps * m1),
+        fwd12mMid: r2(impliedEps * 1.08 * ((m2 + m3) / 2)),
+        fwd12mBull: r2(impliedEps * 1.08 * m4),
+      };
+    }
+
+    let pbBands = null;
+    if (impliedBvps && impliedBvps > 0) {
+      const b1 = Math.max(0.6, Math.round(pb * 7.5) / 10);
+      const b2 = Math.max(b1 + 0.2, Math.round(pb * 9.5) / 10);
+      const b3 = Math.max(b2 + 0.2, Math.round(pb * 11.5) / 10);
+      const b4 = Math.max(b3 + 0.2, Math.round(pb * 13.5) / 10);
+      pbBands = {
+        levels: [
+          { label: `PB ${b1.toFixed(1)}x`, mult: b1, val: r2(impliedBvps * b1) },
+          { label: `PB ${b2.toFixed(1)}x`, mult: b2, val: r2(impliedBvps * b2) },
+          { label: `PB ${b3.toFixed(1)}x`, mult: b3, val: r2(impliedBvps * b3) },
+          { label: `PB ${b4.toFixed(1)}x`, mult: b4, val: r2(impliedBvps * b4) },
+        ],
+      };
+    }
+
+    // Medium-term (1-3m)
+    const fib382 = r2(lo60 + span60 * 0.382);
+    const fib500 = r2(lo60 + span60 * 0.5);
+    const fib618 = r2(lo60 + span60 * 0.618);
+    const techMedMid = last.c < ma60 ? fib382 : r2(Math.max(ma60, last.c * 1.06));
+    const techMedBull = last.c < ma60 ? r2((fib500 + fib618) / 2) : r2(hi60 + span60 * 0.382);
+    const medBear = r2(lo60);
+    const medMid = peBands ? r2(techMedMid * 0.7 + peBands.levels[1].val * 0.3) : techMedMid;
+    const medBull = peBands ? r2(techMedBull * 0.7 + peBands.levels[2].val * 0.3) : techMedBull;
+
+    // Long-term (6-12m)
+    const techLongBear = r2(ma240 * 0.82);
+    const techLongMid = r2(ma240 * 1.10);
+    const techLongBull = r2(ma240 * 1.30);
+    const longBear = peBands ? r2(techLongBear * 0.5 + peBands.fwd12mBear * 0.5) : techLongBear;
+    const longMid = peBands ? r2(techLongMid * 0.5 + peBands.fwd12mMid * 0.5) : techLongMid;
+    const longBull = peBands ? r2(techLongBull * 0.5 + peBands.fwd12mBull * 0.5) : techLongBull;
+
+    const ma240BiasPct = r2(((last.c - ma240) / ma240) * 100);
+    let stance = "⚖️ 合理區間整理";
+    if (last.c > ma20 && last.c > ma60 && ma240BiasPct <= 30) stance = "🔥 多頭共振順風";
+    else if (last.c > ma20 && ma240BiasPct > 30) stance = "⚠️ 多頭但正乖離偏高";
+    else if (last.c < ma240) stance = "💎 跌破年線・價值觀察區";
+    else if (last.c < ma20 && last.c < ma60) stance = "🛡️ 空方修正・防守觀察";
+
+    const startIdx = Math.max(0, n - 90);
+    const chartSeries = [];
+    for (let i = startIdx; i < n; i++) {
+      const m20 = r2(smaAt(i, 20));
+      const sd = stdAt(i, 20);
+      chartSeries.push({
+        d: rows[i].d, o: rows[i].o, h: rows[i].h, l: rows[i].l, c: rows[i].c,
+        ma20: m20,
+        ma60: r2(smaAt(i, Math.min(60, i + 1))),
+        ma240: r2(smaAt(i, Math.min(240, i + 1))),
+        bbU: r2(m20 + 2 * sd),
+        bbL: r2(Math.max(0.01, m20 - 2 * sd)),
+      });
+    }
+
+    const payload = {
+      ok: true,
+      sym: rawSym,
+      name: metaName,
+      market: marketLabel,
+      isEtf,
+      date: last.d,
+      close: last.c,
+      stance,
+      technicals: { ma5, ma20, ma60, ma120, ma240, ma240BiasPct, atr14, bbUpper, bbLower, hi60, lo60 },
+      fundamental: (pe || pb) ? {
+        date: fRec?.date || last.d,
+        pe, pb,
+        divYieldPct: fRec?.divYieldPct ?? null,
+        impliedEps, impliedBvps,
+        peBands, pbBands,
+      } : null,
+      horizons: {
+        short:  { label: "短線 (1～2 週)", bear: shortBear, mid: shortMid, bull: shortBull, method: "箱型 × 布林 ±2σ × ATR(14)" },
+        medium: { label: "中線 (1～3 月)", bear: medBear,   mid: medMid,   bull: medBull,   method: peBands ? "威科夫 × 費波那契 × 個股 PE 錨" : "威科夫 × 費波那契修復（純技術）" },
+        long:   { label: "長線 (6～12 月)", bear: longBear,  mid: longMid,  bull: longBull,  method: peBands ? "道氏年線複利 × 官方 PE/PB 雙軌" : "道氏年線複利軸（純技術）" },
+      },
+      chartSeries,
+    };
+
+    await _edgeCachePut(cacheKey, payload, 600, ctx);
+    return _jsonResponse(payload);
   }
 
   // Mode: health -> 核心上游資料源連線檢測（含富果／Finnhub／Blave／鉅亨網即時快訊）
@@ -4467,7 +4732,7 @@ async function _handleGet(request, env, ctx) {
     items.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
     const outScan = {
       ok: true,
-      version: "v4.98",
+      version: "v4.99",
       scanScope: isCustom ? "custom_watchlist" : "intraday_fair_top25",
       updated: new Date().toISOString(),
       marketBull: mktBull60,

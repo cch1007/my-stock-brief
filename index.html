@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.06</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.07</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -514,7 +514,7 @@
           </div>
         </div>
 
-        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.06） -->
+        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.07） -->
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
           <div class="flex flex-wrap items-center gap-1 text-[11px] font-bold">
             <button type="button" data-iv-sym="^TWII" class="iv-sym-btn px-2 py-1 rounded-md bg-fuchsia-600 text-white transition">加權指數</button>
@@ -7031,7 +7031,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.06',
+          version: 'v19.07',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -8427,7 +8427,7 @@
         if (d.indexValuation) renderIndexValuation(d.indexValuation);
       };
 
-      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.06） ---
+      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.07） ---
       let __ivIndexData = null;
       let __ivData = null;
       let __ivMode = "short";
@@ -8613,7 +8613,7 @@
         if (kpi) {
           kpi.innerHTML = `
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
-              <div class="text-[10px] text-slate-500">${esc(iv.sym ? iv.sym + " 收盤 / ATR(14)" : "加權指數 / ATR(14)")}</div>
+              <div class="text-[10px] text-slate-500 truncate">${esc(iv.sym ? (iv.sym + (iv.name && iv.name !== iv.sym ? " " + iv.name : "") + " 收盤 / ATR(14)") : "加權指數 / ATR(14)")}</div>
               <div class="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">${fmtPx(iv.close)} <span class="text-[10px] font-semibold text-slate-400">±${fmtPx(t.atr14)}</span></div>
             </div>
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">

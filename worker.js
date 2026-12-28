@@ -3473,7 +3473,7 @@ async function _handleGet(request, env, ctx) {
     if (!rawSym || !/^[0-9A-Z]{4,6}$/.test(rawSym)) {
       return _jsonResponse({ ok: false, error: "invalid_symbol", message: "請輸入正確的台股代碼（例如 2330、3017、00663L）" }, 400);
     }
-    const cacheKey = `v499_valuation_${rawSym}`;
+    const cacheKey = `v499b_valuation_${rawSym}`;
     const hit = await _edgeCacheGet(cacheKey, bypassCache);
     if (hit) return _jsonResponse(hit);
 
@@ -3524,21 +3524,23 @@ async function _handleGet(request, env, ctx) {
 
     // 2. Fetch official TWSE/TPEx PE/PB table (6h edge cache)
     const fetchFundMap = async () => {
-      const fk = "v499_tw_pepb_map";
+      const fk = "v499b_tw_pepb_map";
       const cached = await _edgeCacheGet(fk, false);
       if (cached) {
         try { return JSON.parse(cached); } catch (_) {}
       }
       const map = {};
       try {
-        const [rTwse, rTpex] = await Promise.all([
+        const [rTwse, rTpex, rTwseAll, rTpexAll] = await Promise.all([
           _fetchSafe("https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL", { headers: BASE_HEADERS }, 10000),
           _fetchSafe("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis", { headers: BASE_HEADERS }, 10000),
+          _fetchSafe("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", { headers: BASE_HEADERS }, 10000),
+          _fetchSafe("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes", { headers: BASE_HEADERS }, 10000),
         ]);
         if (rTwse.ok && rTwse.text) {
           const arr = JSON.parse(rTwse.text);
           for (const x of Array.isArray(arr) ? arr : []) {
-            const c = String(x.Code || "").trim();
+            const c = String(x.Code || "").trim().toUpperCase();
             if (!c) continue;
             map[c] = {
               name: String(x.Name || c).trim(),
@@ -3553,7 +3555,7 @@ async function _handleGet(request, env, ctx) {
         if (rTpex.ok && rTpex.text) {
           const arr = JSON.parse(rTpex.text);
           for (const x of Array.isArray(arr) ? arr : []) {
-            const c = String(x.SecuritiesCompanyCode || "").trim();
+            const c = String(x.SecuritiesCompanyCode || "").trim().toUpperCase();
             if (!c || map[c]) continue;
             map[c] = {
               name: String(x.CompanyName || c).trim(),
@@ -3563,6 +3565,26 @@ async function _handleGet(request, env, ctx) {
               pb: Number(x.PriceBookRatio) > 0 ? r2(Number(x.PriceBookRatio)) : null,
               divYieldPct: Number(x.YieldRatio) >= 0 && x.YieldRatio !== "" ? r2(Number(x.YieldRatio)) : null,
             };
+          }
+        }
+        if (rTwseAll.ok && rTwseAll.text) {
+          const arr = JSON.parse(rTwseAll.text);
+          for (const x of Array.isArray(arr) ? arr : []) {
+            const c = String(x.Code || "").trim().toUpperCase();
+            const nm = String(x.Name || "").trim();
+            if (!c || !nm) continue;
+            if (!map[c]) map[c] = { name: nm, market: "上市", date: fmtRocDate(x.Date), pe: null, pb: null, divYieldPct: null };
+            else if (!map[c].name || map[c].name === c) map[c].name = nm;
+          }
+        }
+        if (rTpexAll.ok && rTpexAll.text) {
+          const arr = JSON.parse(rTpexAll.text);
+          for (const x of Array.isArray(arr) ? arr : []) {
+            const c = String(x.SecuritiesCompanyCode || "").trim().toUpperCase();
+            const nm = String(x.CompanyName || "").trim();
+            if (!c || !nm) continue;
+            if (!map[c]) map[c] = { name: nm, market: "上櫃", date: fmtRocDate(x.Date), pe: null, pb: null, divYieldPct: null };
+            else if (!map[c].name || map[c].name === c) map[c].name = nm;
           }
         }
       } catch (_) {}

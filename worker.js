@@ -3473,7 +3473,7 @@ async function _handleGet(request, env, ctx) {
     if (!rawSym || !/^[0-9A-Z]{4,6}$/.test(rawSym)) {
       return _jsonResponse({ ok: false, error: "invalid_symbol", message: "請輸入正確的台股代碼（例如 2330、3017、00663L）" }, 400);
     }
-    const cacheKey = `v499b_valuation_${rawSym}`;
+    const cacheKey = `v499c_valuation_${rawSym}`;
     const hit = await _edgeCacheGet(cacheKey, bypassCache);
     if (hit) return _jsonResponse(hit);
 
@@ -3594,7 +3594,44 @@ async function _handleGet(request, env, ctx) {
       return map;
     };
 
-    const fundMap = await fetchFundMap();
+    const fetchBrokerConsensus = async (sym) => {
+      if (/^00/.test(sym)) return null;
+      try {
+        const body = JSON.stringify({
+          symbols: { tickers: [`TWSE:${sym}`, `TPEX:${sym}`] },
+          columns: ["price_target_median", "price_target_average", "price_target_high", "price_target_low"]
+        });
+        const rTv = await _fetchSafe("https://scanner.tradingview.com/taiwan/scan", {
+          method: "POST",
+          headers: { ...BASE_HEADERS, "Content-Type": "application/json" },
+          body
+        }, 4500);
+        if (rTv.ok && rTv.text) {
+          const j = JSON.parse(rTv.text);
+          const rowsTv = Array.isArray(j.data) ? j.data : [];
+          for (const row of rowsTv) {
+            const d = Array.isArray(row.d) ? row.d : [];
+            const med = Number(d[0]);
+            const avg = Number(d[1]);
+            const hi = Number(d[2]);
+            const lo = Number(d[3]);
+            if (med > 0 || avg > 0) {
+              const targetMed = med > 0 ? r2(med) : r2(avg);
+              return {
+                median: targetMed,
+                mean: avg > 0 ? r2(avg) : targetMed,
+                high: hi > 0 ? r2(hi) : null,
+                low: lo > 0 ? r2(lo) : null,
+                source: "券商分析師共識 (TradingView)"
+              };
+            }
+          }
+        }
+      } catch (_) {}
+      return null;
+    };
+
+    const [fundMap, brokerRaw] = await Promise.all([fetchFundMap(), fetchBrokerConsensus(rawSym)]);
     const fRec = fundMap[rawSym] || null;
     const isEtf = /^00/.test(rawSym);
     const metaName = fRec?.name || chartRes.meta?.shortName || rawSym;
@@ -3734,6 +3771,10 @@ async function _handleGet(request, env, ctx) {
       close: last.c,
       stance,
       technicals: { ma5, ma20, ma60, ma120, ma240, ma240BiasPct, atr14, bbUpper, bbLower, hi60, lo60 },
+      brokerConsensus: brokerRaw ? {
+        ...brokerRaw,
+        upsidePct: r2(((brokerRaw.median - last.c) / last.c) * 100),
+      } : null,
       fundamental: (pe || pb) ? {
         date: fRec?.date || last.d,
         pe, pb,

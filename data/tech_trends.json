@@ -2031,6 +2031,62 @@
         "bbU": 42233,
         "bbL": 35503
       }
-    ]
+    ],
+    "brokerConsensus": {
+      "year": 2027,
+      "asOf": "2026-12-27",
+      "count": 8,
+      "highMedian": 54500,
+      "highMin": 52000,
+      "highMax": 60000,
+      "lowMedian": 37000,
+      "lowMin": 32000,
+      "lowMax": 48000,
+      "midPoint": 45750,
+      "upsidePct": 43.26,
+      "source": "國內八大投顧 2027 台股展望統計",
+      "firms": [
+        {
+          "name": "國泰證期",
+          "low": null,
+          "high": 60000
+        },
+        {
+          "name": "中信投顧",
+          "low": 48000,
+          "high": 57000
+        },
+        {
+          "name": "凱基投顧",
+          "low": null,
+          "high": 55000
+        },
+        {
+          "name": "富邦投顧",
+          "low": 35000,
+          "high": 55000
+        },
+        {
+          "name": "統一投顧",
+          "low": 37000,
+          "high": 54000
+        },
+        {
+          "name": "永豐投顧",
+          "low": 37000,
+          "high": 53000
+        },
+        {
+          "name": "群益投顧",
+          "low": 32000,
+          "high": 53000
+        },
+        {
+          "name": "玉山投顧",
+          "low": null,
+          "high": 52000
+        }
+      ]
+    }
   }
 }

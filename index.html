@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.08</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.09</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -515,7 +515,7 @@
           </div>
         </div>
 
-        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.08） -->
+        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.09） -->
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
           <div class="flex flex-wrap items-center gap-1 text-[11px] font-bold">
             <button type="button" data-iv-sym="^TWII" class="iv-sym-btn px-2 py-1 rounded-md bg-fuchsia-600 text-white transition">加權指數</button>
@@ -534,7 +534,7 @@
         </div>
 
         <!-- 頂部雙軌 KPI（現價 + 官方 PE / PB / 殖利率 + 年線乖離） -->
-        <div id="iv-kpi-grid" class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs"></div>
+        <div id="iv-kpi-grid" class="grid grid-cols-2 md:grid-cols-6 gap-2 text-xs"></div>
 
         <!-- 技術線型套用區：近 90 日加權指數 K 線 + MA20/60/240 + 布林 + 未來估值延伸帶／PE·PB 河流線 -->
         <div class="rounded-xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-2.5 space-y-1.5">
@@ -7033,7 +7033,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.08',
+          version: 'v19.09',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -8429,7 +8429,7 @@
         if (d.indexValuation) renderIndexValuation(d.indexValuation);
       };
 
-      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.08） ---
+      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.09） ---
       let __ivIndexData = null;
       let __ivData = null;
       let __ivMode = "short";
@@ -8492,10 +8492,13 @@
         let overlay = null;
         let riverLines = [];
 
+        const bc = __ivData.brokerConsensus || null;
+        const bcVal = bc ? (bc.median || bc.highMedian || null) : null;
         if (!isRiver && h[__ivMode]) {
           overlay = h[__ivMode];
           ys.push(overlay.bear, overlay.mid, overlay.bull);
-          if (cap) cap.textContent = `目前套用：${overlay.label} 估值延伸帶（${overlay.method}）`;
+          if (__ivMode === "long" && bcVal) ys.push(bcVal);
+          if (cap) cap.textContent = `目前套用：${overlay.label} 估值延伸帶（${overlay.method}）${__ivMode === "long" && bcVal ? " ＋ 券商中位數參考線" : ""}`;
         } else if (__ivMode === "pe") {
           riverLines = getPeLevels(f);
           if (riverLines.length) {
@@ -8563,6 +8566,11 @@
           overlaySvg += `<text x="${projX1 + 4}" y="${(yBull + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#e11d48">樂觀 ${fmtPx(overlay.bull)}</text>`;
           overlaySvg += `<text x="${projX1 + 4}" y="${(yMid + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#c026d3">中樞 ${fmtPx(overlay.mid)}</text>`;
           overlaySvg += `<text x="${projX1 + 4}" y="${(yBear + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#10b981">防守 ${fmtPx(overlay.bear)}</text>`;
+          if (__ivMode === "long" && bcVal) {
+            const yBc = yOf(bcVal);
+            overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${yBc.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yBc.toFixed(1)}" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4,2" />`
+                        + `<text x="${projX1 + 4}" y="${(yBc + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#4f46e5">券商中位 ${fmtPx(bcVal)}</text>`;
+          }
         } else if (riverLines.length) {
           overlaySvg = riverLines.map(([lbl, val, col]) => {
             const y = yOf(val);
@@ -8709,7 +8717,25 @@
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
               <div class="text-[10px] text-slate-500">年線 (MA240) 乖離</div>
               <div class="text-sm font-extrabold tabular-nums mt-0.5">${fmtPct(t.ma240BiasPct)}</div>
-            </div>`;
+            </div>
+            ${(() => {
+              const bc = iv.brokerConsensus;
+              if (bc && (bc.median || bc.highMedian)) {
+                const med = bc.median || bc.highMedian;
+                const up = bc.upsidePct !== null && bc.upsidePct !== undefined ? Number(bc.upsidePct) : ((med - iv.close) / iv.close) * 100;
+                const upCol = up >= 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400";
+                const subTxt = bc.highMedian ? `低點中位 ${fmtPx(bc.lowMedian)}（${bc.count}家投顧）` : (bc.low && bc.high ? `區間 ${fmtPx(bc.low)}–${fmtPx(bc.high)}` : "券商共識");
+                return `<div class="rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50 px-2.5 py-2">
+                  <div class="text-[10px] text-indigo-700 dark:text-indigo-300 font-bold truncate">${bc.highMedian ? `${bc.year || 2027} 投顧高點中位` : "券商目標價中位數"}</div>
+                  <div class="text-sm font-extrabold text-indigo-700 dark:text-indigo-200 tabular-nums mt-0.5">${fmtPx(med)} <span class="text-[10px] font-bold ${upCol}">${up >= 0 ? "+" : ""}${up.toFixed(1)}%</span></div>
+                  <div class="text-[9.5px] text-slate-500 dark:text-slate-400 truncate">${subTxt}</div>
+                </div>`;
+              }
+              return `<div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+                <div class="text-[10px] text-slate-500">券商目標價中位數</div>
+                <div class="text-sm font-extrabold text-slate-400 tabular-nums mt-0.5">無 / ETF</div>
+              </div>`;
+            })()}`;
         }
 
         if (hGrid && iv.horizons) {
@@ -8758,6 +8784,28 @@
           } else {
             fBox.innerHTML = `<div class="text-slate-600 dark:text-slate-300"><strong>${esc(titleLabel)}</strong> 屬 ETF 或當期無官方本益比，已自動採用「箱型布林 ATR × 威科夫費波那契 × 年線複利軸」純技術三維估值（MA20: ${fmtPx(t.ma20)}｜MA60: ${fmtPx(t.ma60)}｜MA240: ${fmtPx(t.ma240)}）。</div>`;
           }
+        }
+
+        if (fBox && iv.brokerConsensus) {
+          const bc = iv.brokerConsensus;
+          let bcHtml = "";
+          if (bc.highMedian && Array.isArray(bc.firms)) {
+            const firmChips = bc.firms.map((x) => `<span class="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900/80 border border-indigo-200/70 dark:border-indigo-900/50 text-[10px] tabular-nums">${esc(x.name)} <strong>${x.low ? fmtPx(x.low) + "–" : "上看 "}${fmtPx(x.high)}</strong></span>`).join("");
+            bcHtml = `<div class="pt-2 mt-2 border-t border-fuchsia-200/60 dark:border-fuchsia-900/40 space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                <span class="font-bold text-indigo-800 dark:text-indigo-300">🏦 ${bc.year || 2027} 各大券商／投顧大盤目標中位數（${bc.count} 家統計，${esc(bc.asOf || "")}）</span>
+                <span class="tabular-nums text-slate-600 dark:text-slate-300">高點中位 <strong class="text-rose-600 dark:text-rose-400">${fmtPx(bc.highMedian)}</strong> ｜ 低點中位 <strong class="text-emerald-600 dark:text-emerald-400">${fmtPx(bc.lowMedian)}</strong></span>
+              </div>
+              <div class="flex flex-wrap gap-1">${firmChips}</div>
+            </div>`;
+          } else if (bc.median) {
+            const up = bc.upsidePct !== null && bc.upsidePct !== undefined ? Number(bc.upsidePct) : ((bc.median - iv.close) / iv.close) * 100;
+            bcHtml = `<div class="pt-2 mt-2 border-t border-fuchsia-200/60 dark:border-fuchsia-900/40 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span class="font-bold text-indigo-800 dark:text-indigo-300">🏦 券商分析師目標價共識（${esc(bc.source || "TradingView")}）</span>
+              <span class="tabular-nums text-slate-700 dark:text-slate-200">中位數 <strong class="text-indigo-700 dark:text-indigo-300">${fmtPx(bc.median)}</strong>（${up >= 0 ? "+" : ""}${up.toFixed(1)}%）｜平均 <strong>${fmtPx(bc.mean)}</strong>${bc.low && bc.high ? ` ｜ 預估區間 <strong>${fmtPx(bc.low)} ～ ${fmtPx(bc.high)}</strong>` : ""}</span>
+            </div>`;
+          }
+          if (bcHtml) fBox.insertAdjacentHTML("beforeend", bcHtml);
         }
 
         renderIvChart();

@@ -379,21 +379,45 @@ ${newsBlock}
 }`;
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const r = await fetchWithTimeout(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-      }),
-    }, 30000);
-
-    if (!r.ok) {
-      console.error("Gemini API status:", r.status);
-      return null;
+    // Dynamically discover active Flash models on this API key so model upgrades never 404
+    let modelCandidates = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"];
+    try {
+      const lr = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {}, 12000);
+      if (lr.ok) {
+        const lj = await lr.json();
+        const avail = (lj.models || [])
+          .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+          .map((m) => String(m.name || "").replace(/^models\//, ""))
+          .filter((n) => /gemini/i.test(n) && !/embedding|imagen|veo|tts|audio|robotics|computer-use|image/i.test(n));
+        const flashes = avail.filter((n) => /flash/i.test(n)).sort((a, b) => b.localeCompare(a));
+        const others = avail.filter((n) => !/flash/i.test(n)).sort((a, b) => b.localeCompare(a));
+        const merged = [...flashes, ...others];
+        if (merged.length) modelCandidates = merged.slice(0, 5);
+      }
+    } catch {
+      // fall back to static list
     }
-    const j = await r.json();
+
+    let j = null;
+    let usedModel = null;
+    for (const model of modelCandidates) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const r = await fetchWithTimeout(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+        }),
+      }, 30000);
+      if (r.ok) {
+        j = await r.json();
+        usedModel = model;
+        break;
+      }
+      console.error(`Gemini API (${model}) status:`, r.status);
+    }
+    if (!j || !usedModel) return null;
     const rawText = j?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawText) return null;
     const parsed = JSON.parse(rawText);
@@ -421,7 +445,7 @@ ${newsBlock}
     });
 
     return {
-      engine: "gemini-2.5-flash",
+      engine: usedModel,
       executiveSummary: String(parsed.executiveSummary || "").trim(),
       insights,
     };
@@ -515,7 +539,20 @@ async function fetchUpcomingEarnings(todayStr) {
     }
   });
 
-  return [...found.values()].sort((a, b) => a.daysLeft - b.daysLeft);
+  const list = [...found.values()].sort((a, b) => a.daysLeft - b.daysLeft);
+  if (list.length) return list;
+  // Fallback: preserve still-upcoming earnings from previous JSON if runner IP is rate-limited
+  try {
+    if (fs.existsSync(OUT_FULL)) {
+      const prev = JSON.parse(fs.readFileSync(OUT_FULL, "utf8"));
+      const todayMs = Date.parse(`${todayStr}T00:00:00Z`);
+      return (prev.upcomingEarnings || [])
+        .map((e) => ({ ...e, daysLeft: Math.round((Date.parse(`${e.date}T00:00:00Z`) - todayMs) / 86400000) }))
+        .filter((e) => Number.isFinite(e.daysLeft) && e.daysLeft >= 0)
+        .sort((a, b) => a.daysLeft - b.daysLeft);
+    }
+  } catch {}
+  return [];
 }
 
 async function main() {

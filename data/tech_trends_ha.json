@@ -1,12 +1,12 @@
 {
   "status": "記憶體領漲(99)",
-  "updated": "2026-12-28 08:25",
+  "updated": "2026-12-28 07:49",
   "engine": "rule-fallback",
   "summary": "目前科技資金聚焦「HBM 與記憶體」（動能 99 分），「消費電子與邊緣 AI」相對偏弱（38 分）；近期 15 家美股科技巨頭焦點呈現 0 利多／0 利空，台積電 ADR 溢價率 +8.34%，軟硬體輪動呈現「軟硬均衡 (+0.4%)」。",
   "tsm_adr_premium": 8.34,
   "hw_sw": "軟硬均衡 (+0.4%)",
   "sox_20d": 11.04,
-  "next_earnings": "未來35日無",
+  "next_earnings": "TSM 2027-01-21 (24天)",
   "sectors": [
     {
       "name": "記憶體",
@@ -103,11 +103,11 @@
       "tw": "2330 台積電、2382 廣達、3231 緯創"
     },
     {
-      "co": "TSM",
+      "co": "AAPL",
       "tag": "🟡 中性觀察",
-      "title": "Taiwan Semiconductor Stock Has Done the Same Thing Every January ",
-      "impact": "涉及先進製程 2nm/N3、CoWoS 擴產與 AI 晶圓代工最新進展，持續觀察對台股供應鏈後續拉貨節奏",
-      "tw": "2330 台積電、3131 弘塑、3711 日月光投控"
+      "title": "Apple CEO John Ternus Reveals the Secret Behind His Best Ideas: S",
+      "impact": "涉及Apple Intelligence 邊緣 AI、iPhone 換機週期與自研晶片最新進展，持續觀察對台股供應鏈後續拉貨節奏",
+      "tw": "2330 台積電、2317 鴻海、3008 大立光"
     }
   ],
   "top_revenues": [
@@ -126,13 +126,6 @@
       "mom": 1.83
     },
     {
-      "code": "8299",
-      "name": "群聯",
-      "ym": "2026-11",
-      "yoy": 330.32,
-      "mom": -4.17
-    },
-    {
       "code": "2383",
       "name": "台光電",
       "ym": "2026-11",
@@ -145,7 +138,45 @@
       "ym": "2026-11",
       "yoy": 106.61,
       "mom": 4.34
+    },
+    {
+      "code": "6442",
+      "name": "光聖",
+      "ym": "2026-11",
+      "yoy": 100.88,
+      "mom": -11.46
     }
   ],
-  "earnings": []
+  "earnings": [
+    {
+      "sym": "TSM",
+      "date": "2027-01-21",
+      "days": 24,
+      "session": "待公布"
+    },
+    {
+      "sym": "MSFT",
+      "date": "2027-01-27",
+      "days": 30,
+      "session": "待公布"
+    },
+    {
+      "sym": "META",
+      "date": "2027-01-27",
+      "days": 30,
+      "session": "待公布"
+    },
+    {
+      "sym": "TSLA",
+      "date": "2027-01-27",
+      "days": 30,
+      "session": "待公布"
+    },
+    {
+      "sym": "ASML",
+      "date": "2027-01-27",
+      "days": 30,
+      "session": "盤前"
+    }
+  ]
 }

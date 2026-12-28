@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.04</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.05</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -164,6 +164,7 @@
             <a href="#sec-breakout-radar" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition whitespace-nowrap font-semibold">起漲點雷達</a>
             <a href="#sec-breakout-sim" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition whitespace-nowrap font-semibold">自動模擬倉</a>
             <a href="#sec-tech-trends" class="px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/50 transition whitespace-nowrap font-semibold">科技趨勢</a>
+            <a href="#sec-index-valuation" class="px-2.5 py-1 rounded-lg bg-fuchsia-50 dark:bg-fuchsia-950/50 text-fuchsia-700 dark:text-fuchsia-300 hover:bg-fuchsia-100 dark:hover:bg-fuchsia-900/50 transition whitespace-nowrap font-semibold">指數估值</a>
             <a href="#sec-daren-rebalance" class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition whitespace-nowrap font-semibold">正2再平衡</a>
             <a href="#sec-etf" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition whitespace-nowrap">台股 ETF</a>
             <a href="#sec-chips" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">六大籌碼＆趨勢</a>
@@ -487,6 +488,54 @@
             </table>
           </div>
         </div>
+      </section>
+
+      <!-- ===== 3.78 三維共振｜短中長未來指數估值 × 技術線型雙軌圖（v19.05） ===== -->
+      <section id="sec-index-valuation" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-fuchsia-200/80 dark:border-fuchsia-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="短中長未來指數估值與技術線型雙軌圖">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-8 h-8 rounded-xl bg-fuchsia-50 dark:bg-fuchsia-950/60 text-fuchsia-600 dark:text-fuchsia-400 inline-flex items-center justify-center shrink-0">
+              <i data-lucide="compass" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h2 class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">三維共振｜短中長指數估值（技術線型 × 官方 PE/PB 雙軌）</h2>
+                <span id="iv-stance-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-fuchsia-100 dark:bg-fuchsia-950/70 text-fuchsia-700 dark:text-fuchsia-300">計算中</span>
+              </div>
+              <p id="iv-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">融合箱型布林 ATR、威科夫費波那契、道氏年線與證交所全市場 PE/PB 每日自動重算</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1 text-[11px] font-bold">
+            <button type="button" data-iv-mode="short" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-fuchsia-600 text-white transition">短線 1-2週</button>
+            <button type="button" data-iv-mode="medium" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">中線 1-3月</button>
+            <button type="button" data-iv-mode="long" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">長線 6-12月</button>
+            <button type="button" data-iv-mode="pe" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">PE 河流線</button>
+            <button type="button" data-iv-mode="pb" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">PB 河流線</button>
+          </div>
+        </div>
+
+        <!-- 頂部雙軌 KPI（現價 + 官方 PE / PB / 殖利率 + 年線乖離） -->
+        <div id="iv-kpi-grid" class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs"></div>
+
+        <!-- 技術線型套用區：近 90 日加權指數 K 線 + MA20/60/240 + 布林 + 未來估值延伸帶／PE·PB 河流線 -->
+        <div class="rounded-xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-2.5 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 bg-amber-500 inline-block"></span>MA20 月線</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 bg-sky-500 inline-block"></span>MA60 季線</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 bg-fuchsia-500 inline-block"></span>MA240 年線</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 bg-slate-400/25 border border-slate-400/50 inline-block rounded-sm"></span>布林通道</span>
+            </div>
+            <span id="iv-chart-caption" class="font-bold text-fuchsia-700 dark:text-fuchsia-300">目前套用：短線 (1～2 週) 估值延伸帶</span>
+          </div>
+          <div id="iv-chart-wrap" class="w-full overflow-x-auto"></div>
+        </div>
+
+        <!-- 短・中・長未來估值三卡 -->
+        <div id="iv-horizons-grid" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs"></div>
+
+        <!-- 證交所官方 PE / PB 雙軌估值刻度 -->
+        <div id="iv-fundamental-box" class="rounded-xl bg-fuchsia-50/50 dark:bg-fuchsia-950/20 border border-fuchsia-200/70 dark:border-fuchsia-900/40 p-3 text-xs space-y-1.5"></div>
       </section>
 
       <!-- ===== 3.8 林政華（大仁哥）正2 再平衡燈號試算區 ===== -->
@@ -6964,7 +7013,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.04',
+          version: 'v19.05',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -8348,7 +8397,234 @@
         }
 
         decorateBreakoutWithTechTrends();
+        if (d.indexValuation) renderIndexValuation(d.indexValuation);
       };
+
+      // --- 三維共振｜短中長未來指數估值 × 技術線型 SVG 渲染 ---
+      let __ivData = null;
+      let __ivMode = "short";
+
+      const renderIvChart = () => {
+        const wrap = document.getElementById("iv-chart-wrap");
+        const cap = document.getElementById("iv-chart-caption");
+        if (!wrap || !__ivData || !Array.isArray(__ivData.chartSeries) || !__ivData.chartSeries.length) return;
+
+        const series = __ivData.chartSeries;
+        const h = __ivData.horizons || {};
+        const f = __ivData.fundamental || {};
+        const W = 760, H = 265, padL = 12, padR = 76, padT = 16, padB = 24;
+        const n = series.length;
+        const isRiver = (__ivMode === "pe" || __ivMode === "pb");
+        const plotW = W - padL - padR;
+        const histW = isRiver ? plotW : plotW * 0.78;
+        const projX0 = padL + histW;
+        const projX1 = W - padR;
+
+        // Gather Y min/max across candlesticks + overlay bands
+        const ys = [];
+        series.forEach((p) => { ys.push(p.h, p.l, p.bbU, p.bbL, p.ma240); });
+        let overlay = null;
+        if (!isRiver && h[__ivMode]) {
+          overlay = h[__ivMode];
+          ys.push(overlay.bear, overlay.mid, overlay.bull);
+          if (cap) cap.textContent = `目前套用：${overlay.label} 估值延伸帶（${overlay.method}）`;
+        } else if (__ivMode === "pe" && f.peBands) {
+          ys.push(f.peBands.pe15, f.peBands.pe22);
+          if (cap) cap.textContent = `目前套用：證交所官方全市場 PE 河流線（目前 ${f.pe}x｜隱含 EPS ${f.impliedEps}）`;
+        } else if (__ivMode === "pb" && f.pbBands) {
+          ys.push(f.pbBands.pb20, f.pbBands.pb35);
+          if (cap) cap.textContent = `目前套用：證交所官方全市場 PB 河流線（目前 ${f.pb}x｜隱含淨值 ${f.impliedBvps}）`;
+        }
+
+        const rawMin = Math.min(...ys.filter(Number.isFinite));
+        const rawMax = Math.max(...ys.filter(Number.isFinite));
+        const margin = (rawMax - rawMin) * 0.06 || 500;
+        const yMin = rawMin - margin;
+        const yMax = rawMax + margin;
+        const yOf = (v) => padT + ((yMax - v) / (yMax - yMin)) * (H - padT - padB);
+        const xOf = (i) => padL + (i / Math.max(1, n - 1)) * histW;
+
+        const pathOf = (key) => series.map((p, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(p[key]).toFixed(1)}`).join(" ");
+        const bbArea = [
+          ...series.map((p, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(p.bbU).toFixed(1)}`),
+          ...series.slice().reverse().map((p, ri) => `L${xOf(n - 1 - ri).toFixed(1)},${yOf(p.bbL).toFixed(1)}`),
+          "Z",
+        ].join(" ");
+
+        // Grid lines (4 levels)
+        let gridSvg = "";
+        for (let g = 0; g <= 4; g++) {
+          const val = yMin + ((yMax - yMin) * g) / 4;
+          const y = yOf(val);
+          gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.1" stroke-dasharray="3,3" />`;
+          gridSvg += `<text x="${W - padR + 4}" y="${(y + 3).toFixed(1)}" font-size="9" fill="currentColor" fill-opacity="0.5">${Math.round(val).toLocaleString()}</text>`;
+        }
+
+        // Candlesticks (Taiwan: red up, green down)
+        const cw = Math.max(2, Math.min(5.5, (histW / n) * 0.65));
+        const candlesSvg = series.map((p, i) => {
+          const x = xOf(i);
+          const up = p.c >= p.o;
+          const col = up ? "#e11d48" : "#10b981";
+          const yTop = yOf(Math.max(p.o, p.c));
+          const yBot = yOf(Math.min(p.o, p.c));
+          const bh = Math.max(1.2, yBot - yTop);
+          return `<line x1="${x.toFixed(1)}" y1="${yOf(p.h).toFixed(1)}" x2="${x.toFixed(1)}" y2="${yOf(p.l).toFixed(1)}" stroke="${col}" stroke-width="1" />`
+               + `<rect x="${(x - cw / 2).toFixed(1)}" y="${yTop.toFixed(1)}" width="${cw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" rx="0.5" />`;
+        }).join("");
+
+        // Overlay: Projection Cone OR PE/PB River Lines
+        let overlaySvg = "";
+        const lastP = series[n - 1];
+        const yLast = yOf(lastP.c);
+
+        if (!isRiver && overlay) {
+          const yBull = yOf(overlay.bull), yMid = yOf(overlay.mid), yBear = yOf(overlay.bear);
+          overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${padT}" x2="${projX0.toFixed(1)}" y2="${H - padB}" stroke="#94a3b8" stroke-dasharray="3,3" stroke-width="1" />`;
+          overlaySvg += `<polygon points="${projX0.toFixed(1)},${yLast.toFixed(1)} ${projX1.toFixed(1)},${yBull.toFixed(1)} ${projX1.toFixed(1)},${yBear.toFixed(1)}" fill="#c026d3" fill-opacity="0.11" />`;
+          overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yBull.toFixed(1)}" stroke="#e11d48" stroke-width="1.6" stroke-dasharray="4,3" />`;
+          overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yMid.toFixed(1)}" stroke="#c026d3" stroke-width="2" />`;
+          overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yBear.toFixed(1)}" stroke="#10b981" stroke-width="1.6" stroke-dasharray="4,3" />`;
+          overlaySvg += `<text x="${projX1 + 4}" y="${(yBull + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#e11d48">樂觀 ${overlay.bull.toLocaleString()}</text>`;
+          overlaySvg += `<text x="${projX1 + 4}" y="${(yMid + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#c026d3">中樞 ${overlay.mid.toLocaleString()}</text>`;
+          overlaySvg += `<text x="${projX1 + 4}" y="${(yBear + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#10b981">防守 ${overlay.bear.toLocaleString()}</text>`;
+        } else if (__ivMode === "pe" && f.peBands) {
+          const lines = [
+            ["PE 22x", f.peBands.pe22, "#e11d48"],
+            ["PE 20x", f.peBands.pe20, "#f59e0b"],
+            ["PE 18x", f.peBands.pe18, "#c026d3"],
+            ["PE 15x", f.peBands.pe15, "#10b981"],
+          ];
+          overlaySvg = lines.map(([lbl, val, col]) => {
+            const y = yOf(val);
+            return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.3" stroke-dasharray="5,3" />`
+                 + `<text x="${W - padR + 4}" y="${(y + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="${col}">${lbl} ${val.toLocaleString()}</text>`;
+          }).join("");
+        } else if (__ivMode === "pb" && f.pbBands) {
+          const lines = [
+            ["PB 3.5x", f.pbBands.pb35, "#e11d48"],
+            ["PB 3.0x", f.pbBands.pb30, "#f59e0b"],
+            ["PB 2.5x", f.pbBands.pb25, "#c026d3"],
+            ["PB 2.0x", f.pbBands.pb20, "#10b981"],
+          ];
+          overlaySvg = lines.map(([lbl, val, col]) => {
+            const y = yOf(val);
+            return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.3" stroke-dasharray="5,3" />`
+                 + `<text x="${W - padR + 4}" y="${(y + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="${col}">${lbl} ${val.toLocaleString()}</text>`;
+          }).join("");
+        }
+
+        // X-axis dates
+        const tickIdx = [0, Math.floor(n / 3), Math.floor((2 * n) / 3), n - 1];
+        const xTicks = tickIdx.map((idx) => `<text x="${xOf(idx).toFixed(1)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="currentColor" fill-opacity="0.55">${series[idx].d.slice(5)}</text>`).join("");
+
+        wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full min-w-[540px] h-auto text-slate-700 dark:text-slate-300 select-none">
+          ${gridSvg}
+          <path d="${bbArea}" fill="#94a3b8" fill-opacity="0.12" />
+          ${candlesSvg}
+          <path d="${pathOf("ma20")}" fill="none" stroke="#f59e0b" stroke-width="1.4" />
+          <path d="${pathOf("ma60")}" fill="none" stroke="#0ea5e9" stroke-width="1.4" />
+          <path d="${pathOf("ma240")}" fill="none" stroke="#d946ef" stroke-width="1.4" stroke-dasharray="4,2" />
+          ${overlaySvg}
+          ${xTicks}
+        </svg>`;
+      };
+
+      const renderIndexValuation = (iv) => {
+        __ivData = iv;
+        const badge = document.getElementById("iv-stance-badge");
+        const sub = document.getElementById("iv-subtitle");
+        const kpi = document.getElementById("iv-kpi-grid");
+        const hGrid = document.getElementById("iv-horizons-grid");
+        const fBox = document.getElementById("iv-fundamental-box");
+        const t = iv.technicals || {};
+        const f = iv.fundamental || {};
+
+        if (badge) badge.textContent = iv.stance || "雙軌評估中";
+        if (sub) sub.textContent = `基準日 ${iv.date}｜TWSE 官方估值日 ${f.date || "-"}（全市場 ${f.matchedStocks || "-"} 檔市值加權）`;
+
+        if (kpi) {
+          kpi.innerHTML = `
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+              <div class="text-[10px] text-slate-500">加權指數 / ATR(14)</div>
+              <div class="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">${Number(iv.close || 0).toLocaleString()} <span class="text-[10px] font-semibold text-slate-400">±${t.atr14 || "-"}</span></div>
+            </div>
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+              <div class="text-[10px] text-slate-500">官方大盤本益比 (PE)</div>
+              <div class="text-sm font-extrabold text-fuchsia-700 dark:text-fuchsia-300 tabular-nums mt-0.5">${f.pe ? f.pe + "x" : "-"}</div>
+            </div>
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+              <div class="text-[10px] text-slate-500">官方股價淨值比 (PB)</div>
+              <div class="text-sm font-extrabold text-violet-700 dark:text-violet-300 tabular-nums mt-0.5">${f.pb ? f.pb + "x" : "-"}</div>
+            </div>
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+              <div class="text-[10px] text-slate-500">全市場現金殖利率</div>
+              <div class="text-sm font-extrabold text-rose-600 dark:text-rose-400 tabular-nums mt-0.5">${f.divYieldPct ? f.divYieldPct + "%" : "-"}</div>
+            </div>
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+              <div class="text-[10px] text-slate-500">年線 (MA240) 乖離</div>
+              <div class="text-sm font-extrabold tabular-nums mt-0.5">${fmtPct(t.ma240BiasPct)}</div>
+            </div>`;
+        }
+
+        if (hGrid && iv.horizons) {
+          const pctDiff = (target) => {
+            const p = ((target - iv.close) / iv.close) * 100;
+            return `${p >= 0 ? "+" : ""}${p.toFixed(1)}%`;
+          };
+          hGrid.innerHTML = ["short", "medium", "long"].map((k) => {
+            const it = iv.horizons[k];
+            return `
+              <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5 bg-white dark:bg-slate-900/70">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-slate-900 dark:text-white">${esc(it.label)}</span>
+                  <span class="text-[10px] text-slate-400">${esc(it.method)}</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 text-center pt-1">
+                  <div class="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 py-1.5 px-1">
+                    <div class="text-[10px] text-emerald-700 dark:text-emerald-300">悲觀防守</div>
+                    <div class="font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">${it.bear.toLocaleString()}</div>
+                    <div class="text-[10px] text-emerald-600/80 tabular-nums">${pctDiff(it.bear)}</div>
+                  </div>
+                  <div class="rounded-lg bg-fuchsia-50/80 dark:bg-fuchsia-950/30 py-1.5 px-1 border border-fuchsia-200/70 dark:border-fuchsia-900/50">
+                    <div class="text-[10px] text-fuchsia-700 dark:text-fuchsia-300">中性中樞</div>
+                    <div class="font-extrabold text-fuchsia-700 dark:text-fuchsia-300 tabular-nums">${it.mid.toLocaleString()}</div>
+                    <div class="text-[10px] text-fuchsia-600/80 tabular-nums">${pctDiff(it.mid)}</div>
+                  </div>
+                  <div class="rounded-lg bg-rose-50/70 dark:bg-rose-950/30 py-1.5 px-1">
+                    <div class="text-[10px] text-rose-700 dark:text-rose-300">樂觀上緣</div>
+                    <div class="font-extrabold text-rose-700 dark:text-rose-300 tabular-nums">${it.bull.toLocaleString()}</div>
+                    <div class="text-[10px] text-rose-600/80 tabular-nums">${pctDiff(it.bull)}</div>
+                  </div>
+                </div>
+              </div>`;
+          }).join("");
+        }
+
+        if (fBox && f.peBands && f.pbBands) {
+          fBox.innerHTML = `
+            <div class="font-extrabold text-fuchsia-800 dark:text-fuchsia-200">證交所官方本益比（PE）× 股價淨值比（PB）雙軌刻度（隱含大盤 EPS：${f.impliedEps}｜淨值：${f.impliedBvps}）</div>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-slate-700 dark:text-slate-300 tabular-nums">
+              <span><strong>PE 軌道：</strong>15x <span class="text-emerald-600 font-bold">${f.peBands.pe15.toLocaleString()}</span> ｜ 18x <span class="text-fuchsia-600 font-bold">${f.peBands.pe18.toLocaleString()}</span> ｜ 20x <span class="text-amber-600 font-bold">${f.peBands.pe20.toLocaleString()}</span> ｜ 22x <span class="text-rose-600 font-bold">${f.peBands.pe22.toLocaleString()}</span></span>
+              <span><strong>PB 軌道：</strong>2.0x <span class="text-emerald-600 font-bold">${f.pbBands.pb20.toLocaleString()}</span> ｜ 2.5x <span class="text-fuchsia-600 font-bold">${f.pbBands.pb25.toLocaleString()}</span> ｜ 3.0x <span class="text-amber-600 font-bold">${f.pbBands.pb30.toLocaleString()}</span> ｜ 3.5x <span class="text-rose-600 font-bold">${f.pbBands.pb35.toLocaleString()}</span></span>
+            </div>`;
+        }
+
+        renderIvChart();
+      };
+
+      document.querySelectorAll(".iv-mode-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          __ivMode = btn.dataset.ivMode;
+          document.querySelectorAll(".iv-mode-btn").forEach((b) => {
+            b.className = b.dataset.ivMode === __ivMode
+              ? "iv-mode-btn px-2.5 py-1 rounded-lg bg-fuchsia-600 text-white transition"
+              : "iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition";
+          });
+          renderIvChart();
+        });
+      });
+
 
       const loadTechTrends = async () => {
         try {

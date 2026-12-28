@@ -555,6 +555,215 @@ async function fetchUpcomingEarnings(todayStr) {
   return [];
 }
 
+
+async function fetchTwseMarketValuation() {
+  try {
+    const [r1, r2] = await Promise.all([
+      fetchWithTimeout("https://www.twse.com.tw/rwd/zh/afterTrading/BWIBBU_d?response=json&selectType=ALL", {}, 15000),
+      fetchWithTimeout("https://openapi.twse.com.tw/v1/opendata/t187ap03_L", {}, 15000),
+    ]);
+    if (!r1.ok || !r2.ok) return null;
+    const bw = await r1.json();
+    const comp = await r2.json();
+    const sharesMap = {};
+    for (const c of Array.isArray(comp) ? comp : []) {
+      const code = String(c["公司代號"] || "").trim();
+      const sh = Number(c["已發行普通股數或TDR原股發行股數"]);
+      if (code && sh > 0) sharesMap[code] = sh;
+    }
+    let capPe = 0, earnSum = 0, capPb = 0, bookSum = 0, capDy = 0, divSum = 0, matched = 0;
+    for (const row of bw.data || []) {
+      const code = String(row[0] || "").trim();
+      const price = Number(String(row[2] || "").replace(/,/g, ""));
+      const dy = Number(String(row[3] || "").replace(/,/g, ""));
+      const pe = Number(String(row[5] || "").replace(/,/g, ""));
+      const pb = Number(String(row[6] || "").replace(/,/g, ""));
+      const sh = sharesMap[code];
+      if (!sh || !(price > 0)) continue;
+      const mcap = price * sh;
+      matched++;
+      if (pe > 0 && pe < 500) { capPe += mcap; earnSum += mcap / pe; }
+      if (pb > 0 && pb < 100) { capPb += mcap; bookSum += mcap / pb; }
+      if (dy >= 0 && dy < 50) { capDy += mcap; divSum += mcap * (dy / 100); }
+    }
+    if (!earnSum || !bookSum) return null;
+    const dateRaw = String(bw.date || "");
+    const dateFmt = dateRaw.length === 8 ? `${dateRaw.slice(0, 4)}-${dateRaw.slice(4, 6)}-${dateRaw.slice(6, 8)}` : dateRaw;
+    return {
+      date: dateFmt,
+      matchedStocks: matched,
+      pe: round2(capPe / earnSum),
+      pb: round2(capPb / bookSum),
+      divYieldPct: capDy > 0 ? round2((divSum / capDy) * 100) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function computeIndexValuation() {
+  try {
+    const [rChart, mktVal] = await Promise.all([
+      fetchWithTimeout("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=2y&interval=1d", {}, 15000),
+      fetchTwseMarketValuation(),
+    ]);
+    if (!rChart.ok) return null;
+    const j = await rChart.json();
+    const res = j?.chart?.result?.[0];
+    const q = res?.indicators?.quote?.[0];
+    const ts = res?.timestamp || [];
+    const rows = [];
+    for (let i = 0; i < ts.length; i++) {
+      if (q?.close?.[i] != null && q?.high?.[i] != null && q?.low?.[i] != null && q?.open?.[i] != null) {
+        rows.push({
+          d: new Date(ts[i] * 1000).toISOString().slice(0, 10),
+          o: Math.round(q.open[i]),
+          h: Math.round(q.high[i]),
+          l: Math.round(q.low[i]),
+          c: Math.round(q.close[i]),
+        });
+      }
+    }
+    if (rows.length < 60) return null;
+    const n = rows.length;
+    const last = rows[n - 1];
+
+    const smaAt = (idx, k) => {
+      const start = Math.max(0, idx - k + 1);
+      let s = 0;
+      for (let i = start; i <= idx; i++) s += rows[i].c;
+      return s / (idx - start + 1);
+    };
+    const stdAt = (idx, k) => {
+      const m = smaAt(idx, k);
+      const start = Math.max(0, idx - k + 1);
+      let s = 0;
+      for (let i = start; i <= idx; i++) s += (rows[i].c - m) ** 2;
+      return Math.sqrt(s / (idx - start + 1));
+    };
+
+    const ma5 = Math.round(smaAt(n - 1, 5));
+    const ma20 = Math.round(smaAt(n - 1, 20));
+    const ma60 = Math.round(smaAt(n - 1, 60));
+    const ma120 = Math.round(smaAt(n - 1, 120));
+    const ma240 = Math.round(smaAt(n - 1, Math.min(240, n)));
+    const sd20 = stdAt(n - 1, 20);
+    const bbUpper = Math.round(ma20 + 2 * sd20);
+    const bbLower = Math.round(ma20 - 2 * sd20);
+
+    // ATR 14
+    let atrSum = 0;
+    const atrLen = Math.min(14, n - 1);
+    for (let i = n - atrLen; i < n; i++) {
+      const pc = rows[i - 1].c;
+      atrSum += Math.max(rows[i].h - rows[i].l, Math.abs(rows[i].h - pc), Math.abs(rows[i].l - pc));
+    }
+    const atr14 = Math.round(atrSum / atrLen);
+
+    const s60 = rows.slice(-60);
+    const hi60 = Math.max(...s60.map((x) => x.h));
+    const lo60 = Math.min(...s60.map((x) => x.l));
+    const span60 = Math.max(1, hi60 - lo60);
+
+    // 1. Short-term (1-2 weeks): Box + Bollinger + ATR
+    const shortBear = Math.round(Math.min(bbLower, last.c - 2 * atr14));
+    const shortMid = ma20;
+    const shortBull = Math.round(Math.max(bbUpper, last.c + 2.5 * atr14));
+
+    // 2. Official TWSE PE / PB Fundamental Track
+    const pe = mktVal?.pe ?? null;
+    const pb = mktVal?.pb ?? null;
+    const impliedEps = pe ? last.c / pe : null;
+    const impliedBvps = pb ? last.c / pb : null;
+
+    const peBands = impliedEps ? {
+      pe15: Math.round(impliedEps * 15),
+      pe18: Math.round(impliedEps * 18),
+      pe20: Math.round(impliedEps * 20),
+      pe22: Math.round(impliedEps * 22),
+      fwd12mMid: Math.round(impliedEps * 1.08 * 18.5), // +8% EPS growth @ 18.5x
+      fwd12mBull: Math.round(impliedEps * 1.08 * 22),
+      fwd12mBear: Math.round(impliedEps * 15),
+    } : null;
+
+    const pbBands = impliedBvps ? {
+      pb20: Math.round(impliedBvps * 2.0),
+      pb25: Math.round(impliedBvps * 2.5),
+      pb30: Math.round(impliedBvps * 3.0),
+      pb35: Math.round(impliedBvps * 3.5),
+    } : null;
+
+    // 3. Medium-term (1-3 months): Wyckoff + Fib 0.382/0.5/0.618 + PE anchor
+    const fib382 = Math.round(lo60 + span60 * 0.382);
+    const fib500 = Math.round(lo60 + span60 * 0.5);
+    const fib618 = Math.round(lo60 + span60 * 0.618);
+    const techMedMid = last.c < ma60 ? fib382 : Math.round(Math.max(ma60, last.c * 1.05));
+    const techMedBull = last.c < ma60 ? Math.round((fib500 + fib618) / 2) : Math.round(hi60 + span60 * 0.382);
+    const medBear = lo60;
+    const medMid = peBands ? Math.round(techMedMid * 0.7 + peBands.pe18 * 0.3) : techMedMid;
+    const medBull = peBands ? Math.round(techMedBull * 0.7 + peBands.pe20 * 0.3) : techMedBull;
+
+    // 4. Long-term (6-12 months): Dow + MA240 +9% compound axis (50%) + PE/PB dual track (50%)
+    const techLongBear = Math.round(ma240 * 0.85);
+    const techLongMid = Math.round(ma240 * 1.09);
+    const techLongBull = Math.round(ma240 * 1.26);
+
+    const longBear = peBands ? Math.round(techLongBear * 0.5 + peBands.fwd12mBear * 0.5) : techLongBear;
+    const longMid = peBands ? Math.round(techLongMid * 0.5 + peBands.fwd12mMid * 0.5) : techLongMid;
+    const longBull = peBands ? Math.round(techLongBull * 0.5 + peBands.fwd12mBull * 0.5) : techLongBull;
+
+    const ma240BiasPct = round2(((last.c - ma240) / ma240) * 100);
+    let stance = "⚖️ 合理區間整理";
+    if (last.c > ma20 && last.c > ma60 && (pe === null || pe <= 21)) stance = "🔥 多頭共振順風";
+    else if (last.c > ma20 && pe !== null && pe > 22) stance = "⚠️ 多頭但估值偏高";
+    else if (last.c < ma240 && (pe === null || pe <= 18.5)) stance = "💎 跌破年線・價值打底區";
+    else if (last.c < ma20 && last.c < ma60) stance = "🛡️ 空方修正・防守觀察";
+
+    // Last 90 trading days for SVG Technical K-Line + MA + Bollinger chart
+    const startIdx = Math.max(0, n - 90);
+    const chartSeries = [];
+    for (let i = startIdx; i < n; i++) {
+      const m20 = Math.round(smaAt(i, 20));
+      const sd = stdAt(i, 20);
+      chartSeries.push({
+        d: rows[i].d,
+        o: rows[i].o,
+        h: rows[i].h,
+        l: rows[i].l,
+        c: rows[i].c,
+        ma20: m20,
+        ma60: Math.round(smaAt(i, 60)),
+        ma240: Math.round(smaAt(i, Math.min(240, i + 1))),
+        bbU: Math.round(m20 + 2 * sd),
+        bbL: Math.round(m20 - 2 * sd),
+      });
+    }
+
+    return {
+      date: last.d,
+      close: last.c,
+      stance,
+      technicals: { ma5, ma20, ma60, ma120, ma240, ma240BiasPct, atr14, bbUpper, bbLower, hi60, lo60 },
+      fundamental: mktVal ? {
+        ...mktVal,
+        impliedEps: round2(impliedEps),
+        impliedBvps: round2(impliedBvps),
+        peBands,
+        pbBands,
+      } : null,
+      horizons: {
+        short:  { label: "短線 (1～2 週)", bear: shortBear, mid: shortMid, bull: shortBull, method: "箱型 × 布林 ±2σ × ATR(14)" },
+        medium: { label: "中線 (1～3 月)", bear: medBear,   mid: medMid,   bull: medBull,   method: "威科夫 × 費波那契修復 × 官方 PE 錨" },
+        long:   { label: "長線 (6～12 月)", bear: longBear,  mid: longMid,  bull: longBull,  method: "道氏年線複利軸 × 官方 PE/PB 雙軌" },
+      },
+      chartSeries,
+    };
+  } catch (e) {
+    console.error("computeIndexValuation error:", e.message);
+    return null;
+  }
+}
+
 async function main() {
   const now = taipeiNow();
   console.log(`[tech-trends] Start run at ${now.iso}`);
@@ -660,10 +869,11 @@ async function main() {
   }).sort((a, b) => b.score - a.score);
 
   // 3. Parallel fetch: 15-giant news, TW monthly revenue, Nasdaq upcoming earnings
-  const [candidates, twRevenues, upcomingEarnings] = await Promise.all([
+  const [candidates, twRevenues, upcomingEarnings, indexValuation] = await Promise.all([
     fetchGiantNews(),
     fetchTwMonthlyRevenue(),
     fetchUpcomingEarnings(now.date),
+    computeIndexValuation(),
   ]);
 
   // 4. Hybrid AI (Gemini 2.5 Flash) or Rule-Based supply-chain linkage analysis
@@ -714,6 +924,7 @@ async function main() {
     twRevenues,
     upcomingEarnings,
     twStockSignals,
+    indexValuation,
   };
 
   // Compact HA payload (< 14 KB guaranteed for HA 16 KB recorder attribute limit)
@@ -750,6 +961,16 @@ async function main() {
       yoy: r.yoyPct,
       mom: r.momPct,
     })),
+    valuation: indexValuation ? {
+      close: indexValuation.close,
+      stance: indexValuation.stance,
+      pe: indexValuation.fundamental?.pe ?? null,
+      pb: indexValuation.fundamental?.pb ?? null,
+      dy: indexValuation.fundamental?.divYieldPct ?? null,
+      short: `${indexValuation.horizons.short.bear}~${indexValuation.horizons.short.bull} (中樞 ${indexValuation.horizons.short.mid})`,
+      medium: `${indexValuation.horizons.medium.bear}~${indexValuation.horizons.medium.bull} (中樞 ${indexValuation.horizons.medium.mid})`,
+      long: `${indexValuation.horizons.long.bear}~${indexValuation.horizons.long.bull} (中樞 ${indexValuation.horizons.long.mid})`,
+    } : null,
     earnings: upcomingEarnings.slice(0, 5).map((e) => ({
       sym: e.sym,
       date: e.date,

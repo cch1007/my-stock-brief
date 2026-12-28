@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.07</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.08</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -511,10 +511,11 @@
             <button type="button" data-iv-mode="long" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">長線 6-12月</button>
             <button type="button" data-iv-mode="pe" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">PE 河流線</button>
             <button type="button" data-iv-mode="pb" class="iv-mode-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">PB 河流線</button>
+            <button id="iv-wave-toggle" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-cyan-100 dark:hover:bg-cyan-900/40 border border-slate-200 dark:border-slate-700 transition" title="僅大盤指數顯示：開關波浪 ZigZag 轉折與費波那契測幅">🌊 波浪轉折</button>
           </div>
         </div>
 
-        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.07） -->
+        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.08） -->
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
           <div class="flex flex-wrap items-center gap-1 text-[11px] font-bold">
             <button type="button" data-iv-sym="^TWII" class="iv-sym-btn px-2 py-1 rounded-md bg-fuchsia-600 text-white transition">加權指數</button>
@@ -547,6 +548,7 @@
             <span id="iv-chart-caption" class="font-bold text-fuchsia-700 dark:text-fuchsia-300">目前套用：短線 (1～2 週) 估值延伸帶</span>
           </div>
           <div id="iv-chart-wrap" class="w-full overflow-x-auto"></div>
+          <div id="iv-wave-box" class="hidden rounded-lg bg-cyan-50/70 dark:bg-cyan-950/30 border border-cyan-200/70 dark:border-cyan-900/50 px-2.5 py-2 text-[11px] text-slate-700 dark:text-slate-200"></div>
         </div>
 
         <!-- 短・中・長未來估值三卡 -->
@@ -7031,7 +7033,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.07',
+          version: 'v19.08',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -8427,11 +8429,12 @@
         if (d.indexValuation) renderIndexValuation(d.indexValuation);
       };
 
-      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.07） ---
+      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.08） ---
       let __ivIndexData = null;
       let __ivData = null;
       let __ivMode = "short";
       let __ivCurrentSym = "^TWII";
+      let __ivWaveOn = false;
 
       const fmtPx = (v) => {
         if (v === null || v === undefined || Number.isNaN(Number(v))) return "-";
@@ -8568,6 +8571,75 @@
           }).join("");
         }
 
+        let waveSvg = "";
+        const waveBox = document.getElementById("iv-wave-box");
+        const isTwii = (__ivCurrentSym === "^TWII");
+        if (isTwii && __ivWaveOn && n >= 10) {
+          const calcZigZag = (arr, pct) => {
+            const pv = [];
+            let trend = 0, hiI = 0, loI = 0;
+            for (let i = 0; i < arr.length; i++) {
+              const b = arr[i];
+              if (trend === 0) {
+                if (b.h >= arr[loI].l * (1 + pct)) { pv.push({ t: "L", i: loI, v: arr[loI].l, d: arr[loI].d }); trend = 1; hiI = i; }
+                else if (b.l <= arr[hiI].h * (1 - pct)) { pv.push({ t: "H", i: hiI, v: arr[hiI].h, d: arr[hiI].d }); trend = -1; loI = i; }
+                else { if (b.h > arr[hiI].h) hiI = i; if (b.l < arr[loI].l) loI = i; }
+              } else if (trend === 1) {
+                if (b.h >= arr[hiI].h) hiI = i;
+                else if (b.l <= arr[hiI].h * (1 - pct)) { pv.push({ t: "H", i: hiI, v: arr[hiI].h, d: arr[hiI].d }); trend = -1; loI = i; }
+              } else {
+                if (b.l <= arr[loI].l) loI = i;
+                else if (b.h >= arr[loI].l * (1 + pct)) { pv.push({ t: "L", i: loI, v: arr[loI].l, d: arr[loI].d }); trend = 1; hiI = i; }
+              }
+            }
+            if (trend === 1) pv.push({ t: "H", i: hiI, v: arr[hiI].h, d: arr[hiI].d });
+            else if (trend === -1) pv.push({ t: "L", i: loI, v: arr[loI].l, d: arr[loI].d });
+            return pv;
+          };
+          let pivots = calcZigZag(series, 0.045);
+          if (pivots.length < 3) pivots = calcZigZag(series, 0.03);
+          const hi90 = Math.max(...series.map((b) => b.h));
+          const lo90 = Math.min(...series.map((b) => b.l));
+          const span = Math.max(1, hi90 - lo90);
+          const f382 = lo90 + span * 0.382;
+          const f500 = lo90 + span * 0.500;
+          const f618 = lo90 + span * 0.618;
+          const ext100 = lo90 + span * 1.000;
+          const ext1618 = lo90 + span * 1.618;
+
+          if (pivots.length >= 2) {
+            const zzPath = pivots.map((p, idx) => `${idx === 0 ? "M" : "L"}${xOf(p.i).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(" ");
+            waveSvg += `<path d="${zzPath}" fill="none" stroke="#06b6d4" stroke-width="1.8" stroke-linejoin="round" />`;
+            pivots.forEach((p, idx) => {
+              const cx = xOf(p.i).toFixed(1), cy = yOf(p.v).toFixed(1);
+              const dy = p.t === "H" ? -6 : 11;
+              const col = p.t === "H" ? "#e11d48" : "#10b981";
+              waveSvg += `<circle cx="${cx}" cy="${cy}" r="3" fill="${col}" stroke="#fff" stroke-width="1" />`;
+              if (idx === 0 || idx === pivots.length - 1 || p.v === hi90 || p.v === lo90) {
+                waveSvg += `<text x="${cx}" y="${(Number(cy) + dy).toFixed(1)}" font-size="8.5" font-weight="700" text-anchor="middle" fill="${col}">${p.t} ${fmtPx(p.v)}</text>`;
+              }
+            });
+          }
+          [[ "0.618", f618 ], [ "0.500", f500 ], [ "0.382", f382 ]].forEach(([lbl, val]) => {
+            const y = yOf(val);
+            waveSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${projX0.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#06b6d4" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />`
+                     + `<text x="${padL + 3}" y="${(y - 2).toFixed(1)}" font-size="8.5" font-weight="700" fill="#0891b2">Fib ${lbl}: ${fmtPx(val)}</text>`;
+          });
+          if (waveBox) {
+            waveBox.classList.remove("hidden");
+            waveBox.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span class="font-bold text-cyan-800 dark:text-cyan-300">🌊 大盤波浪轉折參考（近90日 ZigZag ${pivots.length} 轉折）</span>
+              <span class="tabular-nums">波段高 <strong class="text-rose-600 dark:text-rose-400">${fmtPx(hi90)}</strong> ｜ 關鍵防守底 <strong class="text-emerald-600 dark:text-emerald-400">${fmtPx(lo90)}</strong></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[10.5px] tabular-nums text-slate-600 dark:text-slate-300">
+              <span>黃金分割修復：<strong>0.382</strong> ${fmtPx(f382)} ／ <strong>0.500</strong> ${fmtPx(f500)} ／ <strong>0.618</strong> ${fmtPx(f618)}</span>
+              <span>波浪延伸測幅：<strong>1.0x</strong> ${fmtPx(ext100)} ／ <strong>1.618x</strong> ${fmtPx(ext1618)}</span>
+            </div>`;
+          }
+        } else if (waveBox) {
+          waveBox.classList.add("hidden");
+        }
+
         const tickIdx = [0, Math.floor(n / 3), Math.floor((2 * n) / 3), n - 1];
         const xTicks = tickIdx.map((idx) => `<text x="${xOf(idx).toFixed(1)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="currentColor" fill-opacity="0.55">${series[idx].d.slice(5)}</text>`).join("");
 
@@ -8578,6 +8650,7 @@
           <path d="${pathOf("ma20")}" fill="none" stroke="#f59e0b" stroke-width="1.4" />
           <path d="${pathOf("ma60")}" fill="none" stroke="#0ea5e9" stroke-width="1.4" />
           <path d="${pathOf("ma240")}" fill="none" stroke="#d946ef" stroke-width="1.4" stroke-dasharray="4,2" />
+          ${waveSvg}
           ${overlaySvg}
           ${xTicks}
         </svg>`;
@@ -8609,6 +8682,11 @@
             ? "iv-sym-btn px-2 py-1 rounded-md bg-fuchsia-600 text-white transition"
             : "iv-sym-btn px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-fuchsia-400 transition";
         });
+        const waveBtn = document.getElementById("iv-wave-toggle");
+        if (waveBtn) {
+          const isIdx = (__ivCurrentSym === "^TWII");
+          waveBtn.classList.toggle("hidden", !isIdx);
+        }
 
         if (kpi) {
           kpi.innerHTML = `
@@ -8726,6 +8804,18 @@
           renderIvChart();
         });
       });
+
+      const ivWaveBtn = document.getElementById("iv-wave-toggle");
+      if (ivWaveBtn) {
+        ivWaveBtn.addEventListener("click", () => {
+          if (__ivCurrentSym !== "^TWII") return;
+          __ivWaveOn = !__ivWaveOn;
+          ivWaveBtn.className = __ivWaveOn
+            ? "px-2.5 py-1 rounded-lg bg-cyan-600 text-white border border-cyan-600 transition"
+            : "px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-cyan-100 dark:hover:bg-cyan-900/40 border border-slate-200 dark:border-slate-700 transition";
+          renderIvChart();
+        });
+      }
 
       document.querySelectorAll(".iv-sym-btn").forEach((btn) => {
         btn.addEventListener("click", () => {

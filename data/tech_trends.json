@@ -2,64 +2,161 @@
   "ok": true,
   "version": "tech-trends-v1.0",
   "updatedDate": "2026-12-29",
-  "updatedTime": "01:08",
-  "updated": "2026-12-29T01:08:20.234+08:00",
+  "updatedTime": "15:09",
+  "updated": "2026-12-29T15:09:50.355+08:00",
   "engine": "gemini-flash-lite-latest",
   "trackedGiantsCount": 15,
-  "executiveSummary": "今日美股科技巨頭聚焦於雲端AI資本支出擴張與記憶體強勁獲利成長，美光與博通等大廠展現強勁的AI晶片與HBM需求動能。此趨勢將直接挹注台積電先進製程與封裝、記憶體模組及AI伺服器供應鏈，推動相關台股供應商營運持續向上。",
+  "executiveSummary": "今日美股科技巨頭聚焦 AI 算力持續擴張與記憶體強勁需求，AMD 預期 AI 算力將再成長百倍，美光與蘋果合作深化帶動 2027 年獲利爆發。整體動能有利於台股先進製程、HBM 供應鏈與 AI 伺服器代工廠。",
   "macro": {
-    "soxPrice": null,
-    "soxRet5d": null,
-    "soxRet20d": null,
-    "gspcRet20d": null,
-    "twiiRet20d": null,
-    "usdTwd": null,
-    "tsmAdrPrice": null,
-    "tw2330Price": null,
-    "tsmAdrPremiumPct": null,
-    "soxxRet20d": null,
-    "igvRet20d": null,
-    "hwSwSpread20d": null,
-    "hwSwLabel": "資料待更新"
+    "soxPrice": 9825.07,
+    "soxRet5d": -3.62,
+    "soxRet20d": 6.95,
+    "gspcRet20d": 1.66,
+    "twiiRet20d": -5.7,
+    "usdTwd": 33.05,
+    "tsmAdrPrice": 348.03,
+    "tw2330Price": 2140,
+    "tsmAdrPremiumPct": 7.5,
+    "soxxRet20d": 6.37,
+    "igvRet20d": 6.85,
+    "hwSwSpread20d": -0.48,
+    "hwSwLabel": "軟硬均衡 (-0.48%)"
   },
   "sectors": [
     {
-      "id": "ai_compute",
-      "name": "AI 算力與先進製程",
-      "short": "AI算力",
-      "score": 50,
-      "status": "⚖️ 整理觀望",
-      "usRet5d": null,
-      "usRet20d": null,
-      "usRet60d": null,
-      "twRet5d": null,
-      "twRet20d": null,
-      "twRet60d": null,
-      "rs20d": 0,
-      "topUs": null,
-      "topTw": null,
+      "id": "cpo_network",
+      "name": "矽光子 CPO 與網通",
+      "short": "矽光子CPO",
+      "score": 85,
+      "status": "🔥 主升強勢",
+      "usRet5d": -5.98,
+      "usRet20d": 20.71,
+      "usRet60d": -15.29,
+      "twRet5d": -5.01,
+      "twRet20d": -2.53,
+      "twRet60d": -29.41,
+      "rs20d": 19.05,
+      "topUs": {
+        "sym": "ANET",
+        "ret20d": 34.32
+      },
+      "topTw": {
+        "code": "2345",
+        "name": "智邦",
+        "ret20d": 5.96
+      },
       "twCodes": [
-        "2330",
-        "3711",
-        "3661",
-        "3131"
+        "2345",
+        "3163",
+        "6442"
+      ]
+    },
+    {
+      "id": "memory_hbm",
+      "name": "HBM 與記憶體",
+      "short": "記憶體",
+      "score": 81,
+      "status": "🔥 主升強勢",
+      "usRet5d": -4.63,
+      "usRet20d": 19.04,
+      "usRet60d": -27.25,
+      "twRet5d": 2.55,
+      "twRet20d": -0.4,
+      "twRet60d": -25.88,
+      "rs20d": 17.38,
+      "topUs": {
+        "sym": "WDC",
+        "ret20d": 22.72
+      },
+      "topTw": {
+        "code": "3260",
+        "name": "威剛",
+        "ret20d": 10.99
+      },
+      "twCodes": [
+        "2408",
+        "8299",
+        "3260"
+      ]
+    },
+    {
+      "id": "robotics_ev",
+      "name": "機器人與自駕",
+      "short": "機器人",
+      "score": 75,
+      "status": "🔥 主升強勢",
+      "usRet5d": 1.31,
+      "usRet20d": -1.04,
+      "usRet60d": 8.86,
+      "twRet5d": 3.07,
+      "twRet20d": 28.68,
+      "twRet60d": 1.13,
+      "rs20d": -2.7,
+      "topUs": {
+        "sym": "ISRG",
+        "ret20d": 1.45
+      },
+      "topTw": {
+        "code": "2359",
+        "name": "所羅門",
+        "ret20d": 51.33
+      },
+      "twCodes": [
+        "2049",
+        "2359",
+        "1590"
+      ]
+    },
+    {
+      "id": "cloud_capex",
+      "name": "四大雲端巨頭 CapEx",
+      "short": "雲端巨頭",
+      "score": 67,
+      "status": "🌱 剛轉強",
+      "usRet5d": 2.82,
+      "usRet20d": 5.85,
+      "usRet60d": -3.24,
+      "twRet5d": -2.29,
+      "twRet20d": 1.9,
+      "twRet60d": -14.95,
+      "rs20d": 4.19,
+      "topUs": {
+        "sym": "META",
+        "ret20d": 15.92
+      },
+      "topTw": {
+        "code": "2345",
+        "name": "智邦",
+        "ret20d": 5.96
+      },
+      "twCodes": [
+        "2382",
+        "6669",
+        "2345"
       ]
     },
     {
       "id": "ai_server",
       "name": "AI 伺服器與液冷電源",
       "short": "AI伺服器",
-      "score": 50,
-      "status": "⚖️ 整理觀望",
-      "usRet5d": null,
-      "usRet20d": null,
-      "usRet60d": null,
-      "twRet5d": null,
-      "twRet20d": null,
-      "twRet60d": null,
-      "rs20d": 0,
-      "topUs": null,
-      "topTw": null,
+      "score": 61,
+      "status": "🌱 剛轉強",
+      "usRet5d": 0.44,
+      "usRet20d": 10.1,
+      "usRet60d": -31.34,
+      "twRet5d": 0.37,
+      "twRet20d": -5.23,
+      "twRet60d": -22.78,
+      "rs20d": 8.44,
+      "topUs": {
+        "sym": "DELL",
+        "ret20d": 12.83
+      },
+      "topTw": {
+        "code": "2382",
+        "name": "廣達",
+        "ret20d": 5.23
+      },
       "twCodes": [
         "2382",
         "3231",
@@ -69,211 +166,100 @@
       ]
     },
     {
-      "id": "memory_hbm",
-      "name": "HBM 與記憶體",
-      "short": "記憶體",
-      "score": 50,
+      "id": "ai_compute",
+      "name": "AI 算力與先進製程",
+      "short": "AI算力",
+      "score": 53,
       "status": "⚖️ 整理觀望",
-      "usRet5d": null,
-      "usRet20d": null,
-      "usRet60d": null,
-      "twRet5d": null,
-      "twRet20d": null,
-      "twRet60d": null,
-      "rs20d": 0,
-      "topUs": null,
-      "topTw": null,
+      "usRet5d": -1.21,
+      "usRet20d": 8.39,
+      "usRet60d": -17.8,
+      "twRet5d": -8.18,
+      "twRet20d": -10.98,
+      "twRet60d": -22.59,
+      "rs20d": 6.73,
+      "topUs": {
+        "sym": "AVGO",
+        "ret20d": 29.38
+      },
+      "topTw": {
+        "code": "3661",
+        "name": "世芯-KY",
+        "ret20d": -2.41
+      },
       "twCodes": [
-        "2408",
-        "8299",
-        "3260"
-      ]
-    },
-    {
-      "id": "cpo_network",
-      "name": "矽光子 CPO 與網通",
-      "short": "矽光子CPO",
-      "score": 50,
-      "status": "⚖️ 整理觀望",
-      "usRet5d": null,
-      "usRet20d": null,
-      "usRet60d": null,
-      "twRet5d": null,
-      "twRet20d": null,
-      "twRet60d": null,
-      "rs20d": 0,
-      "topUs": null,
-      "topTw": null,
-      "twCodes": [
-        "2345",
-        "3163",
-        "6442"
-      ]
-    },
-    {
-      "id": "cloud_capex",
-      "name": "四大雲端巨頭 CapEx",
-      "short": "雲端巨頭",
-      "score": 50,
-      "status": "⚖️ 整理觀望",
-      "usRet5d": null,
-      "usRet20d": null,
-      "usRet60d": null,
-      "twRet5d": null,
-      "twRet20d": null,
-      "twRet60d": null,
-      "rs20d": 0,
-      "topUs": null,
-      "topTw": null,
-      "twCodes": [
-        "2382",
-        "6669",
-        "2345"
-      ]
-    },
-    {
-      "id": "edge_ai",
-      "name": "消費電子與邊緣 AI",
-      "short": "邊緣AI",
-      "score": 50,
-      "status": "⚖️ 整理觀望",
-      "usRet5d": null,
-      "usRet20d": null,
-      "usRet60d": null,
-      "twRet5d": null,
-      "twRet20d": null,
-      "twRet60d": null,
-      "rs20d": 0,
-      "topUs": null,
-      "topTw": null,
-      "twCodes": [
-        "2454",
-        "2317",
-        "3008"
-      ]
-    },
-    {
-      "id": "robotics_ev",
-      "name": "機器人與自駕",
-      "short": "機器人",
-      "score": 50,
-      "status": "⚖️ 整理觀望",
-      "usRet5d": null,
-      "usRet20d": null,
-      "usRet60d": null,
-      "twRet5d": null,
-      "twRet20d": null,
-      "twRet60d": null,
-      "rs20d": 0,
-      "topUs": null,
-      "topTw": null,
-      "twCodes": [
-        "2049",
-        "2359",
-        "1590"
+        "2330",
+        "3711",
+        "3661",
+        "3131"
       ]
     },
     {
       "id": "satellite",
       "name": "低軌衛星與航太",
       "short": "低軌衛星",
-      "score": 50,
-      "status": "⚖️ 整理觀望",
-      "usRet5d": null,
-      "usRet20d": null,
-      "usRet60d": null,
-      "twRet5d": null,
-      "twRet20d": null,
-      "twRet60d": null,
-      "rs20d": 0,
-      "topUs": null,
-      "topTw": null,
+      "score": 38,
+      "status": "❄️ 資金流出",
+      "usRet5d": -7.65,
+      "usRet20d": 2.62,
+      "usRet60d": -38.3,
+      "twRet5d": -1.88,
+      "twRet20d": 2.74,
+      "twRet60d": -0.95,
+      "rs20d": 0.96,
+      "topUs": {
+        "sym": "RKLB",
+        "ret20d": 6.53
+      },
+      "topTw": {
+        "code": "6285",
+        "name": "啟碁",
+        "ret20d": 22.69
+      },
       "twCodes": [
         "2313",
         "3491",
         "6285"
       ]
+    },
+    {
+      "id": "edge_ai",
+      "name": "消費電子與邊緣 AI",
+      "short": "邊緣AI",
+      "score": 28,
+      "status": "❄️ 資金流出",
+      "usRet5d": -0.42,
+      "usRet20d": -6.2,
+      "usRet60d": -2.82,
+      "twRet5d": -0.97,
+      "twRet20d": -4.88,
+      "twRet60d": -22.49,
+      "rs20d": -7.86,
+      "topUs": {
+        "sym": "AAPL",
+        "ret20d": -4.12
+      },
+      "topTw": {
+        "code": "2317",
+        "name": "鴻海",
+        "ret20d": 0.66
+      },
+      "twCodes": [
+        "2454",
+        "2317",
+        "3008"
+      ]
     }
   ],
   "insights": [
     {
-      "company": "NVDA",
-      "companyZh": "輝達 NVIDIA",
-      "speaker": "NVIDIA 官方與市場法人",
-      "headlineZh": "輝達與美光2027年獲利成長看好，AI算力需求持續強勁",
-      "sentiment": "bullish",
-      "sentimentLabel": "🔴 明確利多",
-      "twImpact": "輝達與美光強勁的獲利與AI需求預期，直接帶動台積電先進製程與CoWoS先進封裝訂單，擴大台灣半導體供應鏈的成長動能。",
-      "twStocks": [
-        "2330 台積電",
-        "3711 日月光投控"
-      ],
-      "date": "2026-12-28",
-      "url": "https://news.google.com/rss/articles/CBMijwFBVV95cUxNaWx6QW0zeUlEV2FDUEZsb1pKRGVCYjVnUXBDbUxEdlU1R01kYTRiZE03cUNaaEFkVHl3RkZrV3M0SWVzcFpNWWFjYXJBQ3FIVjdTSTJMUjEtNkJZZnJ5aUthZ0QtdG9lY2IxWEV2Q1FkY056bER0bWoyT2JMdktramhVVkNOUTBhdGJVaEFWVQ?oc=5",
-      "source": "shattered.io"
-    },
-    {
-      "company": "MU",
-      "companyZh": "美光 Micron",
-      "speaker": "Micron 財報與法人分析",
-      "headlineZh": "美光創紀錄營收並獲大單挹注，HBM與記憶體供需維持高檔",
-      "sentiment": "bullish",
-      "sentimentLabel": "🔴 明確利多",
-      "twImpact": "美光記憶體營收創新高並切入指標客戶，有助於推升台灣記憶體模組及封測廠的報價與出貨表現。",
-      "twStocks": [
-        "3711 日月光投控",
-        "2408 南亞科",
-        "8299 群聯",
-        "3260 威剛"
-      ],
-      "date": "2026-12-28",
-      "url": "https://news.google.com/rss/articles/CBMi3gFBVV95cUxNUDlLemVCM1hVTHBiRFFnX1pyNUYyeklzYk9LUkJRcnRBZzFuOVJnZWJ4bEM0LVlMUjZ6VVo3dmh1MU5xTFFJYk1qd3dsanhFWkFLRnVhUlJBaFdJUWJjRlRIenRoSXlNZ0VEd2NhWU9qUUFxNzNEbm0yT1R6YXprRHlJdm5odk9PMHUxQktnaFI5Q2QtQmFZWDlndWtuV082VWJjS0owWHluRUxLTWQ5VFNoWlBTaDBqbm50U1Q5d1o1eXd5NmRzR25HWXVUQUNXNnllUHpfSGljc1JRUWc?oc=5",
-      "source": "24/7 Wall St."
-    },
-    {
-      "company": "AVGO",
-      "companyZh": "博通 Broadcom",
-      "speaker": "Tigress Financial 分析師",
-      "headlineZh": "博通客製化AI晶片需求激增，具備轉型成長潛力",
-      "sentiment": "bullish",
-      "sentimentLabel": "🔴 明確利多",
-      "twImpact": "博通AI晶片與高速網通需求強勁，實質利多台積電晶圓代工、世芯-KY客製化晶片設計及智邦高速交換器供應鏈。",
-      "twStocks": [
-        "2330 台積電",
-        "2345 智邦",
-        "3661 世芯-KY",
-        "3711 日月光投控"
-      ],
-      "date": "2026-12-27",
-      "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTFBNa0lQZi1IRGJTckg2c0JoMUNKZmlsQm42N3p6NndwMkFQV0RxVUVwOHppdXh0Qm81N1hRUW5mTzQtREZrYUhZQVJhXzljVEw1T1ZyT2hxMHd4RjB1b1hqUTJNUlJ6MFdfak5na1FwS1JBbW1CWnhLZ3Z4SGl2dw?oc=5",
-      "source": "Stocks Down Under"
-    },
-    {
-      "company": "AMZN",
-      "companyZh": "亞馬遜 Amazon",
-      "speaker": "AWS 執行長 Matt Garman",
-      "headlineZh": "雲端大廠持續擴大AI資本支出，四大巨頭迎1.2兆美元考驗",
-      "sentiment": "bullish",
-      "sentimentLabel": "🔴 明確利多",
-      "twImpact": "亞馬遜等雲端巨頭維持龐大AI基礎設施投入，直接挹注緯穎等伺服器代工廠及高速網通、高階銅箔基板廠的出貨動能。",
-      "twStocks": [
-        "6669 緯穎",
-        "3661 世芯-KY",
-        "2345 智邦",
-        "2383 台光電"
-      ],
-      "date": "2026-12-26",
-      "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE9uTUZzWXRTYUNhYXczNUN3S1RPdEFUR3MySlFKVkhHNXdCeUd4UEQtMngtWEhjT0FPb2wzQXA0QjVkQ3ZLWXNjczhFdFdNdW43NlFqMk9rOEg3a0NlbEQzZXBhajNWMUd6R2hkN1RmX3k4cTJJVFE?oc=5",
-      "source": "BigGo Finance"
-    },
-    {
       "company": "AMD",
       "companyZh": "超微 AMD",
-      "speaker": "AMD 執行長 蘇姿丰",
-      "headlineZh": "蘇姿丰預期AI算力未來幾年將再增長百倍，MI系列動能強",
+      "speaker": "蘇姿丰／AMD CEO",
+      "headlineZh": "預期 AI 算力未來 4 至 5 年將再增長百倍，MI 系列晶片需求強勁",
       "sentiment": "bullish",
       "sentimentLabel": "🔴 明確利多",
-      "twImpact": "超微看好長期AI算力呈倍數成長，有助於深化台積電先進製程代工，並帶動緯創、英業達等伺服器代工與散熱廠商機。",
+      "twImpact": "AI 算力需求維持超高速成長，直接帶動台積電先進製程與先進封裝訂單，並有利於緯創、健策等伺服器與散熱供應鏈。",
       "twStocks": [
         "2330 台積電",
         "3231 緯創",
@@ -281,26 +267,80 @@
         "3653 健策"
       ],
       "date": "2026-12-28",
-      "url": "https://news.google.com/rss/articles/CBMid0FVX3lxTE4zb25qamdRdDkwemdNazVYb1ltNHVIN0VpTVdRT1dKSVBVTEhLa1VaaEdTQ3R3Ty1IRHQ5TGxBUWQ1dTFucklUVjM1Rzc5STVZMU1ZQ29nTjF4Y0hoZkpkM2tydDVtak82cjVXdlA1bmtlc1A1eFdv?oc=5",
-      "source": "nwitimes.com"
+      "url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxPcDVaZVpUWnJCSmlEQi11QmpQTE1KYmpucnBKRllRUEpIMWZsb0w4Q200ek1MSDVpRkxsVHFiMGZkX2dFMERPcGJlRWFsZmhQOUVaRjJzaWk4YVVMZ3lyN292eWFmRmhselpzNTBsN0tPSW0weng1bWI5RmtDZWxQejhaWWItTTJjektxSHJ5czVPZlNmZXdudg?oc=5",
+      "source": "Yahoo Finance"
     },
     {
-      "company": "TSLA",
-      "companyZh": "特斯拉 Tesla",
-      "speaker": "Elon Musk 與市場評論",
-      "headlineZh": "馬斯克呼籲相信指數級成長，Robotaxi發展備受矚目",
+      "company": "MU",
+      "companyZh": "美光 Micron",
+      "speaker": "Sanjay Mehrotra／Micron CEO",
+      "headlineZh": "美光成功切入蘋果供應鏈，2027 年獲利爆發引發市場高度關注",
       "sentiment": "bullish",
       "sentimentLabel": "🔴 明確利多",
-      "twImpact": "特斯拉積極推進自駕與機器人技術，推動台達電電源管理、和大傳動元件及所羅門機器人視覺相關供應鏈的發展。",
+      "twImpact": "記憶體大廠美光獲利能力大幅提升，HBM 及高階 DRAM 供需吃緊，有利於國內記憶體南亞科、群聯及封測大廠日月光投控。",
       "twStocks": [
-        "2308 台達電",
-        "1536 和大",
-        "2049 上銀",
-        "2359 所羅門"
+        "2408 南亞科",
+        "8299 群聯",
+        "3260 威剛",
+        "3711 日月光投控"
+      ],
+      "date": "2026-12-27",
+      "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTFBNa0lQZi1IRGJTckg2c0JoMUNKZmlsQm42N3p6NndwMkFQV0RxVUVwOHppdXh0Qm81N1hRUW5mTzQtREZrYUhZQVJhXzljVEw1T1ZyT2hxMHd4RjB1b1hqUTJNUlJ6MFdfak5na1FwS1JBbW1CWnhLZ3Z4SGl2dw?oc=5",
+      "source": "Stocks Down Under"
+    },
+    {
+      "company": "MSFT",
+      "companyZh": "微軟 Microsoft",
+      "speaker": "Satya Nadella／Microsoft CEO",
+      "headlineZh": "微軟執行長對市場 AI 狂熱提出審慎警示，引發資本支出效益關注",
+      "sentiment": "neutral",
+      "sentimentLabel": "🟡 中性觀察",
+      "twImpact": "雲端巨頭對 AI 投資效益轉趨理性，雖短期不改資料中心建置步調，但供應鏈仍需密切關注後續伺服器出貨與毛利率變化。",
+      "twStocks": [
+        "2382 廣達",
+        "6669 緯穎",
+        "2345 智邦",
+        "2308 台達電"
+      ],
+      "date": "2026-12-29",
+      "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE9RMG9Udnk1VEZTZXo1SHFobVl0djMxMWJiaGdRRF83eEl3a3JuZ1luVC00RFJnenJBRkJGRFU2MUJ4enpZb0Nvck84S01pQUpjZ2VaMFhBVGpnNUFPWEZfQ2JNYndmckpzSU1PY1k3aFFLd0g4MVE?oc=5",
+      "source": "BigGo Finance"
+    },
+    {
+      "company": "AVGO",
+      "companyZh": "博通 Broadcom",
+      "speaker": "陳福陽／Broadcom CEO",
+      "headlineZh": "博通人工智慧晶片與高速網通營收指引持續看旺",
+      "sentiment": "bullish",
+      "sentimentLabel": "🔴 明確利多",
+      "twImpact": "客製化 AI ASIC 晶片與高速乙太網交換器需求強勁，實質利好台積電高階代工、世芯-KY 及智邦等網通供應鏈。",
+      "twStocks": [
+        "2330 台積電",
+        "2345 智邦",
+        "3661 世芯-KY",
+        "3711 日月光投控"
+      ],
+      "date": "2026-12-29",
+      "url": "https://www.thestreet.com/technology/microsoft-ceo-satya-nadella-cools-wall-street-ai-hype?.tsrc=rss",
+      "source": "Yahoo Finance"
+    },
+    {
+      "company": "AMZN",
+      "companyZh": "亞馬遜 Amazon",
+      "speaker": "Matt Garman／AWS CEO",
+      "headlineZh": "AWS 總裁強調在 AI 實驗室瘋搶晶片之餘仍保留資源給新創企業",
+      "sentiment": "bullish",
+      "sentimentLabel": "🔴 明確利多",
+      "twImpact": "顯示雲端運算與 AI 基礎設施需求全面擴散，推升 AWS Trainium 自研 ASIC 晶片及相關雲端伺服器擴產動能，有利緯穎等供應商。",
+      "twStocks": [
+        "6669 緯穎",
+        "3661 世芯-KY",
+        "2345 智邦",
+        "2383 台光電"
       ],
       "date": "2026-12-28",
-      "url": "https://finance.yahoo.com/technology/ai/articles/broadcom-growth-potential-apos-transformational-155116129.html?.tsrc=rss",
-      "source": "Yahoo Finance"
+      "url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxQelVsY0dSUGpmTFVDN2ZxbWVZa3BXbmZKMkU1X0pxYjcwSlp6Slhxck1TcmdfVHFyc01qNkswNXNWZ2RDRVRDLVJqNzRiaXBpYm01SHBRZkwyZkRpejdLZWl2dFptcUhNWkdLeEJFLVhnN2Z3TWVMMk5ZS1J2S1d2c3hzN0pvdlZqV3JFSmhhX3dqdmRjc1dtcDl0YzY4SnBrcTFJWTJsZ0k5ZlI2dGNhaDdGenRvRDBWNGRuTWsyanRTNHFYSWtv0gHMAUFVX3lxTFBQV2ppRE53c0g3eFFVV0ZvOEJ5a1YwZmt5ZFFTU1gxVlgwOHlFY0lCaWduTXhBRlVfcDdaMmhPbnlIYmo2bWgyMlFoNGpBaHdBU2ZVNXZZRHdYVk5ta2pyU3pROWE4ZlZaSTFRYjg4UURNRkdtN1h6SUdwWDJOYk1UZG05WjlOOHJVaE5lVUoxOUV4VUtrZHNSaUdMLTFTWGVmSW5yejZrX1U5U0YzZVM1VzhKYTZidGxiUjNvTTcwV2VYcktUQXZsb0tjMg?oc=5",
+      "source": "Simply Wall St"
     }
   ],
   "twRevenues": [
@@ -326,18 +366,6 @@
       "momPct": 1.83,
       "yoyPct": 365.43,
       "cumYoyPct": 558.04,
-      "tag": "🔥 高成長"
-    },
-    {
-      "code": "8299",
-      "name": "群聯",
-      "market": "上櫃",
-      "industry": "半導體業",
-      "ym": "2026-11",
-      "revBillion": 302.16,
-      "momPct": -4.17,
-      "yoyPct": 330.32,
-      "cumYoyPct": 301.36,
       "tag": "🔥 高成長"
     },
     {
@@ -461,30 +489,6 @@
       "tag": "🔥 高成長"
     },
     {
-      "code": "3131",
-      "name": "弘塑",
-      "market": "上櫃",
-      "industry": "半導體業",
-      "ym": "2026-11",
-      "revBillion": 8.39,
-      "momPct": 11.37,
-      "yoyPct": 48.27,
-      "cumYoyPct": 29.58,
-      "tag": "🔥 高成長"
-    },
-    {
-      "code": "3163",
-      "name": "波若威",
-      "market": "上櫃",
-      "industry": "通信網路業",
-      "ym": "2026-11",
-      "revBillion": 3.11,
-      "momPct": 50.2,
-      "yoyPct": 45.83,
-      "cumYoyPct": 21.05,
-      "tag": "🔥 高成長"
-    },
-    {
       "code": "2308",
       "name": "台達電",
       "market": "上市",
@@ -507,18 +511,6 @@
       "yoyPct": 38.82,
       "cumYoyPct": 61.88,
       "tag": "🔥 高成長"
-    },
-    {
-      "code": "3491",
-      "name": "昇達科",
-      "market": "上櫃",
-      "industry": "通信網路業",
-      "ym": "2026-11",
-      "revBillion": 3.47,
-      "momPct": 26.5,
-      "yoyPct": 21.82,
-      "cumYoyPct": 58.9,
-      "tag": "📈 雙成長"
     }
   ],
   "upcomingEarnings": [
@@ -654,58 +646,50 @@
     }
   ],
   "twStockSignals": {
-    "1536": {
-      "sectorName": "TSLA",
-      "sectorStatus": "🔴 明確利多",
-      "sectorScore": 60,
-      "catalyst": "TSLA 利多",
-      "sentiment": "bullish"
-    },
     "1590": {
       "sectorName": "機器人",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "🔥 主升強勢",
+      "sectorScore": 75,
       "catalyst": null
     },
     "2049": {
       "sectorName": "機器人",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
-      "catalyst": "TSLA 利多",
-      "sentiment": "bullish"
+      "sectorStatus": "🔥 主升強勢",
+      "sectorScore": 75,
+      "catalyst": null
     },
     "2308": {
       "sectorName": "AI伺服器",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
-      "catalyst": "TSLA 利多",
-      "sentiment": "bullish"
+      "sectorStatus": "🌱 剛轉強",
+      "sectorScore": 61,
+      "catalyst": "MSFT 關注",
+      "sentiment": "neutral"
     },
     "2313": {
       "sectorName": "低軌衛星",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "❄️ 資金流出",
+      "sectorScore": 38,
       "catalyst": null
     },
     "2317": {
       "sectorName": "AI伺服器",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "🌱 剛轉強",
+      "sectorScore": 61,
       "catalyst": null
     },
     "2330": {
       "sectorName": "AI算力",
       "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
-      "catalyst": "NVDA 利多",
+      "sectorScore": 53,
+      "catalyst": "AMD 利多",
       "sentiment": "bullish"
     },
     "2345": {
       "sectorName": "矽光子CPO",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
-      "catalyst": "AVGO 利多",
-      "sentiment": "bullish"
+      "sectorStatus": "🔥 主升強勢",
+      "sectorScore": 85,
+      "catalyst": "MSFT 關注",
+      "sentiment": "neutral"
     },
     "2356": {
       "sectorName": "AMD",
@@ -716,16 +700,16 @@
     },
     "2359": {
       "sectorName": "機器人",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
-      "catalyst": "TSLA 利多",
-      "sentiment": "bullish"
+      "sectorStatus": "🔥 主升強勢",
+      "sectorScore": 75,
+      "catalyst": null
     },
     "2382": {
-      "sectorName": "AI伺服器",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
-      "catalyst": null
+      "sectorName": "雲端巨頭",
+      "sectorStatus": "🌱 剛轉強",
+      "sectorScore": 67,
+      "catalyst": "MSFT 關注",
+      "sentiment": "neutral"
     },
     "2383": {
       "sectorName": "AMZN",
@@ -736,59 +720,59 @@
     },
     "2408": {
       "sectorName": "記憶體",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "🔥 主升強勢",
+      "sectorScore": 81,
       "catalyst": "MU 利多",
       "sentiment": "bullish"
     },
     "2454": {
       "sectorName": "邊緣AI",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "❄️ 資金流出",
+      "sectorScore": 28,
       "catalyst": null
     },
     "3008": {
       "sectorName": "邊緣AI",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "❄️ 資金流出",
+      "sectorScore": 28,
       "catalyst": null
     },
     "3017": {
       "sectorName": "AI伺服器",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "🌱 剛轉強",
+      "sectorScore": 61,
       "catalyst": null
     },
     "3131": {
       "sectorName": "AI算力",
       "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorScore": 53,
       "catalyst": null
     },
     "3163": {
       "sectorName": "矽光子CPO",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "🔥 主升強勢",
+      "sectorScore": 85,
       "catalyst": null
     },
     "3231": {
       "sectorName": "AI伺服器",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "🌱 剛轉強",
+      "sectorScore": 61,
       "catalyst": "AMD 利多",
       "sentiment": "bullish"
     },
     "3260": {
       "sectorName": "記憶體",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "🔥 主升強勢",
+      "sectorScore": 81,
       "catalyst": "MU 利多",
       "sentiment": "bullish"
     },
     "3491": {
       "sectorName": "低軌衛星",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "❄️ 資金流出",
+      "sectorScore": 38,
       "catalyst": null
     },
     "3653": {
@@ -801,43 +785,1245 @@
     "3661": {
       "sectorName": "AI算力",
       "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorScore": 53,
       "catalyst": "AVGO 利多",
       "sentiment": "bullish"
     },
     "3711": {
       "sectorName": "AI算力",
       "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
-      "catalyst": "NVDA 利多",
+      "sectorScore": 53,
+      "catalyst": "MU 利多",
       "sentiment": "bullish"
     },
     "6285": {
       "sectorName": "低軌衛星",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "❄️ 資金流出",
+      "sectorScore": 38,
       "catalyst": null
     },
     "6442": {
       "sectorName": "矽光子CPO",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "🔥 主升強勢",
+      "sectorScore": 85,
       "catalyst": null
     },
     "6669": {
       "sectorName": "雲端巨頭",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
-      "catalyst": "AMZN 利多",
-      "sentiment": "bullish"
+      "sectorStatus": "🌱 剛轉強",
+      "sectorScore": 67,
+      "catalyst": "MSFT 關注",
+      "sentiment": "neutral"
     },
     "8299": {
       "sectorName": "記憶體",
-      "sectorStatus": "⚖️ 整理觀望",
-      "sectorScore": 50,
+      "sectorStatus": "🔥 主升強勢",
+      "sectorScore": 81,
       "catalyst": "MU 利多",
       "sentiment": "bullish"
     }
   },
-  "indexValuation": null
+  "indexValuation": {
+    "date": "2026-12-29",
+    "close": 38774,
+    "stance": "💎 跌破年線・價值打底區",
+    "technicals": {
+      "ma5": 38124,
+      "ma20": 38742,
+      "ma60": 42329,
+      "ma120": 43843,
+      "ma240": 40596,
+      "ma240BiasPct": -4.49,
+      "atr14": 1237,
+      "bbUpper": 41953,
+      "bbLower": 35531,
+      "hi60": 49969,
+      "lo60": 34848
+    },
+    "fundamental": {
+      "date": "2026-12-28",
+      "matchedStocks": 1078,
+      "pe": 17.93,
+      "pb": 3.13,
+      "divYieldPct": 2,
+      "impliedEps": 2162.52,
+      "impliedBvps": 12387.86,
+      "peBands": {
+        "pe15": 32438,
+        "pe18": 38925,
+        "pe20": 43250,
+        "pe22": 47575,
+        "fwd12mMid": 43207,
+        "fwd12mBull": 51381,
+        "fwd12mBear": 32438
+      },
+      "pbBands": {
+        "pb20": 24776,
+        "pb25": 30970,
+        "pb30": 37164,
+        "pb35": 43358
+      }
+    },
+    "horizons": {
+      "short": {
+        "label": "短線 (1～2 週)",
+        "bear": 35531,
+        "mid": 38742,
+        "bull": 41953,
+        "method": "箱型 × 布林 ±2σ × ATR(14)"
+      },
+      "medium": {
+        "label": "中線 (1～3 月)",
+        "bear": 34848,
+        "mid": 40114,
+        "bull": 43286,
+        "method": "威科夫 × 費波那契修復 × 官方 PE 錨"
+      },
+      "long": {
+        "label": "長線 (6～12 月)",
+        "bear": 33473,
+        "mid": 43729,
+        "bull": 51266,
+        "method": "道氏年線複利軸 × 官方 PE/PB 雙軌"
+      }
+    },
+    "brokerConsensus": {
+      "year": 2027,
+      "asOf": "2026-12-27",
+      "count": 8,
+      "highMedian": 54500,
+      "highMin": 52000,
+      "highMax": 60000,
+      "lowMedian": 37000,
+      "lowMin": 32000,
+      "lowMax": 48000,
+      "midPoint": 45750,
+      "upsidePct": 40.56,
+      "source": "國內八大投顧 2027 台股展望統計",
+      "firms": [
+        {
+          "name": "國泰證期",
+          "low": null,
+          "high": 60000
+        },
+        {
+          "name": "中信投顧",
+          "low": 48000,
+          "high": 57000
+        },
+        {
+          "name": "凱基投顧",
+          "low": null,
+          "high": 55000
+        },
+        {
+          "name": "富邦投顧",
+          "low": 35000,
+          "high": 55000
+        },
+        {
+          "name": "統一投顧",
+          "low": 37000,
+          "high": 54000
+        },
+        {
+          "name": "永豐投顧",
+          "low": 37000,
+          "high": 53000
+        },
+        {
+          "name": "群益投顧",
+          "low": 32000,
+          "high": 53000
+        },
+        {
+          "name": "玉山投顧",
+          "low": null,
+          "high": 52000
+        }
+      ]
+    },
+    "chartSeries": [
+      {
+        "d": "2026-08-18",
+        "o": 45922,
+        "h": 46064,
+        "l": 45225,
+        "c": 45309,
+        "ma20": 44010,
+        "ma60": 44794,
+        "ma240": 34336,
+        "bbU": 47437,
+        "bbL": 40583
+      },
+      {
+        "d": "2026-08-19",
+        "o": 45071,
+        "h": 45071,
+        "l": 44309,
+        "c": 44719,
+        "ma20": 44005,
+        "ma60": 44812,
+        "ma240": 34423,
+        "bbU": 47427,
+        "bbL": 40583
+      },
+      {
+        "d": "2026-08-20",
+        "o": 44942,
+        "h": 45160,
+        "l": 44446,
+        "c": 44934,
+        "ma20": 44009,
+        "ma60": 44835,
+        "ma240": 34511,
+        "bbU": 47436,
+        "bbL": 40582
+      },
+      {
+        "d": "2026-08-21",
+        "o": 44923,
+        "h": 45255,
+        "l": 44584,
+        "c": 45224,
+        "ma20": 44088,
+        "ma60": 44852,
+        "ma240": 34598,
+        "bbU": 47550,
+        "bbL": 40626
+      },
+      {
+        "d": "2026-08-24",
+        "o": 45240,
+        "h": 45362,
+        "l": 44762,
+        "c": 44762,
+        "ma20": 44144,
+        "ma60": 44870,
+        "ma240": 34683,
+        "bbU": 47612,
+        "bbL": 40676
+      },
+      {
+        "d": "2026-08-25",
+        "o": 44728,
+        "h": 45169,
+        "l": 44210,
+        "c": 45169,
+        "ma20": 44322,
+        "ma60": 44878,
+        "ma240": 34770,
+        "bbU": 47611,
+        "bbL": 41033
+      },
+      {
+        "d": "2026-08-26",
+        "o": 45158,
+        "h": 45878,
+        "l": 44926,
+        "c": 45833,
+        "ma20": 44612,
+        "ma60": 44886,
+        "ma240": 34860,
+        "bbU": 47308,
+        "bbL": 41916
+      },
+      {
+        "d": "2026-08-27",
+        "o": 45890,
+        "h": 46402,
+        "l": 45890,
+        "c": 45975,
+        "ma20": 44914,
+        "ma60": 44893,
+        "ma240": 34950,
+        "bbU": 46615,
+        "bbL": 43213
+      },
+      {
+        "d": "2026-08-28",
+        "o": 46071,
+        "h": 46575,
+        "l": 46071,
+        "c": 46331,
+        "ma20": 45075,
+        "ma60": 44891,
+        "ma240": 35043,
+        "bbU": 46672,
+        "bbL": 43478
+      },
+      {
+        "d": "2026-08-31",
+        "o": 46225,
+        "h": 46225,
+        "l": 45450,
+        "c": 46128,
+        "ma20": 45212,
+        "ma60": 44898,
+        "ma240": 35135,
+        "bbU": 46670,
+        "bbL": 43754
+      },
+      {
+        "d": "2026-09-01",
+        "o": 46177,
+        "h": 46949,
+        "l": 46081,
+        "c": 46949,
+        "ma20": 45391,
+        "ma60": 44930,
+        "ma240": 35230,
+        "bbU": 46775,
+        "bbL": 44007
+      },
+      {
+        "d": "2026-09-02",
+        "o": 46901,
+        "h": 46947,
+        "l": 46165,
+        "c": 46165,
+        "ma20": 45469,
+        "ma60": 44974,
+        "ma240": 35322,
+        "bbU": 46844,
+        "bbL": 44094
+      },
+      {
+        "d": "2026-09-03",
+        "o": 46325,
+        "h": 46517,
+        "l": 45839,
+        "c": 45858,
+        "ma20": 45542,
+        "ma60": 44993,
+        "ma240": 35411,
+        "bbU": 46834,
+        "bbL": 44250
+      },
+      {
+        "d": "2026-09-04",
+        "o": 45991,
+        "h": 46621,
+        "l": 45967,
+        "c": 46551,
+        "ma20": 45658,
+        "ma60": 45049,
+        "ma240": 35502,
+        "bbU": 46871,
+        "bbL": 44445
+      },
+      {
+        "d": "2026-09-07",
+        "o": 46724,
+        "h": 47430,
+        "l": 46724,
+        "c": 47326,
+        "ma20": 45778,
+        "ma60": 45118,
+        "ma240": 35596,
+        "bbU": 47143,
+        "bbL": 44413
+      },
+      {
+        "d": "2026-09-08",
+        "o": 47335,
+        "h": 47578,
+        "l": 47024,
+        "c": 47106,
+        "ma20": 45877,
+        "ma60": 45167,
+        "ma240": 35687,
+        "bbU": 47323,
+        "bbL": 44431
+      },
+      {
+        "d": "2026-09-09",
+        "o": 47143,
+        "h": 47548,
+        "l": 47061,
+        "c": 47183,
+        "ma20": 45961,
+        "ma60": 45197,
+        "ma240": 35779,
+        "bbU": 47503,
+        "bbL": 44419
+      },
+      {
+        "d": "2026-09-10",
+        "o": 47131,
+        "h": 47131,
+        "l": 46573,
+        "c": 46940,
+        "ma20": 46007,
+        "ma60": 45216,
+        "ma240": 35868,
+        "bbU": 47607,
+        "bbL": 44407
+      },
+      {
+        "d": "2026-09-11",
+        "o": 46651,
+        "h": 46651,
+        "l": 45942,
+        "c": 46185,
+        "ma20": 46025,
+        "ma60": 45221,
+        "ma240": 35955,
+        "bbU": 47625,
+        "bbL": 44425
+      },
+      {
+        "d": "2026-09-14",
+        "o": 46011,
+        "h": 46050,
+        "l": 45398,
+        "c": 45863,
+        "ma20": 46026,
+        "ma60": 45211,
+        "ma240": 36039,
+        "bbU": 47625,
+        "bbL": 44427
+      },
+      {
+        "d": "2026-09-15",
+        "o": 45847,
+        "h": 46010,
+        "l": 45492,
+        "c": 45511,
+        "ma20": 46036,
+        "ma60": 45174,
+        "ma240": 36123,
+        "bbU": 47620,
+        "bbL": 44452
+      },
+      {
+        "d": "2026-09-16",
+        "o": 45547,
+        "h": 46078,
+        "l": 45547,
+        "c": 45849,
+        "ma20": 46092,
+        "ma60": 45153,
+        "ma240": 36207,
+        "bbU": 47560,
+        "bbL": 44624
+      },
+      {
+        "d": "2026-09-17",
+        "o": 45936,
+        "h": 46875,
+        "l": 45936,
+        "c": 46288,
+        "ma20": 46160,
+        "ma60": 45157,
+        "ma240": 36293,
+        "bbU": 47530,
+        "bbL": 44790
+      },
+      {
+        "d": "2026-09-18",
+        "o": 46450,
+        "h": 47181,
+        "l": 46450,
+        "c": 47181,
+        "ma20": 46258,
+        "ma60": 45172,
+        "ma240": 36382,
+        "bbU": 47626,
+        "bbL": 44890
+      },
+      {
+        "d": "2026-09-21",
+        "o": 47207,
+        "h": 47751,
+        "l": 47207,
+        "c": 47719,
+        "ma20": 46406,
+        "ma60": 45225,
+        "ma240": 36471,
+        "bbU": 47734,
+        "bbL": 45078
+      },
+      {
+        "d": "2026-09-22",
+        "o": 47981,
+        "h": 48602,
+        "l": 47800,
+        "c": 47800,
+        "ma20": 46537,
+        "ma60": 45271,
+        "ma240": 36561,
+        "bbU": 47870,
+        "bbL": 45204
+      },
+      {
+        "d": "2026-09-23",
+        "o": 47895,
+        "h": 48342,
+        "l": 47895,
+        "c": 48157,
+        "ma20": 46653,
+        "ma60": 45305,
+        "ma240": 36654,
+        "bbU": 48119,
+        "bbL": 45187
+      },
+      {
+        "d": "2026-09-24",
+        "o": 48075,
+        "h": 48118,
+        "l": 47755,
+        "c": 48025,
+        "ma20": 46756,
+        "ma60": 45322,
+        "ma240": 36747,
+        "bbU": 48303,
+        "bbL": 45209
+      },
+      {
+        "d": "2026-09-29",
+        "o": 47874,
+        "h": 48045,
+        "l": 47573,
+        "c": 47632,
+        "ma20": 46821,
+        "ma60": 45337,
+        "ma240": 36838,
+        "bbU": 48400,
+        "bbL": 45242
+      },
+      {
+        "d": "2026-09-30",
+        "o": 47767,
+        "h": 48380,
+        "l": 47767,
+        "c": 47940,
+        "ma20": 46911,
+        "ma60": 45356,
+        "ma240": 36929,
+        "bbU": 48528,
+        "bbL": 45294
+      },
+      {
+        "d": "2026-10-01",
+        "o": 47962,
+        "h": 48353,
+        "l": 47893,
+        "c": 48353,
+        "ma20": 46982,
+        "ma60": 45386,
+        "ma240": 37021,
+        "bbU": 48717,
+        "bbL": 45247
+      },
+      {
+        "d": "2026-10-02",
+        "o": 48391,
+        "h": 48492,
+        "l": 48206,
+        "c": 48476,
+        "ma20": 47097,
+        "ma60": 45436,
+        "ma240": 37111,
+        "bbU": 48905,
+        "bbL": 45289
+      },
+      {
+        "d": "2026-10-05",
+        "o": 48575,
+        "h": 49771,
+        "l": 48575,
+        "c": 49712,
+        "ma20": 47290,
+        "ma60": 45502,
+        "ma240": 37205,
+        "bbU": 49335,
+        "bbL": 45245
+      },
+      {
+        "d": "2026-10-06",
+        "o": 49736,
+        "h": 49969,
+        "l": 49480,
+        "c": 49823,
+        "ma20": 47453,
+        "ma60": 45577,
+        "ma240": 37300,
+        "bbU": 49744,
+        "bbL": 45162
+      },
+      {
+        "d": "2026-10-07",
+        "o": 49857,
+        "h": 49967,
+        "l": 49568,
+        "c": 49806,
+        "ma20": 47577,
+        "ma60": 45651,
+        "ma240": 37394,
+        "bbU": 50085,
+        "bbL": 45069
+      },
+      {
+        "d": "2026-10-08",
+        "o": 49783,
+        "h": 49783,
+        "l": 49190,
+        "c": 49313,
+        "ma20": 47688,
+        "ma60": 45727,
+        "ma240": 37487,
+        "bbU": 50296,
+        "bbL": 45080
+      },
+      {
+        "d": "2026-10-12",
+        "o": 49272,
+        "h": 49413,
+        "l": 48769,
+        "c": 49302,
+        "ma20": 47794,
+        "ma60": 45788,
+        "ma240": 37581,
+        "bbU": 50482,
+        "bbL": 45106
+      },
+      {
+        "d": "2026-10-13",
+        "o": 49126,
+        "h": 49126,
+        "l": 48066,
+        "c": 48341,
+        "ma20": 47864,
+        "ma60": 45833,
+        "ma240": 37669,
+        "bbU": 50532,
+        "bbL": 45196
+      },
+      {
+        "d": "2026-10-14",
+        "o": 48383,
+        "h": 49059,
+        "l": 48383,
+        "c": 48626,
+        "ma20": 47986,
+        "ma60": 45932,
+        "ma240": 37756,
+        "bbU": 50558,
+        "bbL": 45414
+      },
+      {
+        "d": "2026-10-15",
+        "o": 48383,
+        "h": 48383,
+        "l": 46795,
+        "c": 46970,
+        "ma20": 48041,
+        "ma60": 46008,
+        "ma240": 37838,
+        "bbU": 50471,
+        "bbL": 45611
+      },
+      {
+        "d": "2026-10-16",
+        "o": 46995,
+        "h": 47521,
+        "l": 46995,
+        "c": 47111,
+        "ma20": 48121,
+        "ma60": 46056,
+        "ma240": 37919,
+        "bbU": 50306,
+        "bbL": 45936
+      },
+      {
+        "d": "2026-10-19",
+        "o": 46845,
+        "h": 46845,
+        "l": 46170,
+        "c": 46822,
+        "ma20": 48170,
+        "ma60": 46089,
+        "ma240": 37998,
+        "bbU": 50187,
+        "bbL": 46153
+      },
+      {
+        "d": "2026-10-20",
+        "o": 46713,
+        "h": 46968,
+        "l": 46163,
+        "c": 46293,
+        "ma20": 48170,
+        "ma60": 46113,
+        "ma240": 38076,
+        "bbU": 50186,
+        "bbL": 46154
+      },
+      {
+        "d": "2026-10-21",
+        "o": 46454,
+        "h": 47255,
+        "l": 46454,
+        "c": 46888,
+        "ma20": 48155,
+        "ma60": 46167,
+        "ma240": 38157,
+        "bbU": 50204,
+        "bbL": 46106
+      },
+      {
+        "d": "2026-10-22",
+        "o": 46943,
+        "h": 47332,
+        "l": 46041,
+        "c": 46041,
+        "ma20": 48072,
+        "ma60": 46207,
+        "ma240": 38232,
+        "bbU": 50314,
+        "bbL": 45830
+      },
+      {
+        "d": "2026-10-27",
+        "o": 46211,
+        "h": 46585,
+        "l": 45677,
+        "c": 46096,
+        "ma20": 47986,
+        "ma60": 46282,
+        "ma240": 38308,
+        "bbU": 50386,
+        "bbL": 45586
+      },
+      {
+        "d": "2026-10-28",
+        "o": 46403,
+        "h": 47060,
+        "l": 46403,
+        "c": 47036,
+        "ma20": 47930,
+        "ma60": 46399,
+        "ma240": 38386,
+        "bbU": 50364,
+        "bbL": 45496
+      },
+      {
+        "d": "2026-10-29",
+        "o": 47015,
+        "h": 47015,
+        "l": 46055,
+        "c": 46368,
+        "ma20": 47847,
+        "ma60": 46506,
+        "ma240": 38461,
+        "bbU": 50373,
+        "bbL": 45321
+      },
+      {
+        "d": "2026-10-30",
+        "o": 46140,
+        "h": 46140,
+        "l": 44726,
+        "c": 45212,
+        "ma20": 47726,
+        "ma60": 46541,
+        "ma240": 38532,
+        "bbU": 50502,
+        "bbL": 44950
+      },
+      {
+        "d": "2026-11-02",
+        "o": 45035,
+        "h": 45156,
+        "l": 44399,
+        "c": 44920,
+        "ma20": 47575,
+        "ma60": 46566,
+        "ma240": 38601,
+        "bbU": 50605,
+        "bbL": 44545
+      },
+      {
+        "d": "2026-11-03",
+        "o": 44482,
+        "h": 44615,
+        "l": 43192,
+        "c": 43308,
+        "ma20": 47323,
+        "ma60": 46565,
+        "ma240": 38664,
+        "bbU": 50851,
+        "bbL": 43795
+      },
+      {
+        "d": "2026-11-04",
+        "o": 43449,
+        "h": 43742,
+        "l": 41856,
+        "c": 42949,
+        "ma20": 47047,
+        "ma60": 46538,
+        "ma240": 38728,
+        "bbU": 51009,
+        "bbL": 43085
+      },
+      {
+        "d": "2026-11-05",
+        "o": 42666,
+        "h": 42874,
+        "l": 41514,
+        "c": 41575,
+        "ma20": 46640,
+        "ma60": 46491,
+        "ma240": 38785,
+        "bbU": 51068,
+        "bbL": 42212
+      },
+      {
+        "d": "2026-11-06",
+        "o": 38916,
+        "h": 40436,
+        "l": 37837,
+        "c": 39702,
+        "ma20": 46134,
+        "ma60": 46415,
+        "ma240": 38835,
+        "bbU": 51251,
+        "bbL": 41017
+      },
+      {
+        "d": "2026-11-09",
+        "o": 40347,
+        "h": 42349,
+        "l": 40347,
+        "c": 41662,
+        "ma20": 45727,
+        "ma60": 46361,
+        "ma240": 38892,
+        "bbU": 50906,
+        "bbL": 40548
+      },
+      {
+        "d": "2026-11-10",
+        "o": 42130,
+        "h": 43136,
+        "l": 41930,
+        "c": 42712,
+        "ma20": 45397,
+        "ma60": 46321,
+        "ma240": 38954,
+        "bbU": 50460,
+        "bbL": 40334
+      },
+      {
+        "d": "2026-11-11",
+        "o": 43136,
+        "h": 44257,
+        "l": 42708,
+        "c": 44257,
+        "ma20": 45144,
+        "ma60": 46300,
+        "ma240": 39022,
+        "bbU": 49897,
+        "bbL": 40391
+      },
+      {
+        "d": "2026-11-12",
+        "o": 44180,
+        "h": 44525,
+        "l": 42944,
+        "c": 43092,
+        "ma20": 44882,
+        "ma60": 46251,
+        "ma240": 39086,
+        "bbU": 49477,
+        "bbL": 40287
+      },
+      {
+        "d": "2026-11-13",
+        "o": 43720,
+        "h": 44489,
+        "l": 43534,
+        "c": 43675,
+        "ma20": 44634,
+        "ma60": 46215,
+        "ma240": 39153,
+        "bbU": 48918,
+        "bbL": 40350
+      },
+      {
+        "d": "2026-11-16",
+        "o": 43512,
+        "h": 43512,
+        "l": 41040,
+        "c": 41040,
+        "ma20": 44338,
+        "ma60": 46135,
+        "ma240": 39210,
+        "bbU": 48753,
+        "bbL": 39923
+      },
+      {
+        "d": "2026-11-17",
+        "o": 40547,
+        "h": 41534,
+        "l": 39786,
+        "c": 40092,
+        "ma20": 43987,
+        "ma60": 46048,
+        "ma240": 39266,
+        "bbU": 48577,
+        "bbL": 39397
+      },
+      {
+        "d": "2026-11-18",
+        "o": 40720,
+        "h": 40938,
+        "l": 39261,
+        "c": 40195,
+        "ma20": 43656,
+        "ma60": 45973,
+        "ma240": 39322,
+        "bbU": 48336,
+        "bbL": 38976
+      },
+      {
+        "d": "2026-11-19",
+        "o": 40146,
+        "h": 40316,
+        "l": 38260,
+        "c": 38427,
+        "ma20": 43262,
+        "ma60": 45864,
+        "ma240": 39368,
+        "bbU": 48298,
+        "bbL": 38226
+      },
+      {
+        "d": "2026-11-20",
+        "o": 37646,
+        "h": 37646,
+        "l": 35739,
+        "c": 36033,
+        "ma20": 42720,
+        "ma60": 45711,
+        "ma240": 39408,
+        "bbU": 48377,
+        "bbL": 37063
+      },
+      {
+        "d": "2026-11-23",
+        "o": 35899,
+        "h": 37108,
+        "l": 35442,
+        "c": 36812,
+        "ma20": 42258,
+        "ma60": 45578,
+        "ma240": 39451,
+        "bbU": 48252,
+        "bbL": 36264
+      },
+      {
+        "d": "2026-11-24",
+        "o": 39149,
+        "h": 40180,
+        "l": 39149,
+        "c": 40122,
+        "ma20": 41959,
+        "ma60": 45494,
+        "ma240": 39506,
+        "bbU": 47750,
+        "bbL": 36168
+      },
+      {
+        "d": "2026-11-25",
+        "o": 39984,
+        "h": 39984,
+        "l": 36682,
+        "c": 38195,
+        "ma20": 41517,
+        "ma60": 45367,
+        "ma240": 39551,
+        "bbU": 47034,
+        "bbL": 36000
+      },
+      {
+        "d": "2026-11-26",
+        "o": 38436,
+        "h": 39460,
+        "l": 38436,
+        "c": 39152,
+        "ma20": 41157,
+        "ma60": 45253,
+        "ma240": 39600,
+        "bbU": 46288,
+        "bbL": 36026
+      },
+      {
+        "d": "2026-11-27",
+        "o": 39169,
+        "h": 39495,
+        "l": 38891,
+        "c": 39308,
+        "ma20": 40861,
+        "ma60": 45136,
+        "ma240": 39648,
+        "bbU": 45695,
+        "bbL": 36027
+      },
+      {
+        "d": "2026-11-30",
+        "o": 39904,
+        "h": 41208,
+        "l": 39904,
+        "c": 41120,
+        "ma20": 40671,
+        "ma60": 45053,
+        "ma240": 39706,
+        "bbU": 45137,
+        "bbL": 36205
+      },
+      {
+        "d": "2026-12-01",
+        "o": 41119,
+        "h": 42291,
+        "l": 41119,
+        "c": 41540,
+        "ma20": 40583,
+        "ma60": 44963,
+        "ma240": 39764,
+        "bbU": 44904,
+        "bbL": 36262
+      },
+      {
+        "d": "2026-12-02",
+        "o": 42262,
+        "h": 42655,
+        "l": 40884,
+        "c": 41252,
+        "ma20": 40498,
+        "ma60": 44881,
+        "ma240": 39820,
+        "bbU": 44695,
+        "bbL": 36301
+      },
+      {
+        "d": "2026-12-03",
+        "o": 41212,
+        "h": 42213,
+        "l": 41034,
+        "c": 42043,
+        "ma20": 40522,
+        "ma60": 44817,
+        "ma240": 39879,
+        "bbU": 44748,
+        "bbL": 36296
+      },
+      {
+        "d": "2026-12-04",
+        "o": 42349,
+        "h": 42467,
+        "l": 40938,
+        "c": 40963,
+        "ma20": 40585,
+        "ma60": 44724,
+        "ma240": 39933,
+        "bbU": 44798,
+        "bbL": 36372
+      },
+      {
+        "d": "2026-12-07",
+        "o": 40457,
+        "h": 40457,
+        "l": 38886,
+        "c": 38886,
+        "ma20": 40446,
+        "ma60": 44583,
+        "ma240": 39977,
+        "bbU": 44690,
+        "bbL": 36202
+      },
+      {
+        "d": "2026-12-08",
+        "o": 38663,
+        "h": 39254,
+        "l": 38244,
+        "c": 38977,
+        "ma20": 40259,
+        "ma60": 44448,
+        "ma240": 40022,
+        "bbU": 44416,
+        "bbL": 36102
+      },
+      {
+        "d": "2026-12-09",
+        "o": 38757,
+        "h": 38967,
+        "l": 38323,
+        "c": 38633,
+        "ma20": 39978,
+        "ma60": 44305,
+        "ma240": 40065,
+        "bbU": 43759,
+        "bbL": 36197
+      },
+      {
+        "d": "2026-12-10",
+        "o": 39109,
+        "h": 39601,
+        "l": 38738,
+        "c": 38880,
+        "ma20": 39767,
+        "ma60": 44171,
+        "ma240": 40110,
+        "bbU": 43291,
+        "bbL": 36243
+      },
+      {
+        "d": "2026-12-11",
+        "o": 37759,
+        "h": 37759,
+        "l": 36744,
+        "c": 36814,
+        "ma20": 39424,
+        "ma60": 44015,
+        "ma240": 40146,
+        "bbU": 42686,
+        "bbL": 36162
+      },
+      {
+        "d": "2026-12-14",
+        "o": 37322,
+        "h": 37812,
+        "l": 36908,
+        "c": 37028,
+        "ma20": 39224,
+        "ma60": 43868,
+        "ma240": 40184,
+        "bbU": 42556,
+        "bbL": 35892
+      },
+      {
+        "d": "2026-12-15",
+        "o": 36561,
+        "h": 36695,
+        "l": 35981,
+        "c": 36102,
+        "ma20": 39024,
+        "ma60": 43711,
+        "ma240": 40220,
+        "bbU": 42594,
+        "bbL": 35454
+      },
+      {
+        "d": "2026-12-16",
+        "o": 35876,
+        "h": 36947,
+        "l": 34848,
+        "c": 36867,
+        "ma20": 38858,
+        "ma60": 43561,
+        "ma240": 40259,
+        "bbU": 42503,
+        "bbL": 35213
+      },
+      {
+        "d": "2026-12-17",
+        "o": 37488,
+        "h": 38411,
+        "l": 37488,
+        "c": 38267,
+        "ma20": 38850,
+        "ma60": 43427,
+        "ma240": 40304,
+        "bbU": 42500,
+        "bbL": 35200
+      },
+      {
+        "d": "2026-12-18",
+        "o": 39030,
+        "h": 39409,
+        "l": 38131,
+        "c": 38437,
+        "ma20": 38970,
+        "ma60": 43282,
+        "ma240": 40349,
+        "bbU": 42392,
+        "bbL": 35548
+      },
+      {
+        "d": "2026-12-21",
+        "o": 38880,
+        "h": 39621,
+        "l": 38759,
+        "c": 39521,
+        "ma20": 39105,
+        "ma60": 43145,
+        "ma240": 40396,
+        "bbU": 42386,
+        "bbL": 35824
+      },
+      {
+        "d": "2026-12-22",
+        "o": 39224,
+        "h": 39539,
+        "l": 38550,
+        "c": 38667,
+        "ma20": 39033,
+        "ma60": 42993,
+        "ma240": 40439,
+        "bbU": 42285,
+        "bbL": 35781
+      },
+      {
+        "d": "2026-12-23",
+        "o": 38658,
+        "h": 38658,
+        "l": 37263,
+        "c": 37271,
+        "ma20": 38986,
+        "ma60": 42811,
+        "ma240": 40476,
+        "bbU": 42310,
+        "bbL": 35662
+      },
+      {
+        "d": "2026-12-24",
+        "o": 37460,
+        "h": 38216,
+        "l": 37460,
+        "c": 38040,
+        "ma20": 38931,
+        "ma60": 42645,
+        "ma240": 40516,
+        "bbU": 42279,
+        "bbL": 35583
+      },
+      {
+        "d": "2026-12-28",
+        "o": 37966,
+        "h": 38221,
+        "l": 37208,
+        "c": 37870,
+        "ma20": 38859,
+        "ma60": 42482,
+        "ma240": 40554,
+        "bbU": 42233,
+        "bbL": 35485
+      },
+      {
+        "d": "2026-12-29",
+        "o": 38230,
+        "h": 38928,
+        "l": 38117,
+        "c": 38774,
+        "ma20": 38742,
+        "ma60": 42329,
+        "ma240": 40596,
+        "bbU": 41953,
+        "bbL": 35531
+      }
+    ]
+  }
 }

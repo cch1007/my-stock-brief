@@ -3,7 +3,7 @@
   "version": "sim-v2.1",
   "createdDate": "2026-12-26",
   "lastRunDate": "2026-12-29",
-  "updated": "2026-12-28T22:52:41.217Z",
+  "updated": "2026-12-29T15:56:02.841Z",
   "baseTwii": 38040.02,
   "config": {
     "baseCapital": 1000000,
@@ -48,8 +48,8 @@
       "date": "2026-12-29",
       "equity": 1000000,
       "returnPct": 0,
-      "twii": 38040.02,
-      "twiiReturnPct": 0,
+      "twii": 38774.44,
+      "twiiReturnPct": 1.93,
       "posCount": 0
     }
   ],
@@ -73,12 +73,12 @@
     "profitFactor": null,
     "avgMfePct": null,
     "avgMaePct": null,
-    "activeTrailDropPct": 5,
+    "activeTrailDropPct": 8,
     "maxDrawdownPct": 0,
-    "twiiReturnPct": 0
+    "twiiReturnPct": 1.93
   },
   "marketAllowNewBuy": false,
-  "marketStatusText": "大盤（38,040.02）低於月／季線｜暫停開新倉，既有持股移動停利自動收緊至 -5%",
+  "marketStatusText": "大盤（38,774.44）低於月／季線｜暫停開新倉，既有持股移動停利自動收緊至 -5%",
   "pendingBuys": [],
-  "marketBull20": false
+  "marketBull20": true
 }

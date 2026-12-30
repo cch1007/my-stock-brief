@@ -75,7 +75,7 @@ async function main() {
   const t0 = Date.now();
   console.log("[1/5] Fetching TWSE + TPEx daily quotes, monthly revenue, T86, MI_MARGN, and ^TWII...");
 
-  const [twseAll, tpexAll, revTwse, revTpex, t86Json, mgJson, twiiJson] = await Promise.all([
+  const [twseAll, tpexAll, revTwse, revTpex, t86Json, mgJson, twiiJson, fmtqikJson] = await Promise.all([
     fetchJson("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", 20000),
     fetchJson("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes", 20000),
     fetchJson("https://openapi.twse.com.tw/v1/opendata/t187ap05_L", 20000),
@@ -83,10 +83,35 @@ async function main() {
     fetchJson("https://www.twse.com.tw/rwd/zh/fund/T86?response=json&selectType=ALLBUT0999", 20000),
     fetchJson("https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&selectType=ALL", 20000),
     fetchJson("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?interval=1d&range=6mo", 15000),
+    fetchJson("https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?response=json", 15000),
   ]);
 
-  // 1. ^TWII market bull filter
-  const twiiBars = extractBars(twiiJson);
+  // 1. ^TWII market bull filter (with TWSE FMTQIK fallback when Yahoo returns null / drops a trading day)
+  const rawTwiiBars = extractBars(twiiJson);
+  const fmtTwDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" });
+  const twiiMap = new Map();
+  for (const b of rawTwiiBars) {
+    const dStr = fmtTwDate.format(new Date(b.t * 1000));
+    twiiMap.set(dStr, { d: dStr, c: b.c, src: "yahoo" });
+  }
+  const twiiFallbackDates = [];
+  if (fmtqikJson && Array.isArray(fmtqikJson.data)) {
+    for (const row of fmtqikJson.data) {
+      const m = String(row[0] || "").trim().match(/^(\d{2,3})\/(\d{2})\/(\d{2})$/);
+      if (!m) continue;
+      const dStr = `${Number(m[1]) + 1911}-${m[2]}-${m[3]}`;
+      const closeVal = cleanNum(row[4]);
+      if (!(closeVal > 0)) continue;
+      if (!twiiMap.has(dStr)) {
+        twiiMap.set(dStr, { d: dStr, c: closeVal, src: "twse_fmtqik" });
+        twiiFallbackDates.push(dStr);
+      }
+    }
+  }
+  const twiiBars = Array.from(twiiMap.values()).sort((a, b) => a.d.localeCompare(b.d));
+  if (twiiFallbackDates.length > 0) {
+    console.log(`[TWII] Filled ${twiiFallbackDates.length} missing Yahoo close(s) from TWSE FMTQIK: ${twiiFallbackDates.join(", ")}`);
+  }
   let mktBull20 = false, mktBull60 = false;
   let mktClose = 0, mktMa20 = 0, mktMa60 = 0, twiiRet20 = 0, twiiRet60 = 0;
   if (twiiBars.length >= 20) {

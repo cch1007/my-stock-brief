@@ -88,10 +88,21 @@ async function main() {
 
   // 1. ^TWII market bull filter (with TWSE FMTQIK fallback when Yahoo returns null / drops a trading day)
   const rawTwiiBars = extractBars(twiiJson);
-  const fmtTwDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" });
+  const fmtTwDate = (sec) => {
+    const p = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Taipei",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date(sec * 1000));
+    const y = p.find((x) => x.type === "year").value;
+    const m = p.find((x) => x.type === "month").value;
+    const d = p.find((x) => x.type === "day").value;
+    return `${y}-${m}-${d}`;
+  };
   const twiiMap = new Map();
   for (const b of rawTwiiBars) {
-    const dStr = fmtTwDate.format(new Date(b.t * 1000));
+    const dStr = fmtTwDate(b.t);
     twiiMap.set(dStr, { d: dStr, c: b.c, src: "yahoo" });
   }
   const twiiFallbackDates = [];

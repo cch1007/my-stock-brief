@@ -430,6 +430,7 @@ async function main() {
     scored.push({
       sym: k.sym, name: k.name, market: k.market,
       price: +cur.c.toFixed(2), prevClose: +prev.c.toFixed(2), chgPct, volRatio, bias20,
+      avgVol5: Math.round(avgVol5Prior / 1000), curVol: Math.round((cur.v || 0) / 1000),
       squeezePct, squeezeState, squeezeBars10, rs20, rs60, isStage2, breakHigh60, isWave2Pullback,
       high20: +high20.toFixed(2), high60: +high60.toFixed(2), ma60: +ma60.toFixed(2), ma120: +ma120.toFixed(2),
       stopLoss,
@@ -495,7 +496,7 @@ async function main() {
 
   const out = {
     ok: true,
-    version: "v4.97",
+    version: "v5.00",
     scanScope: "full_market_all_twse_tpex",
     updated: new Date().toISOString(),
     marketBull: mktBull60,
@@ -512,6 +513,13 @@ async function main() {
     allMarketCount,
     scannedCount: scored.length,
     items: finalItems,
+    intradayCandidates: top40.slice(0, 40).map((it) => ({
+      sym: it.sym, name: it.name, market: it.market,
+      price: it.price, prevClose: it.prevClose, high20: it.high20, high60: it.high60,
+      stopLoss: it.stopLoss, avgVol5: it.avgVol5 || 0, curVol: it.curVol || 0,
+      score: it.score, isWave2Pullback: Boolean(it.isWave2Pullback),
+      rs60: it.rs60, tags: (it.tags || []).slice(0, 6),
+    })),
   };
 
   const outDir = path.join(process.cwd(), "data");

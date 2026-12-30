@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+"""
+起漲點自動模擬買賣倉 — HA Green 全即時盤監控與成交引擎（sim-v3.0）
+特色：
+1) 單次批次查詢證交所 MIS（tse_t00.tw 大盤 ＋ 持股 ＋ 排隊買單 ＋ 35 檔盤中突破觀察池），0 Cloudflare Worker 次數
+2) 盤中即時大盤濾網（^TWII vs MA20 & MA60），盤中轉強即解鎖進場、跌破月線自動收緊移動停利至 -5%
+3) 09:04–09:20 執行昨日排隊買單（Ask 1 實價）＋ 09:05–13:20 盤中即時突破＋預估量達標直接 Ask 1 進場
+4) 支援 T+0 當沖停損（可由 config.tPlusOneSellOnly 切換；當日賣出自動套用台股 0.15% 當沖證交稅）
+"""
 import base64
 import json
 import urllib.request
@@ -49,8 +57,9 @@ def calc_fee(amount, cfg):
     return max(min_fee, round(amount * rate * disc))
 
 
-def calc_tax(amount, cfg):
-    return round(amount * float(cfg.get("taxRate", 0.003)))
+def calc_tax(amount, cfg, is_day_trade=False):
+    rate = float(cfg.get("dayTradeTaxRate", 0.0015)) if is_day_trade else float(cfg.get("taxRate", 0.003))
+    return round(amount * rate)
 
 
 def clamp_stop(entry_price, raw_stop, cfg):
@@ -100,46 +109,56 @@ def commit_portfolio(gh_token, portfolio, sha, message):
         return resp.status
 
 
-def fetch_twse_mis_quotes(items):
+def fetch_twse_mis_quotes(items, include_twii=True):
     quotes = {}
     seen = set()
     channels = []
+    if include_twii:
+        channels.append("tse_t00.tw")
+        seen.add("t00")
     for p in items:
-        sym = str(p["sym"])
-        if sym in seen:
+        sym = str(p.get("sym", "")).strip()
+        if not sym or sym in seen:
             continue
         seen.add(sym)
         prefix = "otc" if p.get("market") == "上櫃" else "tse"
         channels.append(f"{prefix}_{sym}.tw")
     if not channels:
         return quotes
-    url = f"https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch={'|'.join(channels)}&json=1&delay=0"
-    try:
-        data = fetch_json(url, headers={"User-Agent": UA, "Referer": "https://mis.twse.com.tw/stock/fibest.jsp"})
-        for row in data.get("msgArray", []):
-            sym = str(row.get("c", "")).strip()
-            if not sym:
-                continue
-            quotes[sym] = {
-                "last": parse_float(row.get("z")),
-                "ask1": first_book_price(row.get("a")),
-                "bid1": first_book_price(row.get("b")),
-                "limit_up": parse_float(row.get("u")),
-                "limit_down": parse_float(row.get("w")),
-                "prev_close": parse_float(row.get("y")),
-            }
-    except Exception:
-        pass
+
+    # Chunk by 45 channels per request to stay safely under TWSE MIS URL limits
+    for i in range(0, len(channels), 45):
+        chunk = channels[i:i + 45]
+        url = f"https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch={'|'.join(chunk)}&json=1&delay=0"
+        try:
+            data = fetch_json(url, headers={"User-Agent": UA, "Referer": "https://mis.twse.com.tw/stock/fibest.jsp"})
+            for row in data.get("msgArray", []):
+                sym = str(row.get("c", "")).strip()
+                if not sym:
+                    continue
+                quotes[sym] = {
+                    "last": parse_float(row.get("z")),
+                    "ask1": first_book_price(row.get("a")),
+                    "bid1": first_book_price(row.get("b")),
+                    "vol": parse_float(row.get("v")) or 0.0,
+                    "limit_up": parse_float(row.get("u")),
+                    "limit_down": parse_float(row.get("w")),
+                    "prev_close": parse_float(row.get("y")),
+                }
+        except Exception:
+            pass
     return quotes
 
 
 def fetch_yahoo_price(sym, market):
     for sfx in ([".TWO", ".TW"] if market == "上櫃" else [".TW", ".TWO"]):
-        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym + sfx)}?range=1d&interval=1m"
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym + sfx)}?interval=5m&range=1d"
         try:
-            price = fetch_json(url)["chart"]["result"][0]["meta"].get("regularMarketPrice")
-            if isinstance(price, (int, float)) and price > 0:
-                return round2(float(price))
+            data = fetch_json(url)
+            meta = data.get("chart", {}).get("result", [{}])[0].get("meta", {})
+            p = parse_float(meta.get("regularMarketPrice"))
+            if p is not None:
+                return round2(p)
         except Exception:
             continue
     return None
@@ -152,21 +171,20 @@ def load_state(today):
             if st.get("date") == today:
                 st.setdefault("highs", {})
                 st.setdefault("lows", {})
-                st.setdefault("logged", [])
+                st.setdefault("bought_today", [])
                 return st
         except Exception:
             pass
-    return {"date": today, "highs": {}, "lows": {}, "logged": []}
+    return {"date": today, "highs": {}, "lows": {}, "bought_today": []}
 
 
-def append_local_log(entry, state):
-    eid = entry.get("id")
-    if eid and eid in state["logged"]:
-        return
-    if eid:
-        state["logged"].append(eid)
-    with LOCAL_LOG_FILE.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+def append_local_log(record, state):
+    try:
+        LOCAL_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with LOCAL_LOG_FILE.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
 
 
 def recompute_summary(portfolio):
@@ -177,23 +195,24 @@ def recompute_summary(portfolio):
 
     market_val = sum((float(p.get("currentPrice") or p["entryPrice"]) * int(p.get("shares", 1000))) for p in positions)
     unrealized = sum(float(p.get("unrealizedPnl") or 0) for p in positions)
-    sells = [t for t in trades if t.get("action") == "SELL"]
-    dividends = [t for t in trades if t.get("action") == "DIVIDEND"]
-    realized = round2(sum(float(t.get("pnl") or 0) for t in sells))
-    total_div = round2(sum(float(t.get("netAmount") or 0) for t in dividends))
     total_equity = round2(float(portfolio.get("cash") or 0) + market_val)
     total_pnl = round2(total_equity - base_cap)
     total_ret = round2((total_pnl / base_cap) * 100) if base_cap > 0 else 0.0
 
+    sells = [t for t in trades if t.get("action") == "SELL"]
+    divs = [t for t in trades if t.get("action") == "DIVIDEND"]
+    realized = round2(sum(float(t.get("pnl") or 0) for t in sells))
+    total_div = round2(sum(float(t.get("netAmount") or 0) for t in divs))
     wins = [t for t in sells if float(t.get("pnl") or 0) > 0]
     losses = [t for t in sells if float(t.get("pnl") or 0) <= 0]
     win_rate = round2((len(wins) / len(sells)) * 100) if sells else None
-    gross_profit = sum(float(t.get("pnl") or 0) for t in wins)
-    gross_loss = abs(sum(float(t.get("pnl") or 0) for t in losses))
-    pf = round2(gross_profit / gross_loss) if gross_loss > 0 else (99.99 if gross_profit > 0 else None)
 
-    mfe_vals = [float(t["mfePct"]) for t in sells if isinstance(t.get("mfePct"), (int, float))]
-    mae_vals = [float(t["maePct"]) for t in sells if isinstance(t.get("maePct"), (int, float))]
+    gross_win = sum(float(t.get("pnl") or 0) for t in wins)
+    gross_loss = abs(sum(float(t.get("pnl") or 0) for t in losses))
+    pf = round2(gross_win / gross_loss) if gross_loss > 0 else (99.0 if gross_win > 0 else None)
+
+    mfe_vals = [float(t["mfePct"]) for t in sells if t.get("mfePct") is not None]
+    mae_vals = [float(t["maePct"]) for t in sells if t.get("maePct") is not None]
     avg_mfe = round2(sum(mfe_vals) / len(mfe_vals)) if mfe_vals else None
     avg_mae = round2(sum(mae_vals) / len(mae_vals)) if mae_vals else None
 
@@ -214,6 +233,7 @@ def recompute_summary(portfolio):
         "positionCount": len(positions),
         "maxPositions": int(cfg.get("maxPositions", 5)),
         "pendingBuyCount": len(portfolio.get("pendingBuys") or []),
+        "watchlistCount": len(portfolio.get("intradayWatchlist") or []),
         "closedTrades": len(sells),
         "winCount": len(wins),
         "lossCount": len(losses),
@@ -226,47 +246,133 @@ def recompute_summary(portfolio):
     portfolio["summary"] = summary
 
 
+def _execute_buy(portfolio, positions, held_syms, ind_counts, cand, buy_price, ref_close, today, ts_str, session_label, reason_text, trade_id_suffix, cfg, state):
+    sym = str(cand["sym"])
+    name = cand.get("name", sym)
+    ind = cand.get("industry") or "未分類"
+    lot_size = int(cfg.get("lotSize", 1000))
+    pos_pct = float(cfg.get("positionPct", 0.20))
+    single_max_pct = float(cfg.get("singleLotMaxPct", 0.25))
+
+    cur_mkt = sum((float(p.get("currentPrice") or p["entryPrice"]) * int(p.get("shares", 1000))) for p in positions)
+    cash = float(portfolio.get("cash") or 0)
+    total_eq = cash + cur_mkt
+    slot_budget = min(cash, total_eq * pos_pct)
+    one_lot_amt = buy_price * lot_size
+    one_lot_tot = one_lot_amt + calc_fee(one_lot_amt, cfg)
+
+    fee_mult = 1 + float(cfg.get("feeRate", 0.001425)) * float(cfg.get("feeDiscount", 0.28))
+    lots = int(slot_budget // (one_lot_amt * fee_mult))
+    if lots == 0 and one_lot_amt <= total_eq * single_max_pct and cash >= one_lot_tot:
+        lots = 1
+    if lots <= 0:
+        return None, f"單張需 {round(one_lot_amt):,} 元，超出資金上限"
+
+    shares = lots * lot_size
+    gross = round2(buy_price * shares)
+    fee = calc_fee(gross, cfg)
+    if gross + fee > cash:
+        lots = max(0, lots - 1)
+        if lots <= 0:
+            return None, "現金不足 1 張"
+        shares = lots * lot_size
+        gross = round2(buy_price * shares)
+        fee = calc_fee(gross, cfg)
+
+    total_cost = round2(gross + fee)
+    portfolio["cash"] = round2(cash - total_cost)
+    stop_loss = clamp_stop(buy_price, cand.get("stopLoss"), cfg)
+
+    pos_obj = {
+        "sym": sym, "name": name, "market": cand.get("market", "上市"), "industry": ind,
+        "entryDate": today, "entryPrice": buy_price, "currentPrice": buy_price,
+        "lastPriceDate": today, "highPrice": buy_price, "lowPrice": buy_price,
+        "mfePct": 0.0, "maePct": 0.0, "holdDays": 0,
+        "dividendsReceived": 0, "appliedExDates": [],
+        "lots": lots, "shares": shares,
+        "buyFee": fee, "totalCost": total_cost, "stopLoss": stop_loss,
+        "trailingActive": False, "trailingStop": None, "activeStop": stop_loss,
+        "unrealizedPnl": -fee, "unrealizedPct": round2((-fee / total_cost) * 100),
+        "buyScore": cand.get("score", 0), "buyReason": reason_text,
+    }
+    positions.append(pos_obj)
+    held_syms.add(sym)
+    if ind not in ("其他", "未分類"):
+        ind_counts[ind] = ind_counts.get(ind, 0) + 1
+
+    trade = {
+        "id": f"{today}-BUY-{sym}-{trade_id_suffix}", "date": today, "time": ts_str,
+        "session": session_label, "action": "BUY",
+        "sym": sym, "name": name, "market": cand.get("market", "上市"), "industry": ind,
+        "price": buy_price, "lots": lots, "shares": shares,
+        "grossAmount": gross, "fee": fee, "tax": 0, "netAmount": total_cost,
+        "stopLoss": stop_loss, "refClose": ref_close,
+        "reason": reason_text,
+    }
+    portfolio.setdefault("trades", []).append(trade)
+    state.setdefault("bought_today", []).append(sym)
+    append_local_log(trade, state)
+    return trade, None
+
+
 def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price):
     today = now.strftime("%Y-%m-%d")
     ts_str = now.strftime("%H:%M:%S")
     hhmm = now.hour * 100 + now.minute
     cfg = portfolio.get("config") or {}
-    lot_size = int(cfg.get("lotSize", 1000))
     max_pos = int(cfg.get("maxPositions", 5))
     max_per_ind = int(cfg.get("maxPerIndustry", 2))
-    pos_pct = float(cfg.get("positionPct", 0.20))
-    single_max_pct = float(cfg.get("singleLotMaxPct", 0.25))
     max_gap_up = float(cfg.get("maxGapUpPct", 0.04))
     max_gap_dn = float(cfg.get("maxGapDownPct", -0.05))
     trail_trigger = float(cfg.get("trailTriggerPct", 0.10))
-    is_bear_20 = portfolio.get("marketBull20") is False
-    eff_trail_drop = float(cfg.get("bearTrailDropPct", 0.05)) if is_bear_20 else float(cfg.get("trailDropPct", 0.08))
-    t_plus_one = bool(cfg.get("tPlusOneSellOnly", True))
+    t_plus_one = bool(cfg.get("tPlusOneSellOnly", False))
+    min_est_vol_ratio = float(cfg.get("intradayMinEstVolRatio", 1.5))
+    max_chase_pct = float(cfg.get("intradayMaxChasePct", 0.06))
+    entry_start = int(cfg.get("intradayEntryStart", 905))
+    entry_end = int(cfg.get("intradayEntryEnd", 1320))
+
+    # 盤中即時大盤濾網判讀（tse_t00.tw vs twiiMa20 / twiiMa60）
+    twii_q = quotes.get("t00") or {}
+    live_twii = twii_q.get("last")
+    twii_ma20 = parse_float(portfolio.get("twiiMa20"))
+    twii_ma60 = parse_float(portfolio.get("twiiMa60"))
+    if live_twii and twii_ma20:
+        live_bull20 = live_twii >= twii_ma20
+    else:
+        live_bull20 = portfolio.get("marketBull20") is not False
+    if live_twii and twii_ma60:
+        live_bull60 = live_twii >= twii_ma60
+    else:
+        live_bull60 = portfolio.get("marketBull60") is not False
+    live_allow_new_buy = bool(live_bull20 and live_bull60) if (live_twii and twii_ma20 and twii_ma60) else bool(portfolio.get("marketAllowNewBuy"))
+    eff_trail_drop = float(cfg.get("bearTrailDropPct", 0.05)) if (not live_bull20) else float(cfg.get("trailDropPct", 0.08))
 
     positions = portfolio.get("positions") or []
     pending = portfolio.get("pendingBuys") or []
+    watchlist = portfolio.get("intradayWatchlist") or []
     bought_now, sold_now, skipped_open = [], [], []
     mutated = False
 
-    # Phase A: 09:04~09:20 執行昨日盤後排隊買單（Ask 1 實價進場、漲停／跳空不追、產業上限、自動遞補備取）
+    held_syms = {str(p["sym"]) for p in positions}
+    bought_today_set = set(state.get("bought_today") or [])
+    ind_counts = {}
+    for p in positions:
+        ind = p.get("industry") or "未分類"
+        if ind not in ("其他", "未分類"):
+            ind_counts[ind] = ind_counts.get(ind, 0) + 1
+
+    # Phase A: 09:04~09:20 執行昨日盤後排隊買單（Ask 1 實價進場）
     due_pending = [b for b in pending if b.get("signalDate") and b["signalDate"] < today]
     if due_pending and (904 <= hhmm <= 920):
-        held_syms = {str(p["sym"]) for p in positions}
-        ind_counts = {}
-        for p in positions:
-            ind = p.get("industry") or "其他"
-            if ind != "其他":
-                ind_counts[ind] = ind_counts.get(ind, 0) + 1
-
         for b in due_pending:
-            if len(positions) >= max_pos:
+            if len(positions) >= max_pos or not live_allow_new_buy:
                 break
             sym = str(b["sym"])
             name = b.get("name", sym)
-            ind = b.get("industry") or "其他"
-            if sym in held_syms:
+            ind = b.get("industry") or "未分類"
+            if sym in held_syms or sym in bought_today_set:
                 continue
-            if ind != "其他" and ind_counts.get(ind, 0) >= max_per_ind:
+            if ind not in ("其他", "未分類") and ind_counts.get(ind, 0) >= max_per_ind:
                 skipped_open.append({"date": today, "sym": sym, "name": name, "reason": f"同產業上限（{ind} 已達 {max_per_ind} 檔）"})
                 continue
 
@@ -287,86 +393,97 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
             if limit_up and buy_price >= limit_up:
                 skipped_open.append({"date": today, "sym": sym, "name": name, "reason": f"開盤觸及漲停（{limit_up}）不追"})
                 continue
-
             if ref_close > 0:
                 gap_pct = (buy_price - ref_close) / ref_close
                 if gap_pct > max_gap_up:
-                    skipped_open.append({"date": today, "sym": sym, "name": name, "price": buy_price, "reason": f"開盤跳空過高（+{gap_pct*100:.2f}% > +{max_gap_up*100:.0f}%）不追"})
+                    skipped_open.append({"date": today, "sym": sym, "name": name, "price": buy_price, "reason": f"開盤跳空過高（+{gap_pct*100:.2f}%）不追"})
                     continue
                 if gap_pct < max_gap_dn:
-                    skipped_open.append({"date": today, "sym": sym, "name": name, "price": buy_price, "reason": f"開盤重挫（{gap_pct*100:.2f}%）破壞型態取消"})
+                    skipped_open.append({"date": today, "sym": sym, "name": name, "price": buy_price, "reason": f"開盤重挫（{gap_pct*100:.2f}%）取消"})
                     continue
-
             if buy_price <= float(b.get("stopLoss") or 0):
                 skipped_open.append({"date": today, "sym": sym, "name": name, "price": buy_price, "reason": f"開盤價 {buy_price} 已跌破防守價 {b.get('stopLoss')}"})
                 continue
 
-            cur_mkt = sum((float(p.get("currentPrice") or p["entryPrice"]) * int(p.get("shares", 1000))) for p in positions)
-            total_eq = float(portfolio.get("cash") or 0) + cur_mkt
-            cash = float(portfolio.get("cash") or 0)
-            slot_budget = min(cash, total_eq * pos_pct)
-            one_lot_amt = buy_price * lot_size
-            one_lot_tot = one_lot_amt + calc_fee(one_lot_amt, cfg)
-
-            fee_mult = 1 + float(cfg.get("feeRate", 0.001425)) * float(cfg.get("feeDiscount", 0.28))
-            lots = int(slot_budget // (one_lot_amt * fee_mult))
-            if lots == 0 and one_lot_amt <= total_eq * single_max_pct and cash >= one_lot_tot:
-                lots = 1
-            if lots <= 0:
-                skipped_open.append({"date": today, "sym": sym, "name": name, "price": buy_price, "reason": f"單張需 {round(one_lot_amt):,} 元，超出資金上限"})
-                continue
-
-            shares = lots * lot_size
-            gross = round2(buy_price * shares)
-            fee = calc_fee(gross, cfg)
-            if gross + fee > cash:
-                lots = max(0, lots - 1)
-                if lots <= 0:
-                    continue
-                shares = lots * lot_size
-                gross = round2(buy_price * shares)
-                fee = calc_fee(gross, cfg)
-
-            total_cost = round2(gross + fee)
-            portfolio["cash"] = round2(cash - total_cost)
-            stop_loss = clamp_stop(buy_price, b.get("stopLoss"), cfg)
-
-            pos_obj = {
-                "sym": sym, "name": name, "market": b.get("market", "上市"), "industry": ind,
-                "entryDate": today, "entryPrice": buy_price, "currentPrice": buy_price,
-                "lastPriceDate": today, "highPrice": buy_price, "lowPrice": buy_price,
-                "mfePct": 0.0, "maePct": 0.0, "holdDays": 0,
-                "dividendsReceived": 0, "appliedExDates": [],
-                "lots": lots, "shares": shares,
-                "buyFee": fee, "totalCost": total_cost, "stopLoss": stop_loss,
-                "trailingActive": False, "trailingStop": None, "activeStop": stop_loss,
-                "unrealizedPnl": -fee, "unrealizedPct": round2((-fee / total_cost) * 100),
-                "buyScore": b.get("score", 0), "buyReason": f"09:05 實價進場｜{b.get('reason', '')}",
-            }
-            positions.append(pos_obj)
-            held_syms.add(sym)
-            if ind != "其他":
-                ind_counts[ind] = ind_counts.get(ind, 0) + 1
-
-            trade = {
-                "id": f"{today}-BUY-{sym}-OPEN", "date": today, "time": ts_str,
-                "session": "09:05 開盤實價", "action": "BUY",
-                "sym": sym, "name": name, "market": b.get("market", "上市"), "industry": ind,
-                "price": buy_price, "lots": lots, "shares": shares,
-                "grossAmount": gross, "fee": fee, "tax": 0, "netAmount": total_cost,
-                "stopLoss": stop_loss, "refClose": ref_close,
-                "reason": pos_obj["buyReason"],
-            }
-            portfolio.setdefault("trades", []).append(trade)
-            bought_now.append(trade)
-            append_local_log(trade, state)
+            trade, err = _execute_buy(
+                portfolio, positions, held_syms, ind_counts, b, buy_price, ref_close,
+                today, ts_str, "09:05 開盤實價", f"09:05 實價進場｜{b.get('reason', '')}",
+                "OPEN", cfg, state
+            )
+            if trade:
+                bought_now.append(trade)
+                bought_today_set.add(sym)
+            elif err:
+                skipped_open.append({"date": today, "sym": sym, "name": name, "price": buy_price, "reason": err})
 
         portfolio["pendingBuys"] = []
         if skipped_open:
             portfolio["skippedToday"] = skipped_open
         mutated = True
 
-    # Phase B: 既有持股盤中停損／動態移動停利防守 ＋ MFE/MAE 追蹤
+    # Phase A2: 09:05~13:20 盤中即時突破進場（觀察池 Ask 1 突破觸發價 ＋ 預估量 >= 1.5x 均量）
+    if watchlist and live_allow_new_buy and (entry_start <= hhmm <= entry_end) and len(positions) < max_pos:
+        elapsed_mins = max(1, min(270, (now.hour * 60 + now.minute) - 540))
+        vol_scale = 270.0 / max(15, elapsed_mins)
+        remaining_watch = []
+        for w in watchlist:
+            sym = str(w.get("sym", "")).strip()
+            if not sym or sym in held_syms or sym in bought_today_set or len(positions) >= max_pos:
+                remaining_watch.append(w)
+                continue
+            ind = w.get("industry") or "未分類"
+            if ind not in ("其他", "未分類") and ind_counts.get(ind, 0) >= max_per_ind:
+                remaining_watch.append(w)
+                continue
+
+            q = quotes.get(sym) or {}
+            ask1 = q.get("ask1")
+            last_p = q.get("last")
+            limit_up = q.get("limit_up")
+            cum_vol = float(q.get("vol") or 0)
+            ref_close = float(w.get("prevClose") or q.get("prev_close") or 0)
+            trigger_p = float(w.get("triggerPrice") or 0)
+            max_buy_p = float(w.get("maxBuyPrice") or (ref_close * (1 + max_chase_pct) if ref_close > 0 else 0))
+            stop_p = float(w.get("stopLoss") or 0)
+            avg_vol5 = float(w.get("avgVol5") or 0)
+
+            buy_price = ask1 or last_p
+            if not buy_price or trigger_p <= 0:
+                remaining_watch.append(w)
+                continue
+            if limit_up and ((ask1 is None and last_p and last_p >= limit_up) or buy_price >= limit_up):
+                remaining_watch.append(w)
+                continue
+            if buy_price < trigger_p or (max_buy_p > 0 and buy_price > max_buy_p) or (stop_p > 0 and buy_price <= stop_p):
+                remaining_watch.append(w)
+                continue
+
+            est_vol_ratio = None
+            if avg_vol5 > 0:
+                if cum_vol <= 0:
+                    remaining_watch.append(w)
+                    continue
+                est_vol_ratio = round2((cum_vol * vol_scale) / avg_vol5)
+                if est_vol_ratio < min_est_vol_ratio:
+                    remaining_watch.append(w)
+                    continue
+
+            vol_tag = f"・預估量 {est_vol_ratio}x" if est_vol_ratio is not None else ""
+            reason_txt = f"盤中即時突破(賣一 {buy_price} ≥ 觸發 {trigger_p}{vol_tag})｜{w.get('reason', '')}"
+            trade, _err = _execute_buy(
+                portfolio, positions, held_syms, ind_counts, w, buy_price, ref_close,
+                today, ts_str, "盤中即時突破", reason_txt,
+                "INTRADAY", cfg, state
+            )
+            if trade:
+                bought_now.append(trade)
+                bought_today_set.add(sym)
+                mutated = True
+            else:
+                remaining_watch.append(w)
+        portfolio["intradayWatchlist"] = remaining_watch
+
+    # Phase B: 既有持股盤中停損／動態移動停利防守（支援 T+0 當沖停損 0.15% 稅率 或 T+1 波段）
     remaining, live_rows, total_pnl = [], [], 0.0
     for p in positions:
         sym = str(p["sym"])
@@ -405,29 +522,33 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
             p["trailingStop"] = trailing_stop
         p["activeStop"] = active_stop
 
+        is_same_day = bool(p.get("entryDate") and p["entryDate"] == today)
         gross = round2(mark_price * shares)
         fee = calc_fee(gross, cfg)
-        tax = calc_tax(gross, cfg)
+        tax = calc_tax(gross, cfg, is_day_trade=is_same_day)
         net = round2(gross - fee - tax)
         est_pnl = round2(net - cost)
         est_pct = round2((est_pnl / cost) * 100) if cost > 0 else 0.0
 
-        can_sell_today = (not t_plus_one) or (not p.get("entryDate")) or (p["entryDate"] < today)
+        can_sell_today = (not t_plus_one) or (not is_same_day)
         limit_down_locked = bool(limit_dn and bid1 is None and last_p and last_p <= limit_dn)
 
         reason = None
         if can_sell_today and not limit_down_locked:
+            dt_tag = "當沖T+0" if is_same_day else "盤中觸價"
             if trailing_active and trailing_stop and mark_price <= trailing_stop:
-                bear_tag = "｜大盤破月線收緊" if is_bear_20 else ""
-                reason = f"盤中觸價(買一)｜移動停利（高點 {round2(prev_high)} 回落 -{round(eff_trail_drop*100)}%{bear_tag}）"
+                bear_tag = "｜大盤破月線收緊" if (not live_bull20) else ""
+                reason = f"{dt_tag}(買一)｜移動停利（高點 {round2(prev_high)} 回落 -{round(eff_trail_drop*100)}%{bear_tag}）"
             elif mark_price <= stop_loss:
-                reason = f"盤中觸價(買一)｜跌破停損防守價（{stop_loss}）"
+                reason = f"{dt_tag}(買一)｜跌破停損防守價（{stop_loss}）"
 
         if reason:
             trade = {
-                "id": f"{today}-SELL-{sym}-INTRADAY", "date": today, "time": ts_str,
-                "session": "盤中觸價", "action": "SELL",
-                "sym": sym, "name": name, "market": p.get("market", "上市"), "industry": p.get("industry", "其他"),
+                "id": f"{today}-SELL-{sym}-{'DT' if is_same_day else 'INTRADAY'}",
+                "date": today, "time": ts_str,
+                "session": "盤中當沖停損" if is_same_day else "盤中觸價",
+                "action": "SELL",
+                "sym": sym, "name": name, "market": p.get("market", "上市"), "industry": p.get("industry", "未分類"),
                 "price": mark_price, "lots": int(p.get("lots", shares // 1000)), "shares": shares,
                 "grossAmount": gross, "fee": fee, "tax": tax, "netAmount": net,
                 "entryPrice": entry, "entryDate": p.get("entryDate"),
@@ -446,7 +567,7 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
             total_pnl += est_pnl
             remaining.append(p)
             live_rows.append({
-                "sym": sym, "name": name, "industry": p.get("industry", "其他"),
+                "sym": sym, "name": name, "industry": p.get("industry", "未分類"),
                 "price": mark_price, "active_stop": active_stop,
                 "pnl": round(est_pnl), "pnl_pct": est_pct,
                 "mfe_pct": mfe_pct, "mae_pct": mae_pct,
@@ -456,10 +577,13 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
 
     portfolio["positions"] = remaining
     if mutated:
+        portfolio["marketBull20"] = live_bull20
+        portfolio["marketBull60"] = live_bull60
+        portfolio["marketAllowNewBuy"] = live_allow_new_buy
         portfolio["updated"] = now.isoformat()
         recompute_summary(portfolio)
 
-    return mutated, bought_now, sold_now, skipped_open, live_rows, total_pnl
+    return mutated, bought_now, sold_now, skipped_open, live_rows, total_pnl, live_twii, live_allow_new_buy
 
 
 def main():
@@ -477,20 +601,21 @@ def main():
 
     positions = portfolio.get("positions") or []
     pending = portfolio.get("pendingBuys") or []
+    watchlist = portfolio.get("intradayWatchlist") or []
     cfg = portfolio.get("config") or {}
-    is_bear_20 = portfolio.get("marketBull20") is False
-    active_trail_pct = round((float(cfg.get("bearTrailDropPct", 0.05)) if is_bear_20 else float(cfg.get("trailDropPct", 0.08))) * 100)
+    t_plus_one = bool(cfg.get("tPlusOneSellOnly", False))
 
-    if not positions and not pending:
+    if not positions and not pending and not watchlist:
         print(json.dumps({
-            "status": "空倉待命", "position_count": 0, "pending_count": 0, "triggered_count": 0,
-            "total_unrealized_pnl": 0, "active_trail_drop_pct": active_trail_pct,
+            "version": "sim-v3.0",
+            "status": "空倉待命", "position_count": 0, "pending_count": 0, "watchlist_count": 0,
+            "triggered_count": 0, "total_unrealized_pnl": 0, "t_plus_one": t_plus_one,
             "github_sync": bool(gh_token), "positions": [], "updated": ts_str,
         }, ensure_ascii=False))
         return
 
-    quotes = fetch_twse_mis_quotes(positions + pending)
-    mutated, bought_now, sold_now, skipped_open, live_rows, total_pnl = process_tick(portfolio, quotes, now, state)
+    quotes = fetch_twse_mis_quotes(positions + pending + watchlist, include_twii=True)
+    mutated, bought_now, sold_now, skipped_open, live_rows, total_pnl, live_twii, live_allow = process_tick(portfolio, quotes, now, state)
 
     sync_status = "無需寫回"
     if mutated:
@@ -513,19 +638,29 @@ def main():
 
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
 
+    is_bear_20 = portfolio.get("marketBull20") is False
+    active_trail_pct = round((float(cfg.get("bearTrailDropPct", 0.05)) if is_bear_20 else float(cfg.get("trailDropPct", 0.08))) * 100)
+
     if bought_now or sold_now:
         status_txt = f"盤中成交(買{len(bought_now)}/賣{len(sold_now)})"
     elif live_rows:
-        status_txt = f"監控中 ({len(live_rows)}檔)"
-    elif portfolio.get("pendingBuys"):
-        status_txt = f"待09:05進場 ({len(portfolio['pendingBuys'])}檔)"
+        status_txt = f"即時監控中 ({len(live_rows)}檔)"
+    elif portfolio.get("intradayWatchlist") and live_allow:
+        status_txt = f"盯盤突破中 ({len(portfolio['intradayWatchlist'])}檔)"
+    elif portfolio.get("intradayWatchlist"):
+        status_txt = f"大盤風控待命 ({len(portfolio['intradayWatchlist'])}檔觀察)"
     else:
         status_txt = "空倉待命"
 
     print(json.dumps({
+        "version": "sim-v3.0",
         "status": status_txt,
+        "live_twii": live_twii,
+        "live_allow_new_buy": live_allow,
+        "t_plus_one": t_plus_one,
         "position_count": len(live_rows),
         "pending_count": len(portfolio.get("pendingBuys") or []),
+        "watchlist_count": len(portfolio.get("intradayWatchlist") or []),
         "triggered_count": len(bought_now) + len(sold_now),
         "total_unrealized_pnl": round(total_pnl),
         "active_trail_drop_pct": active_trail_pct,

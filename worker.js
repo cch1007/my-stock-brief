@@ -3467,6 +3467,83 @@ async function _handleGet(request, env, ctx) {
   }
 
 
+  // Mode: sim_quotes (v5.00) -> 模擬倉盤中即時報價（TWSE/TPEx MIS 單次批次，5秒邊緣快取）
+  if (mode === "sim_quotes") {
+    const rawSyms = String(params.get("syms") || "").trim();
+    if (!rawSyms) return _jsonResponse({ ok: true, ts: Date.now(), quotes: {} });
+    const parts = rawSyms.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 60);
+    const channels = [];
+    const seen = new Set();
+    for (const p of parts) {
+      const [symRaw, mktRaw] = p.split(":");
+      const sym = String(symRaw || "").trim();
+      if (!sym || !/^[0-9A-Za-z]{2,8}$/.test(sym) || seen.has(sym)) continue;
+      seen.add(sym);
+      const pref = mktRaw === "otc" ? "otc" : "tse";
+      channels.push(`${pref}_${sym}.tw`);
+    }
+    if (!channels.length) return _jsonResponse({ ok: true, ts: Date.now(), quotes: {} });
+    const cacheKey = `v500_simq_${channels.join("|").slice(0, 180)}`;
+    const hit = await _edgeCacheGet(cacheKey, bypassCache);
+    if (hit) return _jsonResponse(hit);
+
+    const parseNum = (v) => {
+      if (v === null || v === undefined || v === "" || v === "-") return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+    };
+    const firstBook = (s) => {
+      if (!s) return null;
+      for (const tok of String(s).split("_")) {
+        const n = parseNum(tok.trim());
+        if (n !== null) return n;
+      }
+      return null;
+    };
+
+    const quotes = {};
+    for (let i = 0; i < channels.length; i += 45) {
+      const chunk = channels.slice(i, i + 45);
+      try {
+        const misUrl = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(chunk.join("|"))}&json=1&delay=0`;
+        const resp = await fetch(misUrl, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Referer": "https://mis.twse.com.tw/stock/fibest.jsp",
+          },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (resp.ok) {
+          const j = await resp.json();
+          for (const row of (j.msgArray || [])) {
+            const c = String(row.c || "").trim();
+            if (!c) continue;
+            const last = parseNum(row.z);
+            const prevClose = parseNum(row.y);
+            const ask1 = firstBook(row.a);
+            const bid1 = firstBook(row.b);
+            const refP = last || ask1 || bid1 || prevClose;
+            const chgPct = (refP && prevClose) ? Math.round(((refP - prevClose) / prevClose) * 10000) / 100 : null;
+            quotes[c] = {
+              last,
+              ask1,
+              bid1,
+              vol: parseNum(row.v) || 0,
+              prevClose,
+              chgPct,
+              limitUp: parseNum(row.u),
+              limitDown: parseNum(row.w),
+              time: row.t || "",
+            };
+          }
+        }
+      } catch (_) {}
+    }
+    const payload = { ok: true, ts: Date.now(), count: Object.keys(quotes).length, quotes };
+    await _edgeCachePut(cacheKey, payload, 5);
+    return _jsonResponse(payload);
+  }
+
   // Mode: valuation (v4.99) -> 任意台股個股／ETF 即時三維共振雙軌估值（Yahoo 2年日K ＋ TWSE/TPEx 官方 PE/PB）
   if (mode === "valuation") {
     const rawSym = String(params.get("sym") || "").trim().toUpperCase().replace(/\.(TW|TWO)$/i, "");

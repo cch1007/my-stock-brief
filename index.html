@@ -112,7 +112,7 @@
                   每日股市&amp;ETF最新資訊
                 </h1>
                 <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.10</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.11</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -321,8 +321,10 @@
             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">限買整張 1,000 股</span>
             <span id="sim-market-pill" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">載入帳本中…</span>
           </div>
-          <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span id="sim-live-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold tabular-nums">⚡ 即時盤待命</span>
             <span id="sim-updated-label" class="tabular-nums">更新：--</span>
+            <button id="sim-live-btn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-bold transition">⚡ 即時報價</button>
             <button id="sim-reload-btn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 font-bold transition">重新載入</button>
           </div>
         </div>
@@ -345,9 +347,12 @@
               <input id="sim-discount-input" type="number" min="0.1" max="10" step="0.1" value="2.8" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-bold text-slate-900 dark:text-white tabular-nums" />
             </label>
           </div>
-          <div id="sim-sizing-hint" class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1">
-            <span>單檔上限 20% = 200,000 元｜最多 5 檔｜每日盤後自動執行買賣</span>
-            <span id="sim-market-status-text" class="font-medium"></span>
+          <div id="sim-sizing-hint" class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
+            <span>單檔上限 20% = 200,000 元｜最多 5 檔｜全即時盤自動突破進場與防守</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="sim-t0-toggle" type="button" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:opacity-90 transition">⚡ 當沖 T+0 停損：開啟（0.15% 稅）</button>
+              <span id="sim-market-status-text" class="font-medium"></span>
+            </div>
           </div>
         </div>
 
@@ -394,23 +399,24 @@
         </div>
         <div id="sim-quant-bar" class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/50 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300 tabular-nums"></div>
 
-        <!-- 分頁切換：目前持股 / 自動買賣紀錄 / 策略規則 -->
-        <div class="flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2 text-xs font-bold">
+        <!-- 分頁切換：目前持股 / 即時觀察池 / 自動買賣紀錄 / 策略規則 -->
+        <div class="flex flex-wrap items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2 text-xs font-bold">
           <button type="button" data-sim-tab="positions" class="sim-tab-btn px-3 py-1.5 rounded-lg bg-indigo-600 text-white transition">目前模擬持股</button>
+          <button type="button" data-sim-tab="watchlist" class="sim-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">⚡ 即時觀察池 <span id="sim-watch-count" class="opacity-75"></span></button>
           <button type="button" data-sim-tab="trades" class="sim-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">自動買賣紀錄</button>
           <button type="button" data-sim-tab="rules" class="sim-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">自動買賣規則</button>
         </div>
 
         <div id="sim-pending-bar" class="hidden rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 p-2.5 text-xs space-y-1.5"></div>
         <div id="sim-panel-positions" class="overflow-x-auto"></div>
+        <div id="sim-panel-watchlist" class="overflow-x-auto hidden"></div>
         <div id="sim-panel-trades" class="overflow-x-auto hidden"></div>
         <div id="sim-panel-rules" class="hidden rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 p-3 text-xs text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
-          <div><strong class="text-slate-900 dark:text-white">台股實戰雙段排程：</strong>T 日盤後（15:30 / 20:30）由 GitHub Actions 產出明日候選買單（空位 ＋ 3 檔備取）；T+1 日 <strong>09:05</strong> 由 Home Assistant Green 抓 TWSE/TPEx MIS <strong>最佳委賣一檔價（Ask 1）</strong>實價進場，09:06–13:30 每 2 分鐘以<strong>最佳委買一檔價（Bid 1）</strong>盤中靜默防守出場。</div>
-          <div><strong class="text-slate-900 dark:text-white">開盤防追高與撮合濾網：</strong>大盤站上月線與季線（<code>^TWII &gt; MA20 &amp; MA60</code>）、無 ⚠ 警示燈，評分 <strong>≥ 80 分</strong> 或 <strong>🔄 第二波回後買（≥ 75 分）</strong>；隔日開盤若<strong>漲停鎖死買不到</strong>、<strong>跳空 &gt; +4% 不追高</strong>、或<strong>重挫 &lt; -5% / 破防守價</strong>皆自動跳過並遞補備取。</div>
-          <div><strong class="text-slate-900 dark:text-white">整張資金與 T+1 規則：</strong>最多同時持有 <strong>5 檔</strong>，每檔配置 <strong>20%</strong>，嚴格限買<strong>整張（1,000 股）</strong>（單張 25% 容錯）；符合台股波段非當沖實務，當日新買進之持股最快於 <strong>T+1 次交易日</strong>起才納入賣出防守，遇<strong>跌停鎖死</strong>則不假成交、持續待打開後出場。</div>
-          <div><strong class="text-slate-900 dark:text-white">動態防護與時間停損：</strong>盤中跌破防守價 <code>stopLoss</code>（-3%～-7%）停損；獲利達 <strong>+10%</strong> 啟動移動停利（多頭回落 <strong>-8%</strong>，大盤跌破月線自動收緊至 <strong>-5%</strong>）；持有滿 <strong>10 交易日</strong>且報酬仍 <strong>&lt; +3%</strong> 自動換股釋放資金；單一產業最多 <strong>2 檔</strong>。</div>
-          <div><strong class="text-slate-900 dark:text-white">除權息防誤殺與 MFE/MAE 健檢：</strong>自動串接證交所／櫃買除權息預告，除息日等額下調防守價並將現金股利入帳；每筆交易同步追蹤持有期間最大浮盈（<strong>MFE</strong>）與最大回撤（<strong>MAE</strong>）供參數健檢。</div>
-          <div><strong class="text-slate-900 dark:text-white">交易成本：</strong>買賣皆計入台股公定手續費 0.1425% × 自訂折數（最低 20 元），賣出計入 0.3% 證交稅。</div>
+          <div><strong class="text-slate-900 dark:text-white">兩段式全即時盤引擎（sim-v3.0）：</strong>盤後（15:30 / 20:30）由 GitHub Actions 建立 <strong>30–35 檔盤中突破觀察池</strong>（預算突破觸發價、防守價與 5 日均量）；台股開盤 <strong>09:05–13:20</strong> 由 Home Assistant Green 每 2 分鐘單次批次抓取證交所 MIS 五檔與大盤即時位階，盤中<strong>現價突破觸發價 ＋ 預估量 ≥ 1.5 倍均量 ＋ 大盤即時站上月季線</strong>即以<strong>賣一價（Ask 1）</strong>盤中直接進場。</div>
+          <div><strong class="text-slate-900 dark:text-white">PWA 盤中即時浮動損益：</strong>交易時段（週一～五 09:00–13:35）網頁每 15 秒自動抓取持股與觀察池即時五檔報價，即時計算未實現損益、總資產與距停損距離，<strong>零額外 GitHub commit</strong>。</div>
+          <div><strong class="text-slate-900 dark:text-white">T+0 當沖停損 vs. T+1 波段（可切換）：</strong><code>sim-v3.0</code> 預設開啟 <strong>T+0 當天觸價停損</strong>，當日進場後若跌破防守價即以<strong>買一價（Bid 1）</strong>當沖停損，並自動套用台股<strong>當沖證交稅 0.15%</strong>（隔日賣出維持 0.3%）；遇跌停鎖死則不假成交、待打開後出場。</div>
+          <div><strong class="text-slate-900 dark:text-white">動態防護與資金紀律：</strong>最多 <strong>5 檔</strong>、每檔 <strong>20%</strong>、限買<strong>整張（1,000 股）</strong>、單一產業最多 <strong>2 檔</strong>；獲利達 <strong>+10%</strong> 啟動移動停利（多頭回落 <strong>-8%</strong>，大盤即時跌破月線收緊至 <strong>-5%</strong>）；持有滿 <strong>10 交易日</strong>且報酬 <strong>&lt; +3%</strong> 時間停損換股。</div>
+          <div><strong class="text-slate-900 dark:text-white">除權息防誤殺與 MFE/MAE 健檢：</strong>自動串接證交所／櫃買除權息預告，除息日等額下調防守價並將現金股利入帳；每筆交易同步追蹤最大浮盈（<strong>MFE</strong>）與最大回撤（<strong>MAE</strong>）。</div>
         </div>
       </section>
 
@@ -515,7 +521,7 @@
           </div>
         </div>
 
-        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.10） -->
+        <!-- 標的切換列：大盤 ＋ 任意台股個股／ETF 即時雙軌估值（v19.11） -->
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
           <div class="flex flex-wrap items-center gap-1 text-[11px] font-bold">
             <button type="button" data-iv-sym="^TWII" class="iv-sym-btn px-2 py-1 rounded-md bg-fuchsia-600 text-white transition">加權指數</button>
@@ -7033,7 +7039,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.10',
+          version: 'v19.11',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -7842,8 +7848,13 @@
       const hintEl = document.getElementById("sim-sizing-hint");
       const statusTextEl = document.getElementById("sim-market-status-text");
       const posPanel = document.getElementById("sim-panel-positions");
+      const watchPanel = document.getElementById("sim-panel-watchlist");
       const tradePanel = document.getElementById("sim-panel-trades");
       const rulesPanel = document.getElementById("sim-panel-rules");
+      const livePillEl = document.getElementById("sim-live-pill");
+      const liveBtn = document.getElementById("sim-live-btn");
+      const t0ToggleBtn = document.getElementById("sim-t0-toggle");
+      const watchCountEl = document.getElementById("sim-watch-count");
       const chartEl = document.getElementById("sim-equity-chart");
       if (!budgetEl || !posPanel) return;
 
@@ -7874,9 +7885,10 @@
           return {
             budget: Math.max(100000, Number(saved.budget) || 1000000),
             discount: Math.min(10, Math.max(0.1, Number(saved.discount) || 2.8)),
+            allowDayTrade: saved.allowDayTrade !== undefined ? Boolean(saved.allowDayTrade) : true,
           };
         } catch (_) {
-          return { budget: 1000000, discount: 2.8 };
+          return { budget: 1000000, discount: 2.8, allowDayTrade: true };
         }
       };
 
@@ -7889,6 +7901,53 @@
       if (discountEl) discountEl.value = settings.discount;
 
       let rawData = null;
+      let liveQuotes = {};
+      let liveQuoteTs = null;
+      let liveTimer = null;
+
+      const isTwMarketHours = () => {
+        const now = new Date();
+        const tw = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Taipei" }));
+        const day = tw.getDay();
+        if (day === 0 || day === 6) return false;
+        const hhmm = tw.getHours() * 100 + tw.getMinutes();
+        return hhmm >= 900 && hhmm <= 1335;
+      };
+
+      const fetchSimLiveQuotes = async (force = false) => {
+        if (!rawData) return;
+        const syms = ["t00:tse"];
+        const seen = new Set(["t00"]);
+        const addItem = (it) => {
+          const s = String(it?.sym || "").trim();
+          if (!s || seen.has(s)) return;
+          seen.add(s);
+          syms.push(`${s}:${it.market === "上櫃" ? "otc" : "tse"}`);
+        };
+        (rawData.positions || []).forEach(addItem);
+        (rawData.intradayWatchlist || []).slice(0, 40).forEach(addItem);
+        if (!force && !isTwMarketHours()) {
+          if (livePillEl) livePillEl.textContent = "🌙 非盤中（點即時報價可手動查）";
+          return;
+        }
+        try {
+          if (livePillEl) livePillEl.textContent = "⏳ 更新即時盤中…";
+          const base = (typeof getApiBase === "function" && getApiBase()) ? getApiBase().replace(/\/$/, "") : "https://my-stock-api.cch1007.workers.dev";
+          const r = await fetch(`${base}/?mode=sim_quotes&syms=${encodeURIComponent(syms.join(","))}`, { cache: "no-store" });
+          const j = await r.json();
+          if (j && j.ok && j.quotes) {
+            liveQuotes = j.quotes;
+            liveQuoteTs = new Date().toLocaleTimeString("zh-TW", { hour12: false, timeZone: "Asia/Taipei" });
+            if (livePillEl) {
+              livePillEl.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold tabular-nums";
+              livePillEl.textContent = `● 即時盤 ${liveQuoteTs}`;
+            }
+            renderSim();
+          }
+        } catch (_) {
+          if (livePillEl) livePillEl.textContent = "⚠️ 即時報價暫時無法連線";
+        }
+      };
 
       // 依使用者自訂投資金額與手續費折數，嚴格以「整張 1,000 股」重播歷史自動買賣訊號
       const replayForUser = (data, userBudget, userDiscountZhe) => {
@@ -8065,7 +8124,54 @@
       const renderSim = () => {
         if (!rawData) return;
         const view = replayForUser(rawData, settings.budget, settings.discount);
-        const s = view.summary;
+        const cfg = rawData.config || {};
+        const feeRate = cfg.feeRate || 0.001425;
+        const feeDisc = (Number(settings.discount) || 2.8) / 10;
+        const minFee = cfg.minFee || 20;
+        const taxRate = cfg.taxRate || 0.003;
+        const dtTaxRate = cfg.dayTradeTaxRate || 0.0015;
+        const todayTw = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date());
+
+        // 套用盤中即時報價覆蓋持股與 KPI（零 GitHub commit）
+        let hasLiveOverlay = false;
+        let liveMktVal = 0;
+        let liveUnrealized = 0;
+        const livePositions = (view.positions || []).map((p) => {
+          const q = liveQuotes[String(p.sym)];
+          const lp = q && (q.bid1 || q.last || q.ask1);
+          const curP = lp ? Number(lp) : Number(p.currentPrice || p.entryPrice);
+          const shares = Number(p.shares || 1000);
+          const gross = curP * shares;
+          const isSameDay = p.entryDate === todayTw && settings.allowDayTrade;
+          const estFee = Math.max(minFee, Math.round(gross * feeRate * feeDisc));
+          const estTax = Math.round(gross * (isSameDay ? dtTaxRate : taxRate));
+          const uPnl = Math.round((gross - estFee - estTax - Number(p.totalCost || 0)) * 100) / 100;
+          const uPct = p.totalCost > 0 ? Math.round((uPnl / p.totalCost) * 10000) / 100 : 0;
+          if (lp) hasLiveOverlay = true;
+          liveMktVal += gross;
+          liveUnrealized += uPnl;
+          return { ...p, currentPrice: curP, unrealizedPnl: uPnl, unrealizedPct: uPct, isLivePrice: Boolean(lp) };
+        });
+        view.positions = livePositions;
+        const s = { ...view.summary };
+        if (hasLiveOverlay) {
+          s.marketValue = Math.round(liveMktVal * 100) / 100;
+          s.unrealizedPnl = Math.round(liveUnrealized * 100) / 100;
+          s.totalEquity = Math.round((Number(view.cash || 0) + liveMktVal) * 100) / 100;
+          s.totalPnl = Math.round((s.totalEquity - Number(view.capital || 1000000)) * 100) / 100;
+          s.totalReturnPct = view.capital > 0 ? Math.round((s.totalPnl / view.capital) * 10000) / 100 : 0;
+        }
+
+        // 更新 T+0 / T+1 切換鈕外觀
+        if (t0ToggleBtn) {
+          const srvT0 = cfg.tPlusOneSellOnly === false;
+          t0ToggleBtn.textContent = settings.allowDayTrade
+            ? `⚡ 當沖 T+0 停損：開啟（0.15% 稅${srvT0 ? "" : "｜本地模擬"}）`
+            : `🛡️ 波段 T+1 隔日賣（0.3% 稅）`;
+          t0ToggleBtn.className = settings.allowDayTrade
+            ? "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:opacity-90 transition"
+            : "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:opacity-90 transition";
+        }
 
         // 狀態膠囊與更新時間
         if (pillEl) {
@@ -8213,6 +8319,58 @@
             <tbody>${tRows}</tbody>
           </table>`;
         }
+        // 渲染 ⚡ 即時觀察池（intradayWatchlist）
+        if (watchPanel) {
+          const wl = Array.isArray(rawData.intradayWatchlist) ? rawData.intradayWatchlist : [];
+          if (watchCountEl) watchCountEl.textContent = wl.length ? `(${wl.length})` : "";
+          const twiiLive = liveQuotes.t00?.last || null;
+          const ma20 = Number(rawData.twiiMa20) || 0;
+          const ma60 = Number(rawData.twiiMa60) || 0;
+          const liveTwiiBanner = twiiLive && ma20 && ma60
+            ? `<div class="mb-2 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${twiiLive >= ma20 && twiiLive >= ma60 ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300" : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"}">即時大盤 ${twiiLive.toLocaleString()}｜月線 ${ma20.toLocaleString()}・季線 ${ma60.toLocaleString()} → ${twiiLive >= ma20 && twiiLive >= ma60 ? "🟢 即時濾網通過（突破即買）" : "🛡️ 尚未站上雙線（觀察待機）"}</div>`
+            : "";
+          if (!wl.length) {
+            watchPanel.innerHTML = `${liveTwiiBanner}<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500">尚無盤中即時觀察池，將於下次盤後掃描自動建立。</div>`;
+          } else {
+            const nowTw = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Taipei" }));
+            const elapsed = Math.max(15, Math.min(270, (nowTw.getHours() * 60 + nowTw.getMinutes()) - 540));
+            const volScale = 270 / elapsed;
+            const wRows = wl.map((w) => {
+              const q = liveQuotes[String(w.sym)] || {};
+              const lp = q.ask1 || q.last || null;
+              const chg = q.chgPct;
+              const distPct = lp && w.triggerPrice ? ((lp - w.triggerPrice) / w.triggerPrice) * 100 : null;
+              const estRatio = (q.vol > 0 && w.avgVol5 > 0) ? ((q.vol * volScale) / w.avgVol5) : null;
+              let stBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 text-[10px]">👀 觀察中</span>`;
+              if (lp && lp >= w.triggerPrice && (!w.maxBuyPrice || lp <= w.maxBuyPrice)) {
+                stBadge = (estRatio === null || estRatio >= (cfg.intradayMinEstVolRatio || 1.5))
+                  ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-bold text-[10px]">🔥 達標突破</span>`
+                  : `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 font-bold text-[10px]">⚡ 價過待補量</span>`;
+              } else if (distPct !== null && distPct >= -1.5) {
+                stBadge = `<span class="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-[10px]">⚡ 逼近觸發</span>`;
+              }
+              return `<tr class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                <td class="py-1.5 pr-2 font-bold text-slate-900 dark:text-white whitespace-nowrap">${w.sym} ${w.name}<div class="text-[10px] font-normal text-slate-400">${w.industry || "未分類"} · ${w.score}分</div></td>
+                <td class="py-1.5 px-2 text-right tabular-nums">${lp ? `<strong class="${pnlColor(chg)}">${lp}</strong><div class="text-[10px] ${pnlColor(chg)}">${chg != null ? fmtPct(chg) : ""}</div>` : `<span class="text-slate-400">昨收 ${w.prevClose}</span>`}</td>
+                <td class="py-1.5 px-2 text-right tabular-nums font-bold text-indigo-600 dark:text-indigo-400">${w.triggerPrice}<div class="text-[10px] font-normal text-slate-400">${distPct != null ? (distPct >= 0 ? "+" : "") + distPct.toFixed(1) + "%" : "上限 " + w.maxBuyPrice}</div></td>
+                <td class="py-1.5 px-2 text-right tabular-nums">${w.avgVol5 > 0 ? `${w.avgVol5.toLocaleString()}張` : "--"}<div class="text-[10px] text-slate-400">${estRatio != null ? "預估 " + estRatio.toFixed(1) + "x" : (q.vol ? "量 " + Math.round(q.vol) : "門檻 1.5x")}</div></td>
+                <td class="py-1.5 px-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">${w.stopLoss}</td>
+                <td class="py-1.5 pl-2 text-right whitespace-nowrap">${stBadge}</td>
+              </tr>`;
+            }).join("");
+            watchPanel.innerHTML = `${liveTwiiBanner}<table class="w-full text-xs">
+              <thead><tr class="text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <th class="text-left py-1.5 pr-2">標的 / 產業</th>
+                <th class="text-right py-1.5 px-2">即時價</th>
+                <th class="text-right py-1.5 px-2">突破觸發價</th>
+                <th class="text-right py-1.5 px-2">5日均量 / 預估量</th>
+                <th class="text-right py-1.5 px-2">防守價</th>
+                <th class="text-right py-1.5 pl-2">狀態</th>
+              </tr></thead>
+              <tbody>${wRows}</tbody>
+            </table>`;
+          }
+        }
       };
 
       const loadSimPortfolio = async () => {
@@ -8252,12 +8410,27 @@
               : "sim-tab-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition";
           });
           posPanel.classList.toggle("hidden", tab !== "positions");
+          if (watchPanel) watchPanel.classList.toggle("hidden", tab !== "watchlist");
           tradePanel.classList.toggle("hidden", tab !== "trades");
           rulesPanel.classList.toggle("hidden", tab !== "rules");
         });
       });
-      if (reloadBtn) reloadBtn.addEventListener("click", loadSimPortfolio);
-      loadSimPortfolio();
+      if (t0ToggleBtn) {
+        t0ToggleBtn.addEventListener("click", () => {
+          settings.allowDayTrade = !settings.allowDayTrade;
+          saveSettings(settings);
+          renderSim();
+        });
+      }
+      if (liveBtn) liveBtn.addEventListener("click", () => fetchSimLiveQuotes(true));
+      if (reloadBtn) reloadBtn.addEventListener("click", async () => { await loadSimPortfolio(); fetchSimLiveQuotes(false); });
+      loadSimPortfolio().then(() => {
+        fetchSimLiveQuotes(false);
+        if (liveTimer) clearInterval(liveTimer);
+        liveTimer = setInterval(() => {
+          if (!document.hidden && isTwMarketHours()) fetchSimLiveQuotes(false);
+        }, 15000);
+      });
     })();
 
 
@@ -8429,7 +8602,7 @@
         if (d.indexValuation) renderIndexValuation(d.indexValuation);
       };
 
-      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.10） ---
+      // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.11） ---
       let __ivIndexData = null;
       let __ivData = null;
       let __ivMode = "short";

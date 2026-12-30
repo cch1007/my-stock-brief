@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 起漲點自動模擬買賣引擎（sim-v2.1：台股實戰量化完整版）
+ * 起漲點自動模擬買賣引擎（sim-v3.0：台股實戰量化完整版）
  * 每日於 GitHub Actions 盤後掃描（scripts/scan_all_breakout.mjs）後自動執行。
  *
  * 核心特色：
@@ -29,6 +29,7 @@ const DEFAULT_CONFIG = {
   feeDiscount: 0.28,
   minFee: 20,
   taxRate: 0.003,
+  dayTradeTaxRate: 0.0015,
   minScore: 80,
   wave2MinScore: 75,
   hardStopPct: 0.07,
@@ -36,14 +37,19 @@ const DEFAULT_CONFIG = {
   trailTriggerPct: 0.10,
   trailDropPct: 0.08,
   bearTrailDropPct: 0.05,
-  entryMode: "next_open_0905",
+  entryMode: "intraday_breakout",
   maxGapUpPct: 0.04,
   maxGapDownPct: -0.05,
   backupSlots: 3,
-  tPlusOneSellOnly: true,
+  tPlusOneSellOnly: false,
   timeStopDays: 10,
   timeStopMinReturnPct: 3.0,
   maxPerIndustry: 2,
+  intradayWatchlistSize: 35,
+  intradayMinEstVolRatio: 1.5,
+  intradayMaxChasePct: 0.06,
+  intradayEntryStart: 905,
+  intradayEntryEnd: 1320,
 };
 
 const INDUSTRY_MAP = {
@@ -64,8 +70,9 @@ function calcFee(amount, cfg) {
   return Math.max(cfg.minFee, Math.round(amount * cfg.feeRate * cfg.feeDiscount));
 }
 
-function calcTax(amount, cfg) {
-  return Math.round(amount * cfg.taxRate);
+function calcTax(amount, cfg, isDayTrade = false) {
+  const rate = isDayTrade ? (cfg.dayTradeTaxRate ?? 0.0015) : (cfg.taxRate ?? 0.003);
+  return Math.round(amount * rate);
 }
 
 function rocToIsoDate(rocStr) {
@@ -189,11 +196,18 @@ function loadOrInitPortfolio(tradeDate, twiiClose) {
     try {
       const raw = JSON.parse(fs.readFileSync(PORTFOLIO_PATH, "utf8"));
       if (raw && raw.config && Array.isArray(raw.positions) && Array.isArray(raw.trades)) {
+        const fromV2 = raw.version !== "sim-v3.0";
         return {
           ...raw,
-          version: "sim-v2.1",
-          config: { ...DEFAULT_CONFIG, ...raw.config, entryMode: "next_open_0905" },
+          version: "sim-v3.0",
+          config: {
+            ...DEFAULT_CONFIG,
+            ...raw.config,
+            entryMode: "intraday_breakout",
+            tPlusOneSellOnly: fromV2 ? false : Boolean(raw.config.tPlusOneSellOnly),
+          },
           pendingBuys: Array.isArray(raw.pendingBuys) ? raw.pendingBuys : [],
+          intradayWatchlist: Array.isArray(raw.intradayWatchlist) ? raw.intradayWatchlist : [],
           skippedToday: Array.isArray(raw.skippedToday) ? raw.skippedToday : [],
           equityCurve: Array.isArray(raw.equityCurve) ? raw.equityCurve : [],
         };
@@ -204,7 +218,7 @@ function loadOrInitPortfolio(tradeDate, twiiClose) {
   }
   return {
     ok: true,
-    version: "sim-v2.1",
+    version: "sim-v3.0",
     createdDate: tradeDate,
     lastRunDate: null,
     updated: new Date().toISOString(),
@@ -311,7 +325,26 @@ async function main() {
 
   const portfolio = loadOrInitPortfolio(tradeDate, twiiClose);
   if (!portfolio.baseTwii && twiiClose) portfolio.baseTwii = twiiClose;
+  const upgradingFromV2 = portfolio.version !== "sim-v3.0";
+  portfolio.version = "sim-v3.0";
+  portfolio.twiiMa20 = Number(breakout.twiiMa20) || portfolio.twiiMa20 || null;
+  portfolio.twiiMa60 = Number(breakout.twiiMa60) || portfolio.twiiMa60 || null;
   portfolio.marketBull20 = marketBull20;
+  portfolio.marketBull60 = breakout.marketBull60 !== false;
+  if (upgradingFromV2) {
+    portfolio.config = {
+      ...DEFAULT_CONFIG,
+      ...portfolio.config,
+      entryMode: "intraday_breakout",
+      tPlusOneSellOnly: false,
+      dayTradeTaxRate: 0.0015,
+      intradayWatchlistSize: 35,
+      intradayMinEstVolRatio: 1.5,
+      intradayMaxChasePct: 0.06,
+      intradayEntryStart: 905,
+      intradayEntryEnd: 1320,
+    };
+  }
   const cfg = portfolio.config;
   const alreadyRanToday = portfolio.lastRunDate === tradeDate;
   const activeTrailDrop = marketBull20 ? cfg.trailDropPct : cfg.bearTrailDropPct;
@@ -436,7 +469,8 @@ async function main() {
       if (sellReason) {
         const gross = round2(price * pos.shares);
         const fee = calcFee(gross, cfg);
-        const tax = calcTax(gross, cfg);
+        const isDayTrade = Boolean(pos.entryDate && pos.entryDate === tradeDate);
+        const tax = calcTax(gross, cfg, isDayTrade);
         const netProceeds = round2(gross - fee - tax);
         const pnl = round2(netProceeds - pos.totalCost);
         const pnlPct = round2((pnl / pos.totalCost) * 100);
@@ -561,6 +595,58 @@ async function main() {
     portfolio.lastRunDate = tradeDate;
   }
 
+  // 2C. 建立盤中即時突破觀察池 intradayWatchlist（30~35 檔，不受前日盤後大盤濾網限制，盤中由 HA 即時判讀大盤與量價突破）
+  {
+    const poolSrc = Array.isArray(breakout.intradayCandidates) && breakout.intradayCandidates.length
+      ? breakout.intradayCandidates
+      : items;
+    const heldSet = new Set(portfolio.positions.map((p) => String(p.sym)));
+    const curMktVal = portfolio.positions.reduce((s, p) => s + (p.currentPrice || p.entryPrice) * p.shares, 0);
+    const totalEqNow = portfolio.cash + curMktVal;
+    const maxWatch = Number(cfg.intradayWatchlistSize) || 35;
+    const maxChase = Number(cfg.intradayMaxChasePct) || 0.06;
+
+    const watchCandidates = poolSrc
+      .filter((it) => it && it.sym && Number(it.price) > 0 && !heldSet.has(String(it.sym)) && !hasWarning(it))
+      .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0) || (Number(b.rs60) || 0) - (Number(a.rs60) || 0));
+
+    const watchlist = [];
+    for (const cand of watchCandidates) {
+      if (watchlist.length >= maxWatch) break;
+      const sym = String(cand.sym);
+      const refClose = round2(cand.price);
+      if (refClose * cfg.lotSize > totalEqNow * cfg.singleLotMaxPct) continue;
+      const ind = cand.industry || industryMap.get(sym) || "未分類";
+      const h20 = Number(cand.high20) || 0;
+      const triggerPrice = (h20 > refClose && h20 <= refClose * 1.045)
+        ? round2(h20)
+        : round2(refClose * 1.01);
+      const maxBuyPrice = round2(refClose * (1 + maxChase));
+      const stopLoss = clampStopLoss(triggerPrice, cand.stopLoss, cfg);
+      watchlist.push({
+        sym,
+        name: cand.name || sym,
+        market: cand.market || "上市",
+        industry: ind,
+        signalDate: tradeDate,
+        score: Number(cand.score) || 0,
+        prevClose: refClose,
+        high20: h20 ? round2(h20) : null,
+        triggerPrice,
+        maxBuyPrice,
+        stopLoss,
+        avgVol5: Math.max(0, Math.round(Number(cand.avgVol5) || 0)),
+        isWave2Pullback: Boolean(cand.isWave2Pullback),
+        signal: cand.isWave2Pullback ? "第二波回後買" : "強勢起漲突破",
+        reason: cand.isWave2Pullback
+          ? `🔄 第二波回後買（${cand.score}分）`
+          : `⚡ 盤中突破觀察（${cand.score}分）`,
+      });
+    }
+    portfolio.intradayWatchlist = watchlist;
+    console.log(`[sim] 已更新盤中即時觀察池 intradayWatchlist：${watchlist.length} 檔`);
+  }
+
   // 3. 更新淨值曲線與總覽
   const marketValue = portfolio.positions.reduce(
     (s, p) => s + (Number(p.currentPrice) || Number(p.entryPrice)) * (Number(p.shares) || 0),
@@ -587,8 +673,8 @@ async function main() {
 
   portfolio.marketAllowNewBuy = marketAllowNewBuy;
   portfolio.marketStatusText = marketAllowNewBuy
-    ? `大盤（${twiiClose ? twiiClose.toLocaleString() : "--"}）站上月季線｜多頭 09:05 實價進場（移動停利 -${Math.round(cfg.trailDropPct * 100)}%）`
-    : `大盤（${twiiClose ? twiiClose.toLocaleString() : "--"}）低於月／季線｜暫停開新倉，既有持股移動停利自動收緊至 -${Math.round(cfg.bearTrailDropPct * 100)}%`;
+    ? `大盤（${twiiClose ? twiiClose.toLocaleString() : "--"}）站上月季線｜即時盤突破進場啟動（移動停利 -${Math.round(cfg.trailDropPct * 100)}%）`
+    : `大盤（${twiiClose ? twiiClose.toLocaleString() : "--"}）低於月／季線｜盤中即時監控大盤轉強即自動解鎖（移動停利收緊至 -${Math.round(cfg.bearTrailDropPct * 100)}%）`;
   portfolio.updated = new Date().toISOString();
   portfolio.summary = computeSummary(portfolio, twiiClose);
 

@@ -9,6 +9,7 @@
 """
 import base64
 import json
+import time
 import urllib.request
 import urllib.parse
 from datetime import datetime
@@ -22,6 +23,8 @@ GH_API_URL = f"https://api.github.com/repos/{REPO}/contents/{FILE_PATH}"
 GH_TOKEN_FILE = Path("/config/.sim_github_token")
 LOCAL_LOG_FILE = Path("/config/sim_intraday_log.jsonl")
 STATE_FILE = Path("/tmp/sim_intraday_state.json")
+PORTFOLIO_CACHE_FILE = Path("/tmp/sim_portfolio_cache.json")
+PORTFOLIO_CACHE_TTL = 600  # 10 分鐘本機快取，省下每次巡檢連 GitHub API 時間
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 TZ = ZoneInfo("Asia/Taipei")
 
@@ -69,7 +72,7 @@ def clamp_stop(entry_price, raw_stop, cfg):
     return round2(min(max_stop, max(min_stop, cand)))
 
 
-def fetch_json(url, headers=None, timeout=12):
+def fetch_json(url, headers=None, timeout=6):
     req = urllib.request.Request(url, headers=headers or {"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
@@ -83,13 +86,35 @@ def get_github_token():
     return None
 
 
-def load_portfolio(gh_token):
+def save_portfolio_cache(portfolio, sha):
+    try:
+        PORTFOLIO_CACHE_FILE.write_text(
+            json.dumps({"ts": time.time(), "sha": sha, "portfolio": portfolio}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+
+def load_portfolio(gh_token, force_refresh=False):
+    if not force_refresh and PORTFOLIO_CACHE_FILE.exists():
+        try:
+            cached = json.loads(PORTFOLIO_CACHE_FILE.read_text(encoding="utf-8"))
+            if (time.time() - float(cached.get("ts") or 0)) < PORTFOLIO_CACHE_TTL and cached.get("portfolio"):
+                return cached["portfolio"], cached.get("sha")
+        except Exception:
+            pass
     if gh_token:
         hdr = {"Authorization": f"Bearer {gh_token}", "Accept": "application/vnd.github+json", "User-Agent": UA}
-        meta = fetch_json(GH_API_URL, headers=hdr)
+        meta = fetch_json(GH_API_URL, headers=hdr, timeout=6)
         raw = base64.b64decode(meta["content"]).decode("utf-8")
-        return json.loads(raw), meta.get("sha")
-    return fetch_json(PORTFOLIO_URL), None
+        port = json.loads(raw)
+        sha = meta.get("sha")
+        save_portfolio_cache(port, sha)
+        return port, sha
+    port = fetch_json(PORTFOLIO_URL, timeout=6)
+    save_portfolio_cache(port, None)
+    return port, None
 
 
 def commit_portfolio(gh_token, portfolio, sha, message):
@@ -105,7 +130,10 @@ def commit_portfolio(gh_token, portfolio, sha, message):
         "User-Agent": UA,
     }
     req = urllib.request.Request(GH_API_URL, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers=hdr, method="PUT")
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        res = json.loads(resp.read().decode("utf-8"))
+        new_sha = (res.get("content") or {}).get("sha") or sha
+        save_portfolio_cache(portfolio, new_sha)
         return resp.status
 
 
@@ -131,7 +159,7 @@ def fetch_twse_mis_quotes(items, include_twii=True):
         chunk = channels[i:i + 45]
         url = f"https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch={'|'.join(chunk)}&json=1&delay=0"
         try:
-            data = fetch_json(url, headers={"User-Agent": UA, "Referer": "https://mis.twse.com.tw/stock/fibest.jsp"})
+            data = fetch_json(url, headers={"User-Agent": UA, "Referer": "https://mis.twse.com.tw/stock/fibest.jsp"}, timeout=5)
             for row in data.get("msgArray", []):
                 sym = str(row.get("c", "")).strip()
                 if not sym:

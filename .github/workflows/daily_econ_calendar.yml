@@ -47,4 +47,5 @@ jobs:
           fi
           git add data/econ_calendar.json
           git commit -m "chore(econ): update economic calendar & FRED official actuals ($(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M'))"
+          git pull --rebase origin main
           git push

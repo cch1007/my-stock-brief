@@ -4020,7 +4020,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v5.02",
+      service: "每日股市&ETF Cloudflare Worker v5.03",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -4106,6 +4106,17 @@ async function _handleGet(request, env, ctx) {
     const payload = { ok: true, ts: Date.now(), count: Object.keys(quotes).length, quotes };
     await _edgeCachePut(cacheKey, payload, 5);
     return _jsonResponse(payload);
+  }
+
+
+  // Mode: pos2_daytrade (v5.03) -> 正2 高勝率當沖戰情引擎（5分K VWAP × ORB × EMA/KD/RSI × 折溢價防呆 × 台指期領先 × 近5日回測）
+  if (mode === "pos2_daytrade") {
+    const rawSyms = String(params.get("syms") || "").trim();
+    const reqSyms = rawSyms
+      ? _sanitizePos2DtSyms(rawSyms.split(","))
+      : POS2_DT_UNIVERSE.map((x) => x.sym);
+    const data = await _computePos2DayTradeAll(env, ctx, { syms: reqSyms, bypassCache });
+    return _jsonResponse(data);
   }
 
   // Mode: valuation (v5.10) -> 任意台股個股／ETF 即時三維共振雙軌估值（Yahoo 2年日K ＋ 5年真實歷史 PE/PB 分位數河流 ＋ 2年對數回歸通道）
@@ -6407,6 +6418,10 @@ async function _handlePost(request, env, ctx) {
       const etfPremAlert = body.etfPremAlert !== undefined ? Boolean(body.etfPremAlert) : Boolean(existingCfg.etfPremAlert);
       const etfExDivAlert = body.etfExDivAlert !== undefined ? Boolean(body.etfExDivAlert) : Boolean(existingCfg.etfExDivAlert);
       const darenRebalAlert = body.darenRebalAlert !== undefined ? Boolean(body.darenRebalAlert) : Boolean(existingCfg.darenRebalAlert);
+      const pos2DayTradeAlert = body.pos2DayTradeAlert !== undefined ? Boolean(body.pos2DayTradeAlert) : Boolean(existingCfg.pos2DayTradeAlert);
+      const pos2DayTradeSyms = body.pos2DayTradeSyms !== undefined
+        ? _sanitizePos2DtSyms(body.pos2DayTradeSyms)
+        : _sanitizePos2DtSyms(existingCfg.pos2DayTradeSyms);
       const quietEnabled = body.quietEnabled !== undefined
         ? Boolean(body.quietEnabled)
         : Boolean(existingCfg.quietEnabled);
@@ -6425,11 +6440,11 @@ async function _handlePost(request, env, ctx) {
       }
       await env.STOCK_KV.put("v11_alert_cfg", JSON.stringify({
         discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
-        cooldownMin, surgePct, priceAlert, chuAlert, macroSignalAlert, macroSignalFreq, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, etfPremAlert, etfExDivAlert, darenRebalAlert, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, priceAlert, chuAlert, macroSignalAlert, macroSignalFreq, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, etfPremAlert, etfExDivAlert, darenRebalAlert, pos2DayTradeAlert, pos2DayTradeSyms, quietEnabled, quietStart, quietEnd, quietAllowStop
       }));
       return _jsonResponse({
         ok: true, hasDiscord: !!dw, hasTelegram: !!(tt && tc),
-        cooldownMin, surgePct, priceAlert, chuAlert, macroSignalAlert, macroSignalFreq, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, etfPremAlert, etfExDivAlert, darenRebalAlert, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, priceAlert, chuAlert, macroSignalAlert, macroSignalFreq, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, etfPremAlert, etfExDivAlert, darenRebalAlert, pos2DayTradeAlert, pos2DayTradeSyms, quietEnabled, quietStart, quietEnd, quietAllowStop
       });
     }
 
@@ -6477,6 +6492,8 @@ async function _handlePost(request, env, ctx) {
         etfPremAlert: Boolean(cfg.etfPremAlert),
         etfExDivAlert: Boolean(cfg.etfExDivAlert),
         darenRebalAlert: Boolean(cfg.darenRebalAlert),
+        pos2DayTradeAlert: Boolean(cfg.pos2DayTradeAlert),
+        pos2DayTradeSyms: _sanitizePos2DtSyms(cfg.pos2DayTradeSyms),
         quietEnabled: Boolean(cfg.quietEnabled),
         quietStart: cfg.quietStart || "00:30",
         quietEnd: cfg.quietEnd || "07:30",
@@ -6498,6 +6515,21 @@ async function _handlePost(request, env, ctx) {
       const res = await _sendPushNotification(cfg, "🔔【每日股市&ETF 測試推播】Cloudflare Workers 連線成功！離線關掉網頁後，系統每 5 分鐘將自動巡檢你的目標價與停損價並推播通知。");
       if (!res.length) return _jsonResponse({ ok: false, error: "no_channel_configured" });
       return _jsonResponse({ ok: res.some((x) => x.ok), results: res });
+    }
+
+
+    if (mode === "test_pos2_daytrade_alert") {
+      const cfgRawP = await env.STOCK_KV.get("v11_alert_cfg");
+      const cfgP = cfgRawP ? JSON.parse(cfgRawP) : {};
+      const reqSyms = Array.isArray(body.syms) && body.syms.length
+        ? _sanitizePos2DtSyms(body.syms)
+        : _sanitizePos2DtSyms(cfgP.pos2DayTradeSyms);
+      const targetSyms = reqSyms.length ? reqSyms : POS2_DT_UNIVERSE.map((x) => x.sym);
+      const scanP = await _computePos2DayTradeAll(env, ctx, { syms: targetSyms, bypassCache: true });
+      const msgP = _formatPos2DtTestMessage(scanP, reqSyms);
+      const resP = await _sendPushNotification(cfgP, msgP);
+      if (!resP.length) return _jsonResponse({ ok: false, error: "no_channel_configured" });
+      return _jsonResponse({ ok: resP.some((x) => x.ok), results: resP, preview: msgP, itemsCount: (scanP.items || []).length });
     }
 
     if (mode === "test_chu_alert") {
@@ -7900,6 +7932,785 @@ async function _checkEtfProAlerts(env, ctx) {
   }
 }
 
+
+// ==================== v5.03 正2 高勝率當沖引擎與逐檔即時 Telegram 買賣推播 ====================
+
+const POS2_DT_UNIVERSE = [
+  { sym: "00631L", name: "元大台灣50正2", short: "台灣50正2", market: "TW" },
+  { sym: "00663L", name: "國泰臺灣加權正2", short: "國泰加權正2", market: "TW" },
+  { sym: "00675L", name: "富邦臺灣加權正2", short: "富邦加權正2", market: "TW" },
+  { sym: "00685L", name: "群益臺灣加權正2", short: "群益加權正2", market: "TW" }
+];
+const POS2_DT_MAP = Object.fromEntries(POS2_DT_UNIVERSE.map((x) => [x.sym, x]));
+const POS2_DT_VALID_SET = new Set(POS2_DT_UNIVERSE.map((x) => x.sym));
+const POS2_DT_COST_PCT = 0.18; // 台股 ETF 當沖雙邊成本（ETF 證交稅 0.1% + 手續費 2.8 折×2 ≈ 0.18%）
+
+function _sanitizePos2DtSyms(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const x of raw) {
+    const c = String(x || "").trim().toUpperCase();
+    if (POS2_DT_VALID_SET.has(c) && !seen.has(c)) {
+      seen.add(c);
+      out.push(c);
+    }
+  }
+  return out;
+}
+
+function _p2Round(n, d = 2) {
+  const f = Math.pow(10, d);
+  return Number.isFinite(Number(n)) ? Math.round(Number(n) * f) / f : null;
+}
+
+async function _fetchPos2FiveMinBars(sym, nowMs) {
+  const hosts = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"];
+  for (const host of hosts) {
+    const url = `https://${host}/v8/finance/chart/${encodeURIComponent(sym + ".TW")}?interval=5m&range=5d&_t=${nowMs}`;
+    const r = await _fetchSafe(url, { headers: BASE_HEADERS }, 4500);
+    if (!r || !r.ok || !r.text) continue;
+    try {
+      const yj = JSON.parse(r.text);
+      const r0 = ((yj.chart || {}).result || [])[0];
+      if (!r0 || !Array.isArray(r0.timestamp)) continue;
+      const q0 = ((r0.indicators || {}).quote || [])[0] || {};
+      const meta = r0.meta || {};
+      const bars = [];
+      for (let i = 0; i < r0.timestamp.length; i++) {
+        const cl = q0.close && q0.close[i];
+        if (typeof cl !== "number" || !Number.isFinite(cl) || cl <= 0) continue;
+        const ts = Number(r0.timestamp[i]);
+        const op = (q0.open && typeof q0.open[i] === "number" && q0.open[i] > 0) ? q0.open[i] : cl;
+        const hiRaw = (q0.high && typeof q0.high[i] === "number" && q0.high[i] > 0) ? q0.high[i] : cl;
+        const loRaw = (q0.low && typeof q0.low[i] === "number" && q0.low[i] > 0) ? q0.low[i] : cl;
+        const hi = Math.max(hiRaw, op, cl);
+        const lo = Math.min(loRaw, op, cl);
+        const vol = (q0.volume && typeof q0.volume[i] === "number" && q0.volume[i] >= 0) ? q0.volume[i] : 0;
+        const bucket = Math.floor(ts / 300);
+        const twDate = new Date(ts * 1000 + 8 * 3600000);
+        const ymd = _fmtYmdUtc(twDate);
+        const twMin = twDate.getUTCHours() * 60 + twDate.getUTCMinutes();
+        const prev = bars.length ? bars[bars.length - 1] : null;
+        if (prev && Math.floor(prev.ts / 300) === bucket) {
+          prev.h = Math.max(prev.h, hi);
+          prev.l = Math.min(prev.l, lo);
+          prev.c = cl;
+          prev.v = Math.max(prev.v, vol);
+        } else {
+          bars.push({ ts, ymd, twMin, o: op, h: hi, l: lo, c: cl, v: vol });
+        }
+      }
+      if (bars.length >= 6) {
+        return {
+          bars,
+          prevClose: Number(meta.previousClose || meta.chartPreviousClose) || null
+        };
+      }
+    } catch (_) {}
+  }
+  return { bars: [], prevClose: null };
+}
+
+function _computePos2Indicators(allBars, curYmd) {
+  const n = allBars.length;
+  if (!n) return [];
+  const out = new Array(n);
+  let ema9 = allBars[0].c;
+  let ema21 = allBars[0].c;
+  let kVal = 50, dVal = 50;
+  let avgGain = 0, avgLoss = 0;
+  let atr = Math.max(0.01, allBars[0].h - allBars[0].l);
+  let curDay = "";
+  let cumPV = 0, cumV = 0, cumTp = 0, dayCnt = 0;
+  let orbHigh = 0, orbLow = 0;
+
+  for (let i = 0; i < n; i++) {
+    const b = allBars[i];
+    if (b.ymd !== curDay) {
+      curDay = b.ymd;
+      cumPV = 0; cumV = 0; cumTp = 0; dayCnt = 0;
+      orbHigh = 0; orbLow = 0;
+    }
+    dayCnt++;
+    const tp = (b.h + b.l + b.c) / 3;
+    cumTp += tp;
+    if (b.v > 0) { cumPV += tp * b.v; cumV += b.v; }
+    const vwap = cumV > 0 ? (cumPV / cumV) : (cumTp / dayCnt);
+
+    // 開盤前 15 分鐘區間（ORB：09:00–09:14 或該日最初 3 根 5 分 K）
+    if (dayCnt <= 3 || b.twMin < 555) {
+      orbHigh = orbHigh > 0 ? Math.max(orbHigh, b.h) : b.h;
+      orbLow = orbLow > 0 ? Math.min(orbLow, b.l) : b.l;
+    }
+
+    const prevEma9 = ema9;
+    const prevEma21 = ema21;
+    if (i > 0) {
+      ema9 = b.c * (2 / 10) + ema9 * (8 / 10);
+      ema21 = b.c * (2 / 22) + ema21 * (20 / 22);
+    }
+
+    // 5 分 K 9-KD(9,3,3)
+    const st = Math.max(0, i - 8);
+    let hi9 = -1e9, lo9 = 1e9;
+    for (let j = st; j <= i; j++) {
+      if (allBars[j].h > hi9) hi9 = allBars[j].h;
+      if (allBars[j].l < lo9) lo9 = allBars[j].l;
+    }
+    const rsv = hi9 > lo9 ? ((b.c - lo9) / (hi9 - lo9)) * 100 : 50;
+    const prevK = kVal, prevD = dVal;
+    kVal = (2 / 3) * kVal + (1 / 3) * rsv;
+    dVal = (2 / 3) * dVal + (1 / 3) * kVal;
+
+    // 5 分 K RSI(14)
+    let rsi = 50;
+    if (i > 0) {
+      const chg = b.c - allBars[i - 1].c;
+      const gain = chg > 0 ? chg : 0;
+      const loss = chg < 0 ? -chg : 0;
+      if (i <= 14) {
+        avgGain += gain / 14;
+        avgLoss += loss / 14;
+      } else {
+        avgGain = (avgGain * 13 + gain) / 14;
+        avgLoss = (avgLoss * 13 + loss) / 14;
+      }
+      rsi = avgLoss > 0 ? (100 - 100 / (1 + avgGain / avgLoss)) : (avgGain > 0 ? 100 : 50);
+    }
+
+    // 5 分 K ATR(10)
+    if (i > 0) {
+      const pc = allBars[i - 1].c;
+      const tr = Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc));
+      atr = (atr * 9 + tr) / 10;
+    }
+
+    // 當日最近 5 根均量比
+    let vSum = 0, vCnt = 0;
+    for (let j = Math.max(0, i - 5); j < i; j++) {
+      if (allBars[j].ymd === curDay && allBars[j].v > 0) {
+        vSum += allBars[j].v;
+        vCnt++;
+      }
+    }
+    const avgV5 = vCnt > 0 ? (vSum / vCnt) : 0;
+    const volRatio = (avgV5 > 0 && b.v > 0) ? Math.min(9.9, b.v / avgV5) : 1.0;
+    const clv = b.h > b.l ? ((b.c - b.l) / (b.h - b.l)) : 0.5;
+    const vwapDistPct = vwap > 0 ? ((b.c - vwap) / vwap) * 100 : 0;
+
+    out[i] = {
+      ...b,
+      dayCnt,
+      vwap,
+      orbHigh: orbHigh || b.h,
+      orbLow: orbLow || b.l,
+      ema9,
+      ema21,
+      prevEma9,
+      prevEma21,
+      k: kVal,
+      d: dVal,
+      prevK,
+      prevD,
+      rsi,
+      atr,
+      volRatio,
+      clv,
+      vwapDistPct
+    };
+  }
+  return out;
+}
+
+function _scorePos2Bar(pt, opts = {}) {
+  const premPct = (typeof opts.premPct === "number" && Number.isFinite(opts.premPct)) ? opts.premPct : null;
+  const txfPct = (typeof opts.txfPct === "number" && Number.isFinite(opts.txfPct)) ? opts.txfPct : null;
+  const price = pt.c;
+  const premVeto = premPct !== null && premPct >= 0.80;
+
+  // 戰法 A：順勢突破（VWAP 之上 × ORB 高點突破或回踩均線 × EMA9>EMA21 × 5m KD/RSI 強勢 × 折溢價防呆）
+  let scoreA = 0;
+  const reasonsA = [];
+  if (price >= pt.vwap) { scoreA += 20; reasonsA.push("站上VWAP均價線"); }
+  if (pt.dayCnt >= 4 && price > pt.orbHigh) {
+    scoreA += 22; reasonsA.push("突破開盤15分ORB高點");
+  } else if (pt.dayCnt >= 4 && pt.l <= pt.vwap * 1.003 && price > pt.ema9 && price >= pt.vwap) {
+    scoreA += 18; reasonsA.push("回踩VWAP支撐站回EMA9");
+  }
+  if (pt.ema9 > pt.ema21 && pt.ema9 >= pt.prevEma9) { scoreA += 16; reasonsA.push("5分EMA9>EMA21多頭發散"); }
+  if (pt.k > pt.d && pt.k < 78) {
+    scoreA += 14;
+    if (pt.prevK <= pt.prevD) { scoreA += 6; reasonsA.push("5分KD黃金交叉"); }
+    else reasonsA.push("5分KD偏多不鈍化");
+  }
+  if (pt.rsi >= 52 && pt.rsi <= 74) { scoreA += 10; reasonsA.push("RSI強勢健康區"); }
+  if (pt.volRatio >= 1.25) { scoreA += 10; reasonsA.push(`量比${pt.volRatio.toFixed(1)}x放量`); }
+  if (pt.clv >= 0.55 && pt.c >= pt.o) { scoreA += 8; reasonsA.push("實體紅K強勢收高"); }
+
+  // 戰法 B：急殺折價反彈（VWAP 負乖離 / RSI 超跌 × 5m KD 低檔金叉 × 止跌下影紅K）
+  let scoreB = 0;
+  const reasonsB = [];
+  if (pt.vwapDistPct <= -0.55) { scoreB += 22; reasonsB.push(`負乖離VWAP ${pt.vwapDistPct.toFixed(2)}%`); }
+  if (pt.rsi <= 35) { scoreB += 18; reasonsB.push(`5分RSI超跌(${pt.rsi.toFixed(0)})`); }
+  if (pt.prevK <= pt.prevD && pt.k > pt.d && pt.k <= 36) { scoreB += 28; reasonsB.push("5分KD低檔黃金交叉"); }
+  else if (pt.k > pt.d && pt.k <= 28) { scoreB += 18; reasonsB.push("5分KD低檔翻揚"); }
+  if (pt.c >= pt.o || pt.clv >= 0.55) { scoreB += 14; reasonsB.push("止跌紅K/下影承接"); }
+  if (pt.volRatio >= 1.15) { scoreB += 10; reasonsB.push(`承接量比${pt.volRatio.toFixed(1)}x`); }
+
+  // 淨值折溢價邊界加扣分（正2專屬優勢）
+  if (premPct !== null) {
+    if (premPct <= -0.10) { scoreA += 8; scoreB += 10; reasonsA.push(`折價${premPct.toFixed(2)}%撿便宜`); reasonsB.push(`折價${premPct.toFixed(2)}%護體`); }
+    else if (premPct <= 0.35) { scoreA += 4; scoreB += 6; }
+    else if (premPct >= 0.55 && premPct < 0.80) { scoreA -= 10; scoreB -= 15; reasonsA.push(`溢價+${premPct.toFixed(2)}%偏高`); }
+    else if (premPct >= 0.80) { scoreA = Math.min(scoreA, 55); scoreB = Math.min(scoreB, 50); reasonsA.push(`⚠️高溢價+${premPct.toFixed(2)}%禁止追買`); }
+  }
+  // 台指期領先共振
+  if (txfPct !== null) {
+    if (txfPct >= 0.20) { scoreA += 5; reasonsA.push(`台指期+${txfPct.toFixed(2)}%共振`); }
+    else if (txfPct <= -0.35) { scoreA -= 18; reasonsA.push(`⚠️台指期${txfPct.toFixed(2)}%轉弱背離`); }
+  }
+
+  scoreA = Math.max(0, Math.min(100, Math.round(scoreA)));
+  scoreB = Math.max(0, Math.min(100, Math.round(scoreB)));
+
+  const useB = scoreB > scoreA && scoreB >= 60;
+  const bestScore = useB ? scoreB : scoreA;
+  const strategyCode = useB ? "BUY_OVERSOLD" : "BUY_ORB_VWAP";
+  const strategyLabel = useB ? "急殺折價反彈" : "VWAP×ORB順勢突破";
+  const reasons = (useB ? reasonsB : reasonsA).slice(0, 4);
+
+  // 獨立賣出／過熱警戒（供空手或既有庫存參考）
+  const kdDeadHigh = pt.prevK >= pt.prevD && pt.k < pt.d && pt.k >= 76 && price <= pt.ema9 * 1.001;
+  const premOverheat = premPct !== null && premPct >= 0.75 && pt.k >= 72 && pt.k < pt.d;
+  const orbBreakdown = pt.dayCnt >= 4 && price < pt.orbLow && price < pt.vwap && pt.ema9 < pt.ema21 && pt.rsi <= 44;
+  let sellTrigger = null;
+  if (premOverheat) sellTrigger = { code: "SELL_OVERHEAT", label: `高溢價(+${premPct.toFixed(2)}%)＋5分KD高檔死叉` };
+  else if (kdDeadHigh) sellTrigger = { code: "SELL_OVERHEAT", label: `5分KD高檔死叉(K=${pt.k.toFixed(0)})且跌破EMA9` };
+  else if (orbBreakdown) sellTrigger = { code: "SELL_OVERHEAT", label: "跌破開盤ORB低點與VWAP轉空" };
+
+  // 動態停損／停利目標價位（配合正2雙倍波動特性）
+  const atrPct = price > 0 ? (pt.atr / price) : 0.005;
+  const stopDist = Math.min(0.010, Math.max(0.006, atrPct * 1.5));
+  const rawStop = Math.min(pt.vwap * 0.9965, price * (1 - stopDist));
+  const stopLoss = _p2Round(Math.max(price * 0.990, Math.min(price * 0.994, rawStop)));
+  const tp1 = _p2Round(price * 1.009);
+  const tp2 = _p2Round(price * 1.0145);
+  const trailStart = _p2Round(price * 1.0085);
+
+  const inBuyWindow = pt.twMin >= 555 && pt.twMin <= 765; // 09:15 ~ 12:45
+  let signal = "WAIT";
+  let signalLabel = "盤整觀望";
+  if (bestScore >= 75 && !premVeto && inBuyWindow) {
+    signal = "BUY";
+    signalLabel = `建議買進｜${strategyLabel}`;
+  } else if (sellTrigger) {
+    signal = "SELL";
+    signalLabel = `高檔／破線賣出警戒`;
+  } else if (bestScore >= 62 && !premVeto) {
+    signal = "WATCH";
+    signalLabel = `蓄勢觀察｜${strategyLabel}`;
+  } else if (premVeto) {
+    signal = "WAIT";
+    signalLabel = "高溢價防呆・不追高";
+  }
+
+  return {
+    score: bestScore,
+    scoreOrb: scoreA,
+    scoreRebound: scoreB,
+    strategyCode,
+    strategyLabel,
+    reasons,
+    premVeto,
+    sellTrigger,
+    signal,
+    signalLabel,
+    stopLoss,
+    tp1,
+    tp2,
+    trailStart
+  };
+}
+
+function _backtestPos2Indicators(indBars, sym, shortName) {
+  if (!indBars.length) {
+    return { days: 0, trades: 0, wins: 0, losses: 0, winRatePct: null, totalPnlPct: 0, avgPnlPct: 0, profitFactor: null, recentTrades: [] };
+  }
+  const daySet = new Set(indBars.map((b) => b.ymd));
+  const trades = [];
+  let pos = null;
+  let dayCountMap = {};
+
+  for (let i = 0; i < indBars.length; i++) {
+    const pt = indBars[i];
+    const d = pt.ymd;
+    if (pos && pos.ymd !== d) {
+      // 跨日保護（理論上 13:15 已平倉）
+      const prevBar = indBars[i - 1];
+      const net = ((prevBar.c - pos.entry) / pos.entry) * 100 - POS2_DT_COST_PCT;
+      trades.push({ sym, shortName, date: pos.ymd, strategy: pos.strategyLabel, entry: _p2Round(pos.entry), exit: _p2Round(prevBar.c), netPnlPct: _p2Round(net), reason: "收盤平倉" });
+      pos = null;
+    }
+
+    if (pos) {
+      if (pt.h > pos.high) pos.high = pt.h;
+      const rawPct = ((pt.c - pos.entry) / pos.entry) * 100;
+      const peakPct = ((pos.high - pos.entry) / pos.entry) * 100;
+      const pbPct = pos.high > 0 ? ((pos.high - pt.c) / pos.high) * 100 : 0;
+      let exitReason = null;
+      let exitPrice = pt.c;
+
+      if (pt.twMin >= 795) {
+        exitReason = "13:15 尾盤平倉";
+      } else if (pt.l <= pos.stopLoss) {
+        exitPrice = Math.min(pt.c, pos.stopLoss);
+        exitReason = "觸及停損線";
+      } else if (peakPct >= 0.85 && pbPct >= 0.40) {
+        exitReason = "移動停利鎖利";
+      } else if (rawPct >= 1.10 && pt.k >= 74 && pt.k < pt.d) {
+        exitReason = "達標KD高檔停利";
+      } else if (pt.c < pt.vwap && pt.ema9 < pt.ema21 && rawPct <= -0.45) {
+        exitReason = "跌破VWAP止血";
+      }
+
+      if (exitReason) {
+        const net = ((exitPrice - pos.entry) / pos.entry) * 100 - POS2_DT_COST_PCT;
+        trades.push({
+          sym,
+          shortName,
+          date: d,
+          strategy: pos.strategyLabel,
+          entry: _p2Round(pos.entry),
+          exit: _p2Round(exitPrice),
+          netPnlPct: _p2Round(net),
+          reason: exitReason
+        });
+        pos = null;
+      }
+      continue;
+    }
+
+    // 開倉掃描（09:15–12:45，每檔每日最多 2 趟）
+    if (pt.twMin >= 555 && pt.twMin <= 765 && (dayCountMap[d] || 0) < 2) {
+      const ev = _scorePos2Bar(pt, {});
+      if (ev.signal === "BUY") {
+        pos = {
+          ymd: d,
+          entry: pt.c,
+          high: pt.c,
+          stopLoss: ev.stopLoss,
+          strategyLabel: ev.strategyLabel
+        };
+        dayCountMap[d] = (dayCountMap[d] || 0) + 1;
+      }
+    }
+  }
+
+  const wins = trades.filter((t) => t.netPnlPct > 0);
+  const losses = trades.filter((t) => t.netPnlPct <= 0);
+  const totalPnlPct = _p2Round(trades.reduce((s, t) => s + t.netPnlPct, 0));
+  const avgPnlPct = trades.length ? _p2Round(totalPnlPct / trades.length) : 0;
+  const winRatePct = trades.length ? _p2Round((wins.length / trades.length) * 100, 1) : null;
+  const grossWin = wins.reduce((s, t) => s + t.netPnlPct, 0);
+  const grossLoss = Math.abs(losses.reduce((s, t) => s + t.netPnlPct, 0));
+  const profitFactor = grossLoss > 0 ? _p2Round(grossWin / grossLoss) : (grossWin > 0 ? 9.99 : null);
+
+  return {
+    days: daySet.size,
+    trades: trades.length,
+    wins: wins.length,
+    losses: losses.length,
+    winRatePct,
+    totalPnlPct,
+    avgPnlPct,
+    profitFactor,
+    recentTrades: trades.slice(-8).reverse()
+  };
+}
+
+async function _fetchTxfLeadInfo(env) {
+  try {
+    const cachedRaw = _memGet("txf:ha_push") || (await _edgeCacheGet("v500_txf_ha_push", false));
+    const cached = typeof cachedRaw === "string" ? JSON.parse(cachedRaw) : cachedRaw;
+    if (cached && Number(cached.price) > 1000 && typeof cached.pct === "number") {
+      return { price: cached.price, pct: cached.pct, src: cached.txfSrc || "taifex_ha" };
+    }
+    const r = await _fetchSafe(
+      "https://mis.taifex.com.tw/futures/api/getQuoteList",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "User-Agent": BASE_HEADERS["User-Agent"] },
+        body: JSON.stringify({ MarketType: "0", SymbolType: "F", KindID: "1", CID: "TXF", ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" })
+      },
+      2500
+    );
+    if (r && r.ok && r.text) {
+      const j = JSON.parse(r.text);
+      const list = (j && j.RtData && Array.isArray(j.RtData.QuoteList)) ? j.RtData.QuoteList : [];
+      const row = list.find((q) => /^TXF[A-Z]\d-F$/i.test(String(q.SymbolID || "")) && Number(q.CLastPrice) > 1000);
+      if (row) {
+        return {
+          price: Math.round(Number(row.CLastPrice)),
+          pct: _p2Round(Number(row.CDiffRate)),
+          src: "taifex_mis"
+        };
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function _computePos2DayTradeAll(env, ctx, opts = {}) {
+  const syms = (Array.isArray(opts.syms) && opts.syms.length)
+    ? _sanitizePos2DtSyms(opts.syms)
+    : POS2_DT_UNIVERSE.map((x) => x.sym);
+  const bypassCache = Boolean(opts.bypassCache);
+  const mf = _getMarketSessionFlags(false);
+  const cacheKey = `v503_pos2_dt_${syms.join("_")}`;
+  if (!bypassCache) {
+    const hit = await _edgeCacheGet(cacheKey, false);
+    if (hit) {
+      try { return typeof hit === "string" ? JSON.parse(hit) : hit; } catch (_) {}
+    }
+  }
+
+  const nowMs = Date.now();
+  const twNow = new Date(nowMs + 8 * 3600000);
+  const todayYmd = _fmtYmdUtc(twNow);
+  const nowTwMin = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+
+  // 0 耗富果：同時抓取 TWSE MIS＋即時淨值/折溢價（lane=watchlist）、台指期領先指標、與各檔 5 分 K（5日）
+  const [qObj, txfLead, ...barsList] = await Promise.all([
+    _handleQuotesAndFull(new URLSearchParams({ lane: "watchlist", tw: syms.join(","), nocache: "1" }), "", ctx, env)
+      .then((r) => r.json())
+      .catch(() => ({})),
+    _fetchTxfLeadInfo(env),
+    ...syms.map((s) => _fetchPos2FiveMinBars(s, nowMs))
+  ]);
+  const liveQuotes = (qObj && qObj.quotes) || {};
+
+  // 讀取今日雲端狀態（標示哪些檔目前有進行中的當沖推播多單）
+  let kvState = {};
+  if (env && env.STOCK_KV) {
+    try {
+      const rawS = await env.STOCK_KV.get("v20_pos2_dt_state");
+      if (rawS) kvState = JSON.parse(rawS) || {};
+    } catch (_) {}
+  }
+
+  const items = [];
+  let aggTrades = 0, aggWins = 0, aggPnl = 0;
+
+  for (let idx = 0; idx < syms.length; idx++) {
+    const sym = syms[idx];
+    const meta = POS2_DT_MAP[sym] || { sym, name: sym, short: sym };
+    const { bars, prevClose: yahooPrev } = barsList[idx] || { bars: [], prevClose: null };
+    const lq = liveQuotes[sym] || {};
+    const premPct = (typeof lq.premPct === "number" && Number.isFinite(lq.premPct)) ? _p2Round(lq.premPct) : null;
+    const estNav = (Number(lq.estNav) > 0) ? _p2Round(lq.estNav) : null;
+
+    if (!bars.length) {
+      items.push({
+        sym,
+        name: meta.name,
+        short: meta.short,
+        price: Number(lq.price) > 0 ? _p2Round(lq.price) : null,
+        chgPct: typeof lq.chgPct === "number" ? _p2Round(lq.chgPct) : null,
+        estNav,
+        premPct,
+        signal: "WAIT",
+        signalLabel: "暫無5分K資料",
+        score: 0,
+        reasons: ["等待開盤 5 分 K 累積"],
+        backtest: { days: 0, trades: 0, wins: 0, losses: 0, winRatePct: null, totalPnlPct: 0, recentTrades: [] }
+      });
+      continue;
+    }
+
+    const workBars = bars.map((b) => ({ ...b }));
+    const lastBar = workBars[workBars.length - 1];
+    // 盤中將最新官方即時成交價注入最後一根 5 分 K，確保 VWAP / KD / RSI 零延遲
+    if (mf.isTwOpen && lastBar.ymd === todayYmd && Number(lq.price) > 0) {
+      lastBar.c = Number(lq.price);
+      lastBar.h = Math.max(lastBar.h, lastBar.c);
+      lastBar.l = Math.min(lastBar.l, lastBar.c);
+    }
+
+    const indBars = _computePos2Indicators(workBars, lastBar.ymd);
+    const curPt = indBars[indBars.length - 1];
+    const evalRes = _scorePos2Bar(curPt, { premPct, txfPct: txfLead ? txfLead.pct : null });
+    const bt = _backtestPos2Indicators(indBars, sym, meta.short);
+    aggTrades += bt.trades;
+    aggWins += bt.wins;
+    aggPnl += bt.totalPnlPct || 0;
+
+    const prevClose = Number(lq.prevClose) > 0 ? Number(lq.prevClose) : (yahooPrev || null);
+    const price = _p2Round(curPt.c);
+    const chgPct = (typeof lq.chgPct === "number" && Number.isFinite(lq.chgPct))
+      ? _p2Round(lq.chgPct)
+      : (prevClose && price ? _p2Round(((price - prevClose) / prevClose) * 100) : null);
+
+    const activePos = (kvState._ymd === todayYmd && kvState[sym] && kvState[sym].status === "LONG")
+      ? {
+          status: "LONG",
+          entryPrice: kvState[sym].entryPrice,
+          entryTime: kvState[sym].entryTime,
+          entryType: kvState[sym].entryType,
+          highPrice: kvState[sym].highPrice,
+          stopLoss: kvState[sym].stopLoss,
+          tp1: kvState[sym].tp1,
+          unrealizedNetPct: price && kvState[sym].entryPrice
+            ? _p2Round(((price - kvState[sym].entryPrice) / kvState[sym].entryPrice) * 100 - POS2_DT_COST_PCT)
+            : 0
+        }
+      : null;
+
+    items.push({
+      sym,
+      name: meta.name,
+      short: meta.short,
+      sessionDate: curPt.ymd,
+      barTs: curPt.ts,
+      twMin: curPt.twMin,
+      price,
+      prevClose: prevClose ? _p2Round(prevClose) : null,
+      chgPct,
+      estNav,
+      premPct,
+      vwap: _p2Round(curPt.vwap),
+      vwapDistPct: _p2Round(curPt.vwapDistPct),
+      orbHigh: _p2Round(curPt.orbHigh),
+      orbLow: _p2Round(curPt.orbLow),
+      ema9: _p2Round(curPt.ema9),
+      ema21: _p2Round(curPt.ema21),
+      kdK: _p2Round(curPt.k, 1),
+      kdD: _p2Round(curPt.d, 1),
+      rsi14: _p2Round(curPt.rsi, 1),
+      volRatio: _p2Round(curPt.volRatio),
+      score: evalRes.score,
+      scoreOrb: evalRes.scoreOrb,
+      scoreRebound: evalRes.scoreRebound,
+      strategyCode: evalRes.strategyCode,
+      strategyLabel: evalRes.strategyLabel,
+      signal: evalRes.signal,
+      signalLabel: evalRes.signalLabel,
+      premVeto: evalRes.premVeto,
+      sellTrigger: evalRes.sellTrigger,
+      reasons: evalRes.reasons,
+      stopLoss: evalRes.stopLoss,
+      tp1: evalRes.tp1,
+      tp2: evalRes.tp2,
+      trailStart: evalRes.trailStart,
+      activePos,
+      backtest: bt
+    });
+  }
+
+  const payload = {
+    ok: true,
+    version: "pos2-dt-v1.0",
+    updatedAt: new Date(nowMs).toISOString(),
+    taipeiDate: todayYmd,
+    taipeiMin: nowTwMin,
+    isTwOpen: mf.isTwOpen,
+    costPct: POS2_DT_COST_PCT,
+    txfLead,
+    summary: {
+      count: items.length,
+      buyCount: items.filter((x) => x.signal === "BUY").length,
+      sellCount: items.filter((x) => x.signal === "SELL").length,
+      watchCount: items.filter((x) => x.signal === "WATCH").length,
+      btTrades: aggTrades,
+      btWins: aggWins,
+      btWinRatePct: aggTrades > 0 ? _p2Round((aggWins / aggTrades) * 100, 1) : null,
+      btTotalPnlPct: _p2Round(aggPnl)
+    },
+    items
+  };
+  _edgeCachePut(cacheKey, JSON.stringify(payload), mf.isTwOpen ? 30 : 300, ctx);
+  return payload;
+}
+
+function _formatPos2DtTestMessage(scan, selectedSyms) {
+  const twNow = new Date(Date.now() + 8 * 3600000);
+  const hhmm = String(twNow.getUTCHours()).padStart(2, "0") + ":" + String(twNow.getUTCMinutes()).padStart(2, "0");
+  const selTxt = selectedSyms && selectedSyms.length ? selectedSyms.join("、") : "全部 4 檔（預覽）";
+  const txfTxt = scan.txfLead ? `｜台指期 ${scan.txfLead.price} (${scan.txfLead.pct >= 0 ? "+" : ""}${scan.txfLead.pct}%)` : "";
+  const lines = [
+    `⚡【正2 當沖買賣即時通知｜測試快訊 ${hhmm}】`,
+    `📌 已訂閱標的：${selTxt}${txfTxt}`
+  ];
+  for (const it of (scan.items || [])) {
+    const ico = it.signal === "BUY" ? "🟢" : (it.signal === "SELL" ? "🔴" : (it.signal === "WATCH" ? "🟡" : "⚪"));
+    const prem = it.premPct !== null ? `｜折溢價 ${it.premPct >= 0 ? "+" : ""}${it.premPct}%` : "";
+    const bt = it.backtest && it.backtest.trades > 0 ? `｜5日勝率 ${it.backtest.winRatePct}% (${it.backtest.wins}/${it.backtest.trades})` : "";
+    lines.push(`${ico} ${it.sym} ${it.short} ${it.price ?? "--"}｜${it.signalLabel}（${it.score}分）${prem}${bt}`);
+  }
+  lines.push("💡 盤中 09:15–13:29 每 5 分鐘自動巡檢，達買進（≥75分）或停利／移動停利／停損／13:15尾盤平倉將即時推播。");
+  return lines.join("\n");
+}
+
+async function _checkPos2DayTradeAlerts(env, ctx) {
+  if (!env || !env.STOCK_KV) return;
+  const nowMs = Date.now();
+  const twNow = new Date(nowMs + 8 * 3600000);
+  const dow = twNow.getUTCDay();
+  const ymd = _fmtYmdUtc(twNow);
+  const twMin = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+  // 僅於台灣交易日 09:15–13:29 巡檢（避開前 15 分鐘洗盤與盤後）
+  if (dow === 0 || dow === 6 || TW_HOLIDAYS[ymd]) return;
+  if (twMin < 555 || twMin > 809) return;
+
+  const [cfgRaw, stateRaw] = await Promise.all([
+    env.STOCK_KV.get("v11_alert_cfg"),
+    env.STOCK_KV.get("v20_pos2_dt_state")
+  ]);
+  if (!cfgRaw) return;
+  let cfg = null;
+  try { cfg = JSON.parse(cfgRaw); } catch (_) { return; }
+  if (!cfg || !(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
+  if (!cfg.pos2DayTradeAlert) return;
+
+  const selectedSyms = _sanitizePos2DtSyms(cfg.pos2DayTradeSyms);
+  if (!selectedSyms.length) return;
+
+  // 夜間靜音檢查
+  let inQuiet = false;
+  if (cfg.quietEnabled) {
+    const toM = (str, def) => { const m = String(str || "").match(/^(\d{2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : def; };
+    const sM = toM(cfg.quietStart, 30), eM = toM(cfg.quietEnd, 450);
+    inQuiet = sM <= eM ? (twMin >= sM && twMin <= eM) : (twMin >= sM || twMin <= eM);
+  }
+  const allowStopInQuiet = cfg.quietAllowStop !== false;
+
+  let stMap = {};
+  try { if (stateRaw) stMap = JSON.parse(stateRaw) || {}; } catch (_) {}
+  if (stMap._ymd !== ymd) stMap = { _ymd: ymd };
+
+  const scan = await _computePos2DayTradeAll(env, ctx, { syms: selectedSyms, bypassCache: true });
+  const hhmm = String(twNow.getUTCHours()).padStart(2, "0") + ":" + String(twNow.getUTCMinutes()).padStart(2, "0");
+  const txfTxt = scan.txfLead ? `｜台指期 ${scan.txfLead.price} (${scan.txfLead.pct >= 0 ? "+" : ""}${scan.txfLead.pct}%)` : "";
+  const buyMsgs = [];
+  const sellMsgs = [];
+  let dirty = false;
+
+  for (const item of (scan.items || [])) {
+    if (!item || !item.sym || !(item.price > 0)) continue;
+    if (item.sessionDate && item.sessionDate !== ymd) continue;
+    const sym = item.sym;
+    const st = (stMap[sym] && typeof stMap[sym] === "object")
+      ? stMap[sym]
+      : { status: "FLAT", dayTrades: 0, lastBuyAt: 0, lastSellAt: 0, lastOverheatSellAt: 0 };
+    stMap[sym] = st;
+
+    const premTxt = item.premPct !== null
+      ? `｜淨值 ${item.estNav ?? "--"} (${item.premPct >= 0 ? "+" : ""}${item.premPct}%)`
+      : "";
+
+    if (st.status === "LONG" && st.entryPrice > 0) {
+      if (item.price > (st.highPrice || st.entryPrice)) {
+        st.highPrice = item.price;
+        dirty = true;
+      }
+      const rawPct = ((item.price - st.entryPrice) / st.entryPrice) * 100;
+      const netPct = _p2Round(rawPct - POS2_DT_COST_PCT);
+      const peakPct = ((st.highPrice - st.entryPrice) / st.entryPrice) * 100;
+      const pbPct = st.highPrice > 0 ? ((st.highPrice - item.price) / st.highPrice) * 100 : 0;
+
+      let exitTag = null;
+      let isUrgentStop = false;
+      if (twMin >= 795) {
+        exitTag = "⏰ 13:15 尾盤當沖平倉（落實不留倉紀律）";
+        isUrgentStop = true;
+      } else if (item.price <= st.entryPrice * 0.990) {
+        exitTag = `🛡️ 觸及硬停損線（-1.0%）果斷止血`;
+        isUrgentStop = true;
+      } else if (item.price <= st.stopLoss || (item.price < item.vwap && item.ema9 < item.ema21 && rawPct <= -0.45)) {
+        exitTag = `🛡️ 跌破動態防守價(${st.stopLoss})／VWAP 轉弱出場`;
+        isUrgentStop = true;
+      } else if (peakPct >= 0.85 && pbPct >= 0.40) {
+        exitTag = `🟠 移動停利鎖利（高點 ${st.highPrice} 回落 -${pbPct.toFixed(2)}%）`;
+      } else if ((rawPct >= 1.10 && item.kdK >= 74 && item.kdK < item.kdD) || (rawPct >= 0.80 && item.premPct !== null && item.premPct >= 0.85)) {
+        exitTag = `🎯 達標停利落袋（5分K高檔死叉／高溢價）`;
+      }
+
+      if (exitTag && (!inQuiet || (isUrgentStop && allowStopInQuiet))) {
+        st.status = "FLAT";
+        st.lastSellAt = nowMs;
+        st.dayTrades = (Number(st.dayTrades) || 0) + 1;
+        dirty = true;
+        const pnlSign = netPct >= 0 ? "+" : "";
+        sellMsgs.push(
+          `🔴 ${sym} ${item.short}｜現價 ${item.price}${premTxt}\n` +
+          `   出場理由：${exitTag}\n` +
+          `   進場 ${st.entryPrice} (${st.entryTime || "--"}) → 出場 ${item.price}｜預估淨損益 ${pnlSign}${netPct}%（已扣 0.18% ETF 稅費）`
+        );
+      }
+      continue;
+    }
+
+    // FLAT 狀態：檢查 09:15–12:45 買進訊號（每檔每日最多 3 趟、同向冷卻 25 分鐘）
+    if (
+      !inQuiet &&
+      twMin >= 555 && twMin <= 765 &&
+      (Number(st.dayTrades) || 0) < 3 &&
+      (nowMs - (Number(st.lastBuyAt) || 0)) >= 25 * 60000 &&
+      item.signal === "BUY" &&
+      !item.premVeto
+    ) {
+      st.status = "LONG";
+      st.entryPrice = item.price;
+      st.entryTime = hhmm;
+      st.entryType = item.strategyLabel;
+      st.highPrice = item.price;
+      st.stopLoss = item.stopLoss;
+      st.tp1 = item.tp1;
+      st.tp2 = item.tp2;
+      st.lastBuyAt = nowMs;
+      dirty = true;
+      buyMsgs.push(
+        `🟢 ${sym} ${item.short}｜現價 ${item.price}${premTxt}\n` +
+        `   戰法：${item.strategyLabel}（綜合勝率評分 ${item.score} 分）\n` +
+        `   指標：VWAP ${item.vwap}｜5分KD ${item.kdK}/${item.kdD}｜RSI ${item.rsi14}｜量比 ${item.volRatio}x\n` +
+        `   依據：${(item.reasons || []).join("、")}\n` +
+        `   紀律：停損 ${item.stopLoss}｜停利一 ${item.tp1}｜移動停利啟動 ${item.trailStart}（回落-0.4%出）｜13:15前平倉`
+      );
+      continue;
+    }
+
+    // FLAT 狀態：高檔過熱／破線轉空賣出警戒（供既有庫存沖銷／避險參考，冷卻 45 分鐘）
+    if (
+      !inQuiet &&
+      twMin >= 565 && twMin <= 790 &&
+      (nowMs - (Number(st.lastOverheatSellAt) || 0)) >= 45 * 60000 &&
+      item.signal === "SELL" &&
+      item.sellTrigger
+    ) {
+      st.lastOverheatSellAt = nowMs;
+      dirty = true;
+      sellMsgs.push(
+        `🟠 ${sym} ${item.short}｜現價 ${item.price}${premTxt}\n` +
+        `   高檔／轉弱賣出警戒：${item.sellTrigger.label}\n` +
+        `   指標：VWAP ${item.vwap}｜5分KD ${item.kdK}/${item.kdD}｜RSI ${item.rsi14}（供高檔當沖減碼／先賣參考）`
+      );
+    }
+  }
+
+  let sentOk = false;
+  if (buyMsgs.length) {
+    const resB = await _sendPushNotification(cfg, `⚡🟢【正2 當沖買進訊號 ${hhmm}】${txfTxt}\n` + buyMsgs.join("\n\n"));
+    if (resB.some((x) => x.ok)) sentOk = true;
+  }
+  if (sellMsgs.length) {
+    const resS = await _sendPushNotification(cfg, `⚡🔴【正2 當沖賣出訊號 ${hhmm}】${txfTxt}\n` + sellMsgs.join("\n\n"));
+    if (resS.some((x) => x.ok)) sentOk = true;
+  }
+  if (dirty || sentOk) {
+    await env.STOCK_KV.put("v20_pos2_dt_state", JSON.stringify(stMap), { expirationTtl: 172800 });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     try {
@@ -7925,6 +8736,7 @@ export default {
         await _checkChuBuySignals(env, ctx);
         await _checkMacroSignalAlert(env, ctx);
         await _checkEtfProAlerts(env, ctx);
+        await _checkPos2DayTradeAlerts(env, ctx);
       })()
     );
   }

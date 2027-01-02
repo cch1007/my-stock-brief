@@ -120,7 +120,7 @@
                 <h1 class="text-base md:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
                   台股＆ETF 看盤工作台
                 </h1>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700 tabular-nums shrink-0" title="專業全能版 v19.19 · 全天候雷達模擬倉＋FRED官方經濟數據＋10大科技美台連動">v19.19</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700 tabular-nums shrink-0" title="專業全能版 v19.20 · 正2高勝率當沖戰情室＋逐檔即時TG推播＋趨勢＆估值獨立分頁">v19.20</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -177,7 +177,10 @@
               <i data-lucide="radar" class="w-3.5 h-3.5"></i><span>起漲＆模擬倉</span>
             </button>
             <button type="button" data-ws-tab="strategy" class="ws-tab-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
-              <i data-lucide="compass" class="w-3.5 h-3.5"></i><span>正2＆估值</span>
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i><span>正2專區</span>
+            </button>
+            <button type="button" data-ws-tab="macro" class="ws-tab-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
+              <i data-lucide="compass" class="w-3.5 h-3.5"></i><span>趨勢＆估值</span>
             </button>
             <button type="button" data-ws-tab="info" class="ws-tab-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
               <i data-lucide="newspaper" class="w-3.5 h-3.5"></i><span>籌碼＆資訊</span>
@@ -444,7 +447,7 @@
       </section>
 
       <!-- ===== 3.75 科技業產業趨勢與美台供應鏈連動雷達（v19.04） ===== -->
-      <section id="sec-tech-trends" data-ws-group="strategy" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="科技業產業趨勢與美台供應鏈連動">
+      <section id="sec-tech-trends" data-ws-group="macro" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="科技業產業趨勢與美台供應鏈連動">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-8 h-8 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 inline-flex items-center justify-center shrink-0">
@@ -523,7 +526,7 @@
       </section>
 
       <!-- ===== 3.78 三維共振｜短中長未來指數估值 × 技術線型雙軌圖（v19.05） ===== -->
-      <section id="sec-index-valuation" data-ws-group="strategy" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="短中長未來指數估值與技術線型雙軌圖">
+      <section id="sec-index-valuation" data-ws-group="macro" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="短中長未來指數估值與技術線型雙軌圖">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-8 h-8 rounded-xl bg-fuchsia-50 dark:bg-fuchsia-950/60 text-fuchsia-600 dark:text-fuchsia-400 inline-flex items-center justify-center shrink-0">
@@ -591,6 +594,112 @@
       </section>
 
       <!-- ===== 3.8 林政華（大仁哥）正2 再平衡燈號試算區（v19.14 雙軌門檻＋折溢價防呆＋交易成本流水帳＋壓力測試＋雲端同步） ===== -->
+      <!-- ===== 3.80 正2 高勝率當沖戰情室與逐檔即時 Telegram 買賣推播（v19.20） ===== -->
+      <section id="sec-pos2-daytrade" data-ws-group="strategy" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3.5" aria-label="正2高勝率當沖戰情室">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 inline-flex items-center justify-center shrink-0">
+              <i data-lucide="zap" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">正2 高勝率當沖戰情室</h2>
+                <span id="pos2-dt-status-pill" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">載入中...</span>
+                <span id="pos2-dt-txf-pill" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 tabular-nums"></span>
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">5分K VWAP × 開盤15分 ORB × EMA/KD/RSI × 淨值折溢價防呆 × 台指期領先共振（0耗富果・近5日實測回測）</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button id="pos2-dt-refresh-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer transition">🔄 立即掃描</button>
+          </div>
+        </div>
+
+        <!-- 逐檔即時 Telegram 當沖買賣通知設定列 -->
+        <div class="rounded-xl bg-gradient-to-r from-indigo-50/80 via-slate-50 to-emerald-50/70 dark:from-indigo-950/35 dark:via-slate-800/50 dark:to-emerald-950/25 border border-indigo-200/70 dark:border-indigo-800/60 p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs font-extrabold text-slate-800 dark:text-slate-100 cursor-pointer select-none">
+              <input id="pos2-dt-alert-toggle" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded" />
+              <span>🔔 啟用「正2 當沖買進／賣出」即時 Telegram 通知（盤中 09:15–13:29 每 5 分鐘自動巡檢）</span>
+            </label>
+            <div class="flex items-center gap-1.5 text-[11px]">
+              <button id="pos2-dt-select-all" type="button" class="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer">全選</button>
+              <button id="pos2-dt-clear-all" type="button" class="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer">全清</button>
+              <button id="pos2-dt-save-alert-btn" type="button" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer transition">💾 儲存通知設定</button>
+              <button id="pos2-dt-test-alert-btn" type="button" class="px-2.5 py-1 rounded-md border border-indigo-400/60 bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 font-bold cursor-pointer transition">📨 測試 TG 快訊</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">勾選要通知的正2標的：</span>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer select-none hover:border-indigo-400 transition">
+              <input id="pos2-dt-sym-00631L" data-pos2-dt-sym="00631L" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 rounded" />
+              <span class="font-bold text-slate-800 dark:text-slate-100">00631L</span>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">元大台灣50正2</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer select-none hover:border-indigo-400 transition">
+              <input id="pos2-dt-sym-00663L" data-pos2-dt-sym="00663L" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 rounded" />
+              <span class="font-bold text-slate-800 dark:text-slate-100">00663L</span>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">國泰臺灣加權正2</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer select-none hover:border-indigo-400 transition">
+              <input id="pos2-dt-sym-00675L" data-pos2-dt-sym="00675L" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 rounded" />
+              <span class="font-bold text-slate-800 dark:text-slate-100">00675L</span>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">富邦臺灣加權正2</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer select-none hover:border-indigo-400 transition">
+              <input id="pos2-dt-sym-00685L" data-pos2-dt-sym="00685L" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 rounded" />
+              <span class="font-bold text-slate-800 dark:text-slate-100">00685L</span>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">群益臺灣加權正2</span>
+            </label>
+          </div>
+          <div id="pos2-dt-alert-msg" class="text-[11px] text-slate-500 dark:text-slate-400">勾選上方開關與欲追蹤之正2標的後按「儲存通知設定」，即可於離線時自動收發買進／賣出即時 Telegram 快訊（預設全關，僅勾選項目通知）。</div>
+        </div>
+
+        <!-- 策略總覽 KPI 列 -->
+        <div id="pos2-dt-summary" class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 p-2.5">
+            <div class="text-[10px] text-slate-500">盤中即時訊號</div>
+            <div id="pos2-dt-kpi-sig" class="text-sm font-extrabold text-slate-800 dark:text-white mt-0.5 tabular-nums">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 p-2.5">
+            <div class="text-[10px] text-slate-500">近5日 5分K 回測勝率</div>
+            <div id="pos2-dt-kpi-wr" class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 p-2.5">
+            <div class="text-[10px] text-slate-500">近5日累積淨報酬(含0.18%稅費)</div>
+            <div id="pos2-dt-kpi-pnl" class="text-sm font-extrabold text-slate-800 dark:text-white mt-0.5 tabular-nums">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 p-2.5">
+            <div class="text-[10px] text-slate-500">交易窗與風控紀律</div>
+            <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">09:15–12:45 進｜13:15 必平</div>
+          </div>
+        </div>
+
+        <!-- 4 檔正2 即時當沖戰情卡片格 -->
+        <div id="pos2-dt-cards" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="col-span-full rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-xs text-slate-500">
+            正在抓取 00631L / 00663L / 00675L / 00685L 的 5 分 K、VWAP、ORB 與即時折溢價...
+          </div>
+        </div>
+
+        <!-- 折疊：策略勝率邏輯與近 5 日回測交易明細 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+          <details class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 px-3 py-2">
+            <summary class="cursor-pointer select-none font-bold text-slate-700 dark:text-slate-200">📖 正2 當沖雙戰法獲勝邏輯與風控紀律</summary>
+            <div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/60 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              <div><strong class="text-emerald-600 dark:text-emerald-400">🟢 買進戰法 A（VWAP × ORB 順勢突破，≥75分觸發）：</strong>09:15–12:45 站上當日 VWAP 機構均價線、突破開盤 15 分鐘區間高點（ORB High）或回踩 VWAP 站回 EMA9，且 5 分 K EMA9 &gt; EMA21、KD 偏多（K&lt;78）、RSI 52–74、放量 ≥1.25x、台指期同步，且<strong>嚴格防呆高溢價（溢價 ≥ +0.80% 禁追）</strong>。</div>
+              <div><strong class="text-sky-600 dark:text-sky-400">🟢 買進戰法 B（急殺折價反彈，≥75分觸發）：</strong>09:20–12:30 偏離 VWAP ≤ -0.55% 或 5 分 RSI ≤ 35，出現 5 分 KD 低檔黃金交叉（K≤36）＋止跌紅 K／下影承接，搭配折價／平價（≤+0.25%）進場。</div>
+              <div><strong class="text-rose-600 dark:text-rose-400">🔴 五道自動賣出與平倉紀律：</strong>① <strong>硬停損</strong> -0.6%～-1.0% 或跌破 VWAP 轉弱止血；② <strong>移動停利</strong> 獲利 ≥+0.85% 啟動、自高點回落 -0.40% 鎖利；③ <strong>達標停利</strong> ≥+1.10% 遇 5 分 KD 高檔死叉或高溢價(≥+0.85%)落袋；④ <strong>13:15 尾盤強制平倉</strong> 不留倉；⑤ 空手遇高檔過熱／破 ORB 低點另發避險警戒。台股 ETF 當沖雙邊稅費僅約 0.18%（證交稅 0.1%）。</div>
+            </div>
+          </details>
+          <details id="pos2-dt-bt-details" class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 px-3 py-2">
+            <summary class="cursor-pointer select-none font-bold text-slate-700 dark:text-slate-200">📊 近 5 交易日 5 分 K 模擬當沖明細（已扣 0.18% 稅費）</summary>
+            <div id="pos2-dt-bt-table" class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/60 text-[11px] text-slate-500">載入中...</div>
+          </details>
+        </div>
+      </section>
+
       <section id="sec-daren-rebalance" data-ws-group="strategy" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="大仁哥正2再平衡燈號">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
@@ -1106,9 +1215,9 @@
       <i data-lucide="arrow-up" class="w-4 h-4"></i>
     </button>
 
-    <!-- 手機專用底部 5 分頁導覽列（與電腦頂部工作區 100% 同步） -->
+    <!-- 手機專用底部 6 分頁導覽列（與電腦頂部工作區 100% 同步） -->
     <nav id="mobile-bottom-nav" aria-label="手機底部工作區導覽" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/96 dark:bg-slate-900/96 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-lg">
-      <div class="w-full grid grid-cols-5 text-center">
+      <div class="w-full grid grid-cols-6 text-center">
         <button type="button" data-ws-tab="home" class="ws-mob-btn is-active py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer">
           <i data-lucide="activity" class="w-4 h-4"></i>
           <span>看盤</span>
@@ -1124,9 +1233,14 @@
           <span>起漲倉</span>
           <span class="ws-mob-dot opacity-0 w-4 h-0.5 rounded-full bg-indigo-600 dark:bg-indigo-400 transition"></span>
         </button>
-        <button type="button" data-ws-tab="strategy" class="ws-mob-btn py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer">
+        <button type="button" data-ws-tab="strategy" class="ws-mob-btn py-2 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer">
+          <i data-lucide="zap" class="w-4 h-4"></i>
+          <span>正2</span>
+          <span class="ws-mob-dot opacity-0 w-4 h-0.5 rounded-full bg-indigo-600 dark:bg-indigo-400 transition"></span>
+        </button>
+        <button type="button" data-ws-tab="macro" class="ws-mob-btn py-2 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer">
           <i data-lucide="compass" class="w-4 h-4"></i>
-          <span>正2估值</span>
+          <span>趨勢估值</span>
           <span class="ws-mob-dot opacity-0 w-4 h-0.5 rounded-full bg-indigo-600 dark:bg-indigo-400 transition"></span>
         </button>
         <button type="button" data-ws-tab="info" class="ws-mob-btn py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer">
@@ -1423,6 +1537,17 @@
                 <input id="alert-daren-rebal-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
                 <span>大仁哥正2再平衡提醒</span>
               </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-pos2-dt-toggle" type="checkbox" class="w-4 h-4 accent-indigo-500 rounded" />
+                <span>正2當沖買賣即時通知</span>
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300 bg-indigo-50/50 dark:bg-indigo-950/25 border border-indigo-200/60 dark:border-indigo-800/50 rounded-lg px-2.5 py-1.5">
+              <span class="font-bold text-indigo-700 dark:text-indigo-300">⚡ 正2當沖通知標的：</span>
+              <label class="inline-flex items-center gap-1 cursor-pointer select-none"><input data-modal-pos2-sym="00631L" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 rounded" /><span>00631L</span></label>
+              <label class="inline-flex items-center gap-1 cursor-pointer select-none"><input data-modal-pos2-sym="00663L" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 rounded" /><span>00663L</span></label>
+              <label class="inline-flex items-center gap-1 cursor-pointer select-none"><input data-modal-pos2-sym="00675L" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 rounded" /><span>00675L</span></label>
+              <label class="inline-flex items-center gap-1 cursor-pointer select-none"><input data-modal-pos2-sym="00685L" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 rounded" /><span>00685L</span></label>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
@@ -8001,6 +8126,8 @@
     const alertEtfPremToggle = document.getElementById('alert-etf-prem-toggle');
     const alertEtfExDivToggle = document.getElementById('alert-etf-exdiv-toggle');
     const alertDarenRebalToggle = document.getElementById('alert-daren-rebal-toggle');
+    const alertPos2DtToggle = document.getElementById('alert-pos2-dt-toggle');
+    const getModalPos2Syms = () => [...document.querySelectorAll('[data-modal-pos2-sym]:checked')].map((el) => el.getAttribute('data-modal-pos2-sym'));
     const alertQuietToggle = document.getElementById('alert-quiet-toggle');
     const alertQuietStart = document.getElementById('alert-quiet-start');
     const alertQuietEnd = document.getElementById('alert-quiet-end');
@@ -8039,6 +8166,14 @@
         if (alertEtfPremToggle && resp.etfPremAlert !== undefined) alertEtfPremToggle.checked = Boolean(resp.etfPremAlert);
         if (alertEtfExDivToggle && resp.etfExDivAlert !== undefined) alertEtfExDivToggle.checked = Boolean(resp.etfExDivAlert);
         if (alertDarenRebalToggle && resp.darenRebalAlert !== undefined) alertDarenRebalToggle.checked = Boolean(resp.darenRebalAlert);
+        if (alertPos2DtToggle && resp.pos2DayTradeAlert !== undefined) alertPos2DtToggle.checked = Boolean(resp.pos2DayTradeAlert);
+        if (Array.isArray(resp.pos2DayTradeSyms)) {
+          const sSet = new Set(resp.pos2DayTradeSyms);
+          document.querySelectorAll('[data-modal-pos2-sym]').forEach((el) => { el.checked = sSet.has(el.getAttribute('data-modal-pos2-sym')); });
+        }
+        if (typeof window.__syncPos2AlertUi === 'function') {
+          window.__syncPos2AlertUi(Boolean(resp.pos2DayTradeAlert), Array.isArray(resp.pos2DayTradeSyms) ? resp.pos2DayTradeSyms : [], Boolean(resp.hasTelegram), resp.maskedChatId || '');
+        }
         if (alertQuietToggle && resp.quietEnabled !== undefined) alertQuietToggle.checked = Boolean(resp.quietEnabled);
         if (alertQuietStart && resp.quietStart) alertQuietStart.value = resp.quietStart;
         if (alertQuietEnd && resp.quietEnd) alertQuietEnd.value = resp.quietEnd;
@@ -8107,6 +8242,8 @@
         const etfPremAlertVal = alertEtfPremToggle ? Boolean(alertEtfPremToggle.checked) : false;
         const etfExDivAlertVal = alertEtfExDivToggle ? Boolean(alertEtfExDivToggle.checked) : false;
         const darenRebalAlertVal = alertDarenRebalToggle ? Boolean(alertDarenRebalToggle.checked) : false;
+        const pos2DayTradeAlertVal = alertPos2DtToggle ? Boolean(alertPos2DtToggle.checked) : false;
+        const pos2DayTradeSymsVal = getModalPos2Syms();
         const quietEnabledVal = alertQuietToggle ? Boolean(alertQuietToggle.checked) : false;
         const quietStartVal = alertQuietStart ? alertQuietStart.value : '00:30';
         const quietEndVal = alertQuietEnd ? alertQuietEnd.value : '07:30';
@@ -8117,7 +8254,7 @@
           const resp = await postToGas({
             mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
             cooldownMin: cdMin, surgePct: surgePctVal, priceAlert: priceAlertVal, chuAlert: chuAlertVal, macroSignalAlert: macroSignalAlertVal, macroSignalFreq: macroSignalFreqVal, dailyReport: dailyRepVal,
-            econAlert: econAlertVal, techKd60m: techKd60mVal, techMa20: techMa20Val, techMa60: techMa60Val, techDailyKd: techDailyKdVal, etfPremAlert: etfPremAlertVal, etfExDivAlert: etfExDivAlertVal, darenRebalAlert: darenRebalAlertVal, quietEnabled: quietEnabledVal, quietStart: quietStartVal, quietEnd: quietEndVal, quietAllowStop: quietAllowStopVal
+            econAlert: econAlertVal, techKd60m: techKd60mVal, techMa20: techMa20Val, techMa60: techMa60Val, techDailyKd: techDailyKdVal, etfPremAlert: etfPremAlertVal, etfExDivAlert: etfExDivAlertVal, darenRebalAlert: darenRebalAlertVal, pos2DayTradeAlert: pos2DayTradeAlertVal, pos2DayTradeSyms: pos2DayTradeSymsVal, quietEnabled: quietEnabledVal, quietStart: quietStartVal, quietEnd: quietEndVal, quietAllowStop: quietAllowStopVal
           });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');
           const chs = [resp.hasTelegram ? 'Telegram' : '', resp.hasDiscord ? 'Discord' : ''].filter(Boolean).join(' + ') || '尚未綁定';
@@ -12090,10 +12227,345 @@
       if (refBtn) refBtn.addEventListener("click", () => fetchPrice(true));
     })();
 
-    // ========== 全站 5 分頁看盤工作區控制器（v19.16 清爽分頁版，支援全覽模式與自動記憶） ==========
+
+    // ========== 正2 高勝率當沖戰情室控制器（v19.20） ==========
+    (function initPos2DayTradePanel() {
+      const sec = document.getElementById("sec-pos2-daytrade");
+      if (!sec) return;
+      const pillEl = document.getElementById("pos2-dt-status-pill");
+      const txfEl = document.getElementById("pos2-dt-txf-pill");
+      const cardsEl = document.getElementById("pos2-dt-cards");
+      const btTableEl = document.getElementById("pos2-dt-bt-table");
+      const kpiSigEl = document.getElementById("pos2-dt-kpi-sig");
+      const kpiWrEl = document.getElementById("pos2-dt-kpi-wr");
+      const kpiPnlEl = document.getElementById("pos2-dt-kpi-pnl");
+      const refBtn = document.getElementById("pos2-dt-refresh-btn");
+      const toggleEl = document.getElementById("pos2-dt-alert-toggle");
+      const symBoxes = [...document.querySelectorAll("[data-pos2-dt-sym]")];
+      const selAllBtn = document.getElementById("pos2-dt-select-all");
+      const clrAllBtn = document.getElementById("pos2-dt-clear-all");
+      const saveAlertBtn = document.getElementById("pos2-dt-save-alert-btn");
+      const testAlertBtn = document.getElementById("pos2-dt-test-alert-btn");
+      const alertMsgEl = document.getElementById("pos2-dt-alert-msg");
+
+      let lastLoadedAt = 0;
+      let isLoading = false;
+
+      const escHtml = (s) => String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+      const getSelectedSyms = () => symBoxes.filter((el) => el.checked).map((el) => el.getAttribute("data-pos2-dt-sym"));
+
+      const syncToModal = () => {
+        const enabled = toggleEl ? Boolean(toggleEl.checked) : false;
+        const set = new Set(getSelectedSyms());
+        const mTog = document.getElementById("alert-pos2-dt-toggle");
+        if (mTog) mTog.checked = enabled;
+        document.querySelectorAll("[data-modal-pos2-sym]").forEach((el) => {
+          el.checked = set.has(el.getAttribute("data-modal-pos2-sym"));
+        });
+      };
+
+      window.__syncPos2AlertUi = (enabled, syms, hasTg, maskedChat) => {
+        if (toggleEl) toggleEl.checked = Boolean(enabled);
+        const set = new Set(Array.isArray(syms) ? syms : []);
+        symBoxes.forEach((el) => { el.checked = set.has(el.getAttribute("data-pos2-dt-sym")); });
+        if (alertMsgEl) {
+          if (!hasTg) {
+            alertMsgEl.textContent = "⚠️ 尚未於右上角「雲端同步／推播設定」綁定 Telegram Bot Token 與 Chat ID，綁定後此處勾選的標的即會自動推播。";
+          } else if (enabled && set.size > 0) {
+            alertMsgEl.textContent = `✅ 雲端已啟用即時 TG 推播（${maskedChat ? "Chat " + maskedChat + "｜" : ""}訂閱標的：${[...set].join("、")}），盤中 09:15–13:29 每 5 分鐘巡檢。`;
+          } else {
+            alertMsgEl.textContent = `⏸️ 目前尚未啟用正2當沖通知（Telegram 已綁定${maskedChat ? " " + maskedChat : ""}）。勾選開關與標的後按「儲存通知設定」即可啟動。`;
+          }
+        }
+      };
+
+      const getSyncKey = () => {
+        const ki = document.getElementById("sync-key-input");
+        const v = ki ? ki.value.trim() : "";
+        if (v.length >= 4) return v;
+        try { return (localStorage.getItem("tw_etf_sync_key_v1") || state.syncKey || "").trim(); } catch (_) { return ""; }
+      };
+
+      const loadAlertCfgFromWorker = async () => {
+        const sk = getSyncKey();
+        if (!state.gasUrl || sk.length < 4) return;
+        try {
+          const resp = await postToGas({ mode: "alert_status", syncKey: sk });
+          if (resp && resp.ok) {
+            window.__syncPos2AlertUi(Boolean(resp.pos2DayTradeAlert), resp.pos2DayTradeSyms || [], Boolean(resp.hasTelegram), resp.maskedChatId || "");
+          }
+        } catch (_) {}
+      };
+
+      if (selAllBtn) selAllBtn.addEventListener("click", () => { symBoxes.forEach((el) => { el.checked = true; }); syncToModal(); });
+      if (clrAllBtn) clrAllBtn.addEventListener("click", () => { symBoxes.forEach((el) => { el.checked = false; }); syncToModal(); });
+      if (toggleEl) toggleEl.addEventListener("change", syncToModal);
+      symBoxes.forEach((el) => el.addEventListener("change", syncToModal));
+
+      if (saveAlertBtn) {
+        saveAlertBtn.addEventListener("click", async () => {
+          const sk = getSyncKey();
+          if (!state.gasUrl || sk.length < 4) {
+            if (typeof showToast === "function") showToast("請先點擊右上角「同步／推播設定」設定 Worker 網址與同步金鑰", "warn");
+            if (alertMsgEl) alertMsgEl.textContent = "⚠️ 尚未設定 Worker 網址或同步金鑰，請先由右上角同步設定視窗完成綁定。";
+            return;
+          }
+          const enabled = toggleEl ? Boolean(toggleEl.checked) : false;
+          const syms = getSelectedSyms();
+          if (enabled && !syms.length) {
+            if (typeof showToast === "function") showToast("請至少勾選 1 檔要接收通知的正2標的", "warn");
+            if (alertMsgEl) alertMsgEl.textContent = "⚠️ 已開啟總開關，但尚未勾選任何正2標的，請至少勾選 1 檔（例如 00631L 或 00663L）。";
+            return;
+          }
+          syncToModal();
+          saveAlertBtn.disabled = true;
+          if (alertMsgEl) alertMsgEl.textContent = "正在同步正2當沖通知設定至 Cloudflare Worker KV...";
+          try {
+            const resp = await postToGas({
+              mode: "alert_config",
+              syncKey: sk,
+              pos2DayTradeAlert: enabled,
+              pos2DayTradeSyms: syms
+            });
+            if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : "儲存失敗");
+            window.__syncPos2AlertUi(Boolean(resp.pos2DayTradeAlert), resp.pos2DayTradeSyms || syms, Boolean(resp.hasTelegram), "");
+            if (typeof showToast === "function") {
+              showToast(enabled ? `已啟用正2當沖 TG 通知（${syms.join("、")}）` : "已關閉正2當沖 TG 通知", "success");
+            }
+          } catch (err) {
+            if (alertMsgEl) alertMsgEl.textContent = `儲存失敗：${err.message}`;
+            if (typeof showToast === "function") showToast("儲存失敗：" + err.message, "warn");
+          } finally {
+            saveAlertBtn.disabled = false;
+          }
+        });
+      }
+
+      if (testAlertBtn) {
+        testAlertBtn.addEventListener("click", async () => {
+          const sk = getSyncKey();
+          if (!state.gasUrl || sk.length < 4) {
+            if (typeof showToast === "function") showToast("請先完成同步金鑰與 Telegram 綁定", "warn");
+            return;
+          }
+          const syms = getSelectedSyms();
+          testAlertBtn.disabled = true;
+          if (alertMsgEl) alertMsgEl.textContent = "正在掃描正2即時指標並發送 Telegram 測試快訊...";
+          try {
+            const resp = await postToGas({ mode: "test_pos2_daytrade_alert", syncKey: sk, syms });
+            if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : "發送失敗（請確認已綁定 Telegram 且 Worker 已部署 v5.03）");
+            if (alertMsgEl) alertMsgEl.textContent = `✅ 已發送正2當沖測試快訊至 Telegram（共掃描 ${resp.itemsCount || 0} 檔）！`;
+            if (typeof showToast === "function") showToast("正2當沖測試快訊已送出至 Telegram！", "success");
+          } catch (err) {
+            if (alertMsgEl) alertMsgEl.textContent = `測試推播失敗：${err.message}`;
+            if (typeof showToast === "function") showToast("測試推播失敗：" + err.message, "warn");
+          } finally {
+            testAlertBtn.disabled = false;
+          }
+        });
+      }
+
+      const renderPos2Data = (data) => {
+        const items = Array.isArray(data && data.items) ? data.items : [];
+        const sum = (data && data.summary) || {};
+        if (pillEl) {
+          if (sum.buyCount > 0) {
+            pillEl.className = "px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300";
+            pillEl.textContent = `🟢 ${sum.buyCount} 檔達買進條件`;
+          } else if (sum.sellCount > 0) {
+            pillEl.className = "px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300";
+            pillEl.textContent = `🔴 ${sum.sellCount} 檔賣出警戒`;
+          } else {
+            pillEl.className = "px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
+            pillEl.textContent = data && data.isTwOpen ? "👀 盤中即時盯盤中" : "⏸️ 休市（顯示最近交易日）";
+          }
+        }
+        if (txfEl) {
+          if (data && data.txfLead && data.txfLead.price) {
+            const p = Number(data.txfLead.pct) || 0;
+            txfEl.classList.remove("hidden");
+            txfEl.className = `px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${p >= 0 ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300" : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"}`;
+            txfEl.textContent = `台指期 ${Number(data.txfLead.price).toLocaleString()} (${p >= 0 ? "+" : ""}${p.toFixed(2)}%)`;
+          } else {
+            txfEl.classList.add("hidden");
+          }
+        }
+        if (kpiSigEl) {
+          kpiSigEl.textContent = `買 ${sum.buyCount || 0} / 賣 ${sum.sellCount || 0} / 蓄勢 ${sum.watchCount || 0}`;
+        }
+        if (kpiWrEl) {
+          kpiWrEl.textContent = sum.btWinRatePct != null ? `${sum.btWinRatePct}% (${sum.btWins}/${sum.btTrades}趟)` : "尚無訊號";
+        }
+        if (kpiPnlEl) {
+          const tp = Number(sum.btTotalPnlPct || 0);
+          kpiPnlEl.className = `text-sm font-extrabold mt-0.5 tabular-nums ${tp > 0 ? "text-rose-600 dark:text-rose-400" : (tp < 0 ? "text-emerald-600 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200")}`;
+          kpiPnlEl.textContent = `${tp >= 0 ? "+" : ""}${tp.toFixed(2)}%`;
+        }
+
+        if (!items.length) {
+          if (cardsEl) cardsEl.innerHTML = '<div class="col-span-full rounded-xl bg-slate-50 dark:bg-slate-800/40 p-5 text-center text-xs text-slate-500">暫無正2 5分K資料（請確認 Cloudflare Worker 已部署 v5.03）。</div>';
+          return;
+        }
+
+        const allRecent = [];
+        if (cardsEl) {
+          cardsEl.innerHTML = items.map((it) => {
+            const bt = it.backtest || {};
+            if (Array.isArray(bt.recentTrades)) bt.recentTrades.forEach((t) => allRecent.push(t));
+            const sigStyle = it.signal === "BUY"
+              ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700"
+              : (it.signal === "SELL"
+                ? "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700"
+                : (it.signal === "WATCH"
+                  ? "bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"));
+            const sigIco = it.signal === "BUY" ? "🟢" : (it.signal === "SELL" ? "🔴" : (it.signal === "WATCH" ? "🟡" : "⚪"));
+            const chg = it.chgPct != null ? Number(it.chgPct) : null;
+            const chgTxt = chg != null ? `${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%` : "--";
+            const chgCls = chg != null ? (chg > 0 ? "text-rose-600 dark:text-rose-400" : (chg < 0 ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500")) : "text-slate-400";
+            const prem = it.premPct != null ? Number(it.premPct) : null;
+            const premCls = prem == null ? "text-slate-400" : (prem >= 0.8 ? "text-rose-600 font-extrabold" : (prem <= 0 ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-600 dark:text-slate-300"));
+            const premTxt = prem != null ? `${prem >= 0 ? "+" : ""}${prem.toFixed(2)}%${prem >= 0.8 ? " ⚠️禁追" : (prem <= -0.1 ? " 💎折價" : "")}` : "--";
+            const scorePct = Math.max(0, Math.min(100, Number(it.score) || 0));
+            const barCls = scorePct >= 75 ? "bg-emerald-500" : (scorePct >= 62 ? "bg-amber-500" : "bg-slate-400");
+            const activeBanner = it.activePos
+              ? `<div class="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1.5 text-[11px] flex flex-wrap items-center justify-between gap-1"><span class="font-bold text-emerald-700 dark:text-emerald-300">🔥 盤中追蹤多單中｜進場 ${it.activePos.entryPrice} (${escHtml(it.activePos.entryTime || "--")})</span><span class="font-extrabold tabular-nums ${Number(it.activePos.unrealizedNetPct) >= 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-300"}">淨損益 ${Number(it.activePos.unrealizedNetPct) >= 0 ? "+" : ""}${it.activePos.unrealizedNetPct}%</span></div>`
+              : "";
+            const btTxt = bt.trades > 0
+              ? `5日勝率 ${bt.winRatePct}% (${bt.wins}/${bt.trades}趟) · 累積 ${bt.totalPnlPct >= 0 ? "+" : ""}${bt.totalPnlPct}%`
+              : "近5日尚無達標單";
+
+            return `<div class="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/35 p-3 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-sm font-extrabold text-slate-900 dark:text-white">${escHtml(it.sym)}</span>
+                    <span class="text-xs font-bold text-slate-600 dark:text-slate-300">${escHtml(it.name)}</span>
+                  </div>
+                  <div class="flex items-baseline gap-2 mt-0.5 tabular-nums">
+                    <span class="text-lg font-extrabold text-slate-900 dark:text-white">${it.price != null ? Number(it.price).toFixed(2) : "--"}</span>
+                    <span class="text-xs font-bold ${chgCls}">${chgTxt}</span>
+                    <span class="text-[11px] ${premCls}">淨值 ${it.estNav != null ? Number(it.estNav).toFixed(2) : "--"} (${premTxt})</span>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full border text-[11px] font-extrabold whitespace-nowrap ${sigStyle}">${sigIco} ${escHtml(it.signalLabel || "觀望")}</span>
+              </div>
+
+              ${activeBanner}
+
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-semibold text-slate-500 dark:text-slate-400">當沖勝率評分（${escHtml(it.strategyLabel || "--")}）</span>
+                  <span class="font-extrabold tabular-nums text-slate-800 dark:text-slate-100">${scorePct} / 100 分</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                  <div class="h-full rounded-full ${barCls}" style="width:${scorePct}%"></div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5 text-[11px] tabular-nums">
+                <div class="rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-700/60 px-2 py-1">
+                  <div class="text-[10px] text-slate-400">VWAP / 乖離</div>
+                  <div class="font-bold text-slate-800 dark:text-slate-100">${it.vwap ?? "--"} <span class="text-[10px] text-slate-500">(${it.vwapDistPct != null ? (it.vwapDistPct >= 0 ? "+" : "") + it.vwapDistPct + "%" : "--"})</span></div>
+                </div>
+                <div class="rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-700/60 px-2 py-1">
+                  <div class="text-[10px] text-slate-400">開盤 ORB 區間</div>
+                  <div class="font-bold text-slate-800 dark:text-slate-100">${it.orbLow ?? "--"}～${it.orbHigh ?? "--"}</div>
+                </div>
+                <div class="rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-700/60 px-2 py-1">
+                  <div class="text-[10px] text-slate-400">5分 KD / RSI</div>
+                  <div class="font-bold text-slate-800 dark:text-slate-100">${it.kdK ?? "--"}/${it.kdD ?? "--"} · R${it.rsi14 ?? "--"}</div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-1">
+                ${(Array.isArray(it.reasons) && it.reasons.length ? it.reasons : ["等待量價共振"]).map((r) => `<span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300">${escHtml(r)}</span>`).join("")}
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200/70 dark:border-slate-700/60 text-[11px] tabular-nums">
+                <div class="text-slate-600 dark:text-slate-300">
+                  <span class="font-bold text-emerald-600 dark:text-emerald-400">停損 ${it.stopLoss ?? "--"}</span> ·
+                  <span class="font-bold text-rose-600 dark:text-rose-400">停利一 ${it.tp1 ?? "--"}</span> ·
+                  <span class="font-bold text-amber-600 dark:text-amber-400">移停 ${it.trailStart ?? "--"}</span>
+                </div>
+                <div class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">${escHtml(btTxt)}</div>
+              </div>
+            </div>`;
+          }).join("");
+        }
+
+        if (btTableEl) {
+          allRecent.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+          if (!allRecent.length) {
+            btTableEl.innerHTML = '<div class="text-slate-400">近 5 個交易日尚無觸發達標模擬當沖單。</div>';
+          } else {
+            btTableEl.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-[11px] tabular-nums">
+              <thead><tr class="text-left text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                <th class="py-1 pr-2">日期</th><th class="py-1 pr-2">標的</th><th class="py-1 pr-2">戰法</th><th class="py-1 pr-2">進→出</th><th class="py-1 text-right">淨損益</th>
+              </tr></thead>
+              <tbody>${allRecent.slice(0, 12).map((t) => {
+                const cls = Number(t.netPnlPct) > 0 ? "text-rose-600 dark:text-rose-400 font-bold" : "text-emerald-600 dark:text-emerald-400 font-bold";
+                return `<tr class="border-b border-slate-100 dark:border-slate-800/70">
+                  <td class="py-1 pr-2 text-slate-500">${escHtml(t.date)}</td>
+                  <td class="py-1 pr-2 font-bold text-slate-800 dark:text-slate-100">${escHtml(t.sym)}</td>
+                  <td class="py-1 pr-2 text-slate-600 dark:text-slate-300">${escHtml(t.strategy)} · ${escHtml(t.reason)}</td>
+                  <td class="py-1 pr-2">${t.entry}→${t.exit}</td>
+                  <td class="py-1 text-right ${cls}">${Number(t.netPnlPct) >= 0 ? "+" : ""}${t.netPnlPct}%</td>
+                </tr>`;
+              }).join("")}</tbody></table></div>`;
+          }
+        }
+      };
+
+      const loadPos2DayTrade = async (force = false) => {
+        if (isLoading) return;
+        if (!force && (Date.now() - lastLoadedAt) < 45000) return;
+        if (!state.gasUrl) {
+          if (pillEl) pillEl.textContent = "請先設定 Worker 網址";
+          return;
+        }
+        isLoading = true;
+        if (refBtn) refBtn.disabled = true;
+        try {
+          const sep = state.gasUrl.includes("?") ? "&" : "?";
+          const url = `${state.gasUrl}${sep}mode=pos2_daytrade${force ? "&nocache=1" : ""}`;
+          const res = await fetch(url);
+          const data = await res.json();
+          if (data && data.ok) {
+            lastLoadedAt = Date.now();
+            renderPos2Data(data);
+          }
+        } catch (err) {
+          if (pillEl) pillEl.textContent = "掃描待部署 v5.03";
+        } finally {
+          isLoading = false;
+          if (refBtn) refBtn.disabled = false;
+        }
+      };
+
+      window.__loadPos2DayTrade = loadPos2DayTrade;
+      if (refBtn) refBtn.addEventListener("click", () => loadPos2DayTrade(true));
+
+      // 初次載入雲端推播勾選狀態與盤面數據
+      setTimeout(() => {
+        loadAlertCfgFromWorker();
+        if (!sec.classList.contains("ws-hidden")) loadPos2DayTrade(false);
+      }, 600);
+
+      // 盤中停留於正2分頁時每 60 秒自動刷新
+      setInterval(() => {
+        if (!document.hidden && !sec.classList.contains("ws-hidden")) {
+          loadPos2DayTrade(false);
+        }
+      }, 60000);
+    })();
+
+    // ========== 全站 6 分頁看盤工作區控制器（v19.20 獨立趨勢估值分頁＋正2當沖戰情室） ==========
     (function initWorkspaceTabs() {
       const WS_KEY = "tw_hub_active_ws_v1";
-      const VALID = new Set(["home", "etf", "radar", "strategy", "info", "all"]);
+      const VALID = new Set(["home", "etf", "radar", "strategy", "macro", "info", "all"]);
       const groups = [...document.querySelectorAll("[data-ws-group]")];
       if (!groups.length) return;
 
@@ -12167,6 +12639,16 @@
         }, { passive: true });
         topBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
       }
+
+      const origApply = applyWorkspace;
+      const hookPos2Load = (t) => {
+        if ((t === "strategy" || t === "all") && typeof window.__loadPos2DayTrade === "function") {
+          window.__loadPos2DayTrade(false);
+        }
+      };
+      document.querySelectorAll("[data-ws-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => hookPos2Load(btn.getAttribute("data-ws-tab")));
+      });
 
       if (location.hash && location.hash.startsWith("#sec-")) {
         const el = document.querySelector(location.hash);

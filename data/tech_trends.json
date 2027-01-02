@@ -2,11 +2,11 @@
   "ok": true,
   "version": "tech-trends-v2.0",
   "updatedDate": "2027-01-02",
-  "updatedTime": "12:58",
-  "updated": "2027-01-02T12:58:46.966+08:00",
+  "updatedTime": "13:01",
+  "updated": "2027-01-02T13:01:10.070+08:00",
   "engine": "rule-fallback",
   "trackedGiantsCount": 15,
-  "executiveSummary": "目前科技資金聚焦「機器人與自駕」（動能 87 分），「CoWoS 先進封裝設備」相對偏弱（19 分）；近期 15 家美股科技巨頭焦點呈現 3 利多／1 利空，台積電 ADR 溢價率 +4.31%，軟硬體輪動呈現「軟體補漲 (-8.19%)」。",
+  "executiveSummary": "目前科技資金聚焦「機器人與自駕」（動能 87 分），「CoWoS 先進封裝設備」相對偏弱（19 分）；近期 15 家美股科技巨頭焦點呈現 1 利多／1 利空，台積電 ADR 溢價率 +4.31%，軟硬體輪動呈現「軟體補漲 (-8.19%)」。",
   "macro": {
     "soxPrice": 9339.92,
     "soxRet5d": -5,
@@ -1196,42 +1196,6 @@
       "source": "Yahoo Finance"
     },
     {
-      "company": "META",
-      "companyZh": "Meta",
-      "speaker": "Mark Zuckerberg／META",
-      "headlineZh": "Dodge County resident raises concerns over Meta data center construction - Channel 3000",
-      "sentiment": "bullish",
-      "sentimentLabel": "🔴 明確利多",
-      "twImpact": "強化大型 AI 訓練叢集、開源模型與高階伺服器資本支出需求能見度，直接支撐台股相關供應鏈訂單動能",
-      "twStocks": [
-        "6669 緯穎",
-        "2382 廣達",
-        "3017 奇鋐",
-        "2345 智邦"
-      ],
-      "date": "2027-01-02",
-      "url": "https://news.google.com/rss/articles/CBMi-gFBVV95cUxOWXgybm1HVjJVMk40TFJrTDUtUUIwemJNVzY0NHl1Tk5WQWF5MFRqeV9HYmZTcExDSl9tUHVCNjZNQ3VhU3pfZy1ZMWV0VUJSWHJlREpyWjhnckdsYTNoLV96bXhUb2VuRzFDTzlzRjVhNXctdDF2MTd0a0owYlYxdnBCSUtBY2pmdXI5VDFBNnduUWxtQkhDbU05UmtZQVpGV0pQeVg2WUZMQ1RrOGdUMW9uTzVEMGFyQ1BpdGNpc0NiTldCZXJEY21xSXozRmJwcHJ2QmhfeVYxMy0tendRNVkwRkJTVV94TV9lUTZtWUhpYUpnNTItTXJn?oc=5",
-      "source": "Channel 3000"
-    },
-    {
-      "company": "META",
-      "companyZh": "Meta",
-      "speaker": "Mark Zuckerberg／META",
-      "headlineZh": "Meta (META) Stock Looks Like A Bargain On Earnings",
-      "sentiment": "bullish",
-      "sentimentLabel": "🔴 明確利多",
-      "twImpact": "強化大型 AI 訓練叢集、開源模型與高階伺服器資本支出需求能見度，直接支撐台股相關供應鏈訂單動能",
-      "twStocks": [
-        "6669 緯穎",
-        "2382 廣達",
-        "3017 奇鋐",
-        "2345 智邦"
-      ],
-      "date": "2027-01-01",
-      "url": "https://finance.yahoo.com/markets/stocks/articles/meta-meta-stock-looks-bargain-210755065.html?.tsrc=rss",
-      "source": "Yahoo Finance"
-    },
-    {
       "company": "MU",
       "companyZh": "美光 Micron",
       "speaker": "Sanjay Mehrotra／MU",
@@ -1302,6 +1266,42 @@
       "date": "2027-01-01",
       "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxOdVd5Q182aUtONXpuQmZubUJSR1BmRlROa0QtRzFHS1R3U282WEFCOThiRWlnYUc2OVFHbUVIRWJqbHhoTkt5Rm81XzlqN2lDdXV4Y3Z6WFJGYWp6Sy1DSkxmUzBJZU02NHpYNjMwekszR2k4eUFjTWlBV1VwRTlvOWxNZ1VOVjNmSXNoSmVaYk5xV1dxYzc5ZVNTQzE?oc=5",
       "source": "Yahoo Finance"
+    },
+    {
+      "company": "AAPL",
+      "companyZh": "蘋果 Apple",
+      "speaker": "Tim Cook／AAPL",
+      "headlineZh": "Apple CEO opposes court order to help FBI unlock iPhone - Yeni Safak English",
+      "sentiment": "neutral",
+      "sentimentLabel": "🟡 中性觀察",
+      "twImpact": "涉及Apple Intelligence 邊緣 AI、iPhone 換機週期與自研晶片最新進展，持續觀察對台股供應鏈後續拉貨節奏",
+      "twStocks": [
+        "2330 台積電",
+        "2317 鴻海",
+        "3008 大立光",
+        "2313 華通"
+      ],
+      "date": "2027-01-01",
+      "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxQelNnMEpmX1U1dDE3SkpZdU0tVkQ2Q2dZSDdYRDA2bTlpaTIwbGlwaWpJZDRjWndXYTN2REpablI0VEhRbFhXWFVaYTdfMHp2Ym9aNU9QV0YtUEJoemZzaUlybkYwNDR6TDJ0YVBKQnFjdlg3dHdSeVZ1eFhxOVZMcWZVWURpQWNHaENDSTZoZmRzb0xGNTRKXzViVE5nWS11?oc=5",
+      "source": "Yeni Safak English"
+    },
+    {
+      "company": "AMZN",
+      "companyZh": "亞馬遜 Amazon",
+      "speaker": "Andy Jassy／AMZN",
+      "headlineZh": "Dan Ives Says Data Center Capacity Will Drive Tech’s Biggest Battle in 2027 - Amazon.com (NASDAQ:AMZN) - Benzinga",
+      "sentiment": "neutral",
+      "sentimentLabel": "🟡 中性觀察",
+      "twImpact": "涉及AWS Trainium 自研 ASIC、雲端 AI 伺服器擴產最新進展，持續觀察對台股供應鏈後續拉貨節奏",
+      "twStocks": [
+        "6669 緯穎",
+        "3661 世芯-KY",
+        "2345 智邦",
+        "2383 台光電"
+      ],
+      "date": "2027-01-01",
+      "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxOS29WZDdZaFRZRVZhYW1LaVF6bUFqemFUaG9VQUxldkxBcm9HTzlHTW1rTG5qdkdtMnAxQy1GMHMwbFhCWXpVNFRaTWJxVzZmTkI4RG5YNEN2LXJ2TWFVNDNoV1pzZmgtbmpZVHQzQU8tU3plX3dtcFF5QnhoNS1McUNPSHd2LTVRN2hXZVo0RDNrODNPVEVJSmkwUENxUjdO?oc=5",
+      "source": "Benzinga"
     }
   ],
   "twRevenues": [
@@ -1877,8 +1877,8 @@
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 68,
       "linkageSignal": "⚖️ 區間分化",
-      "catalyst": "META 利多",
-      "sentiment": "bullish"
+      "catalyst": "AMZN 關注",
+      "sentiment": "neutral"
     },
     "2359": {
       "sectorName": "機器人",
@@ -1907,7 +1907,8 @@
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 68,
       "linkageSignal": "⚖️ 區間分化",
-      "catalyst": null
+      "catalyst": "AMZN 關注",
+      "sentiment": "neutral"
     },
     "2408": {
       "sectorName": "記憶體",
@@ -2011,7 +2012,8 @@
       "sectorStatus": "⚖️ 整理觀望",
       "sectorScore": 54,
       "linkageSignal": "⚖️ 區間分化",
-      "catalyst": null
+      "catalyst": "AMZN 關注",
+      "sentiment": "neutral"
     },
     "3680": {
       "sectorName": "封裝設備",
@@ -2062,8 +2064,8 @@
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 68,
       "linkageSignal": "⚖️ 區間分化",
-      "catalyst": "META 利多",
-      "sentiment": "bullish"
+      "catalyst": "AMZN 關注",
+      "sentiment": "neutral"
     },
     "8299": {
       "sectorName": "記憶體",

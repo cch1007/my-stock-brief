@@ -438,6 +438,7 @@ async function main() {
   console.log(`[sentiment] Fetching daily market sentiment (${updatedAt} TW)...`);
   const reqs = {
     taifexPcOa: fetchSafe("https://openapi.taifex.com.tw/v1/PutCallRatio", { headers: BASE_HEADERS }),
+    fmTxoDaily: fetchSafe(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanOptionDaily&data_id=TXO&start_date=${fmtTwDate(new Date(Date.now() - 10 * 86400000))}`, { headers: BASE_HEADERS }, 15000),
     taifexOa: fetchSafe("https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate", { headers: BASE_HEADERS }),
     taifexFutDaily: fetchSafe("https://openapi.taifex.com.tw/v1/DailyMarketReportFut", { headers: BASE_HEADERS }),
     fmMtx: fetchSafe(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanFuturesInstitutionalInvestors&data_id=MTX&start_date=${fmStart}`, { headers: BASE_HEADERS }),
@@ -448,7 +449,9 @@ async function main() {
     stockDayAll: fetchSafe("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", { headers: BASE_HEADERS }),
     margn: fetchSafe("https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?selectType=ALL&response=json", { headers: BASE_HEADERS }),
     ptt: fetchSafe("https://www.ptt.cc/bbs/Stock/index.html", { headers: { "User-Agent": UA, Cookie: "over18=1" } }),
+    pttAtom: fetchSafe("https://www.ptt.cc/atom/stock.xml", { headers: { "User-Agent": UA } }),
     socialRss: fetchSafe("https://news.google.com/rss/search?q=" + encodeURIComponent("台股 (Threads OR Dcard OR PTT OR 網友 OR 熱議) when:2d") + "&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", { headers: BASE_HEADERS }),
+    pttNewsRss: fetchSafe("https://news.google.com/rss/search?q=" + encodeURIComponent("PTT 股版 OR 批踢踢 台股 OR 鄉民 台股 when:3d") + "&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", { headers: BASE_HEADERS }),
     cnn: fetchSafe("https://production.dataviz.cnn.io/index/fearandgreed/graphdata", { headers: { "User-Agent": UA, Accept: "application/json, text/plain, */*", Referer: "https://edition.cnn.com/", Origin: "https://edition.cnn.com" } }),
     cryptoFg: fetchSafe("https://api.alternative.me/fng/?limit=7", { headers: BASE_HEADERS }),
     apeReddit: fetchSafe("https://apewisdom.io/api/v1.0/filter/all-stocks/page/1", { headers: BASE_HEADERS }),
@@ -574,13 +577,13 @@ async function main() {
     }
   } catch (e) { console.warn("[sentiment] retail err:", e.message); }
 
-  // 2) 選擇權 P/C Ratio（期交所官方 OpenAPI 優先，失敗備援 HTML）
+  // 2) 選擇權 P/C Ratio（期交所 OpenAPI -> FinMind TXO 每日未平倉精算 -> 期交所 HTML）
   try {
     const pcArr = JSON.parse((fMap.taifexPcOa.ok && fMap.taifexPcOa.text) || "[]");
     if (Array.isArray(pcArr) && pcArr.length) {
       const rows = pcArr.map((r) => ({
-        ymd: _toYmdNum(r.Date || r["日期"] || ""),
-        val: _num(r.PutCallRatio ?? r["買賣權未平倉量比率%"] ?? r.PutCallOIRatio)
+        ymd: _toYmdNum(r.Date || r.trade_date || r["日期"] || ""),
+        val: _num(r.PutCallRatio ?? r.PutCallOIRatio ?? r.put_call_oi_ratio ?? r["買賣權未平倉量比率%"])
       })).filter((x) => x.ymd > 0 && !isNaN(x.val) && x.val > 0 && x.val < 500).sort((a, b) => b.ymd - a.ymd);
       if (rows.length) {
         st.pcRatio = +rows[0].val.toFixed(2);
@@ -588,6 +591,36 @@ async function main() {
         st.pcSource = "期交所OpenAPI";
         if (rows.length >= 2) st.pcRatioChange = +(rows[0].val - rows[1].val).toFixed(2);
       }
+    }
+    if (typeof st.pcRatio !== "number") {
+      try {
+        const txoArr = JSON.parse((fMap.fmTxoDaily.ok && fMap.fmTxoDaily.text) || "{}").data || [];
+        const byDate = {};
+        txoArr.forEach((r) => {
+          const sess = String(r.trading_session || "");
+          if (sess && sess !== "position") return;
+          const d = String(r.date || "").slice(0, 10);
+          const cp = String(r.call_put || "").toLowerCase();
+          const oi = _num(r.open_interest);
+          if (!d || isNaN(oi) || oi <= 0) return;
+          if (!byDate[d]) byDate[d] = { put: 0, call: 0 };
+          if (cp === "put") byDate[d].put += oi;
+          else if (cp === "call") byDate[d].call += oi;
+        });
+        const ds = Object.keys(byDate).filter((d) => byDate[d].put > 0 && byDate[d].call > 0).sort().reverse();
+        if (ds.length) {
+          const r0 = +((byDate[ds[0]].put / byDate[ds[0]].call) * 100).toFixed(2);
+          if (r0 > 10 && r0 < 500) {
+            st.pcRatio = r0;
+            st.pcDate = ds[0];
+            st.pcSource = "FinMind TXO精算";
+            if (ds.length >= 2) {
+              const r1 = (byDate[ds[1]].put / byDate[ds[1]].call) * 100;
+              if (r1 > 10 && r1 < 500) st.pcRatioChange = +(r0 - r1).toFixed(2);
+            }
+          }
+        }
+      } catch (_) {}
     }
     if (typeof st.pcRatio !== "number") {
       const htmlRes = await fetchSafe("https://www.taifex.com.tw/cht/3/pcRatio", { headers: BASE_HEADERS });
@@ -634,14 +667,28 @@ async function main() {
       const nrecM = blk.match(/<div class="nrec">[^<]*<span[^>]*>([^<]+)<\/span>/);
       pttItems.push({ title, nrec: nrecM ? nrecM[1].trim() : "" });
     });
+    // 備援：PTT 官方 Atom XML (https://www.ptt.cc/atom/stock.xml)
+    if (!pttItems.length && fMap.pttAtom && fMap.pttAtom.ok && fMap.pttAtom.text) {
+      fMap.pttAtom.text.split("<entry>").slice(1, 45).forEach((ent) => {
+        const tm = ent.match(/<title[^>]*>([\s\S]*?)<\/title>/);
+        if (!tm) return;
+        const title = tm[1].replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
+        if (title && !/^\[公告\]/.test(title)) pttItems.push({ title, nrec: "" });
+      });
+    }
     const socialItems = [];
-    const socXml = (fMap.socialRss.ok && fMap.socialRss.text) || "";
-    socXml.split("<item>").slice(1, 20).forEach((blk) => {
-      const tm = blk.match(/<title>([\s\S]*?)<\/title>/);
-      if (!tm) return;
-      const title = tm[1].replace(/<!\[CDATA\[|\]\]>/g, "").replace(/\s*-\s*[^-]+$/, "").trim();
-      if (title) socialItems.push({ title });
-    });
+    const seenSoc = new Set();
+    const pushRss = (xml, limit = 25) => {
+      String(xml || "").split("<item>").slice(1, limit + 1).forEach((blk) => {
+        const tm = blk.match(/<title>([\s\S]*?)<\/title>/);
+        if (!tm) return;
+        const title = tm[1].replace(/<!\[CDATA\[|\]\]>/g, "").replace(/\s*-\s*[^-]+$/, "").trim();
+        const k = title.slice(0, 18);
+        if (title && !seenSoc.has(k)) { seenSoc.add(k); socialItems.push({ title }); }
+      });
+    };
+    pushRss(fMap.socialRss && fMap.socialRss.ok && fMap.socialRss.text, 25);
+    pushRss(fMap.pttNewsRss && fMap.pttNewsRss.ok && fMap.pttNewsRss.text, 25);
     if (pttItems.length || socialItems.length) {
       Object.assign(st, analyzeTwSocialSentiment(pttItems, socialItems));
     }

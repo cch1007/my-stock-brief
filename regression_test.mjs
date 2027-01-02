@@ -348,7 +348,8 @@ globalThis.fetch = async (url, opts) => {
       const code = String(1101 + i);
       const isUp = i < 80;
       const diff = i === 0 ? "10.00" : (i === 259 ? "-10.00" : (isUp ? "1.50" : "-1.50"));
-      arr.push({ Date: "1151217", Code: code, ClosingPrice: "100.00", Change: diff });
+      const closePx = i === 259 ? "90.00" : "100.00";
+      arr.push({ Date: "1151217", Code: code, ClosingPrice: closePx, Change: diff });
     }
     return new Response(JSON.stringify(arr), { status: 200 });
   }
@@ -531,9 +532,9 @@ await runTest("7. 60分KD 盤中推播去重（0耗富果）與收盤月/季/日
   assert.equal(tgMessages.length, 1, "同一根 60分K 不得重複推播");
   assert.equal(kv.puts.filter((p) => p.k === "v11_kd60_alerted").length, putsBefore);
 
-  // 收盤僅開月線(20MA)
+  // 收盤僅開月線(20MA)（v4.99 收盤視窗調整為 13:45-14:15 TW）
   tgMessages = [];
-  fakeNow = Date.UTC(2026, 11, 16, 5, 40, 0); // 13:40 TW
+  fakeNow = Date.UTC(2026, 11, 16, 5, 50, 0); // 13:50 TW
   const kvClose = makeKV({
     v11_alert_cfg: JSON.stringify({
       telegramToken: "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345", telegramChatId: "12345",
@@ -643,7 +644,7 @@ await runTest("10. 取消所有 Telegram 內建通知（預設全關、僅勾選
   activeLastClosedTs = Math.floor(Date.UTC(2026, 11, 16, 1, 0, 0) / 1000);
   fakeNow = Date.UTC(2026, 11, 16, 2, 2, 0); // 10:02 TW (盤中)
   await runScheduled(envOpt);
-  fakeNow = Date.UTC(2026, 11, 16, 5, 40, 0); // 13:40 TW (收盤日報/技術面)
+  fakeNow = Date.UTC(2026, 11, 16, 5, 50, 0); // 13:50 TW (收盤日報/技術面)
   await runScheduled(envOpt);
   fakeNow = Date.UTC(2026, 11, 16, 6, 40, 0); // 14:40 TW (朱家泓盤後掃描)
   await runScheduled(envOpt);

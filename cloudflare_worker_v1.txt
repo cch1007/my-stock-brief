@@ -197,6 +197,14 @@ function _analyzeTwSocialSentiment(pttItems, socialItems) {
 }
 
 function _parseTwBreadth(miText, sdText) {
+  const toIsoDate = (raw) => {
+    const s = String(raw || "").trim();
+    let m = s.match(/^(\d{4})[\/-]?(\d{1,2})[\/-]?(\d{1,2})/);
+    if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+    m = s.match(/^(\d{3})[\/-]?(\d{2})[\/-]?(\d{2})$/);
+    if (m) return `${parseInt(m[1], 10) + 1911}-${m[2]}-${m[3]}`;
+    return "";
+  };
   const mkOut = (up, down, flat, limitUp, limitDown, dateStr, source) => {
     const total = up + down + flat;
     if (total < 200) return null;
@@ -265,13 +273,7 @@ function _parseTwBreadth(miText, sdText) {
         if (isNaN(close) || close <= 0 || /X/i.test(chgStr)) return;
         const diff = _num(chgStr);
         if (isNaN(diff)) return;
-        if (!dt && row.Date) {
-          const ymd = _toYmdNum(row.Date);
-          if (ymd >= 20000101) {
-            const ys = String(ymd);
-            dt = `${ys.slice(0, 4)}-${ys.slice(4, 6)}-${ys.slice(6, 8)}`;
-          }
-        }
+        if (!dt && row.Date) dt = toIsoDate(row.Date);
         if (diff > 0) up++;
         else if (diff < 0) down++;
         else flat++;

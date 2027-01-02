@@ -1,0 +1,1937 @@
+{
+  "version": 1,
+  "updatedAt": "2027-01-02 12:56",
+  "stats": {
+    "totalEvents": 75,
+    "withActual": 40,
+    "tvRawCount": 1443,
+    "ffRawCount": 39,
+    "fredCardCount": 0
+  },
+  "fredCards": [],
+  "events": [
+    {
+      "id": "econ-usd_housing_starts-2026-11-18",
+      "family": "usd_housing_starts",
+      "date": "2026-11-18",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Housing Starts",
+      "actual": "Housing Starts 1.28M",
+      "forecast": "1.25M",
+      "prev": "1.2M",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "Housing Starts",
+          "actual": "1.28M",
+          "forecast": "1.25M",
+          "prev": "1.2M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_building_permits_prel-2026-11-18",
+      "family": "usd_building_permits_prel",
+      "date": "2026-11-18",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Building Permits Prel",
+      "actual": "Building Permits Prel 1.29M",
+      "forecast": "1.38M",
+      "prev": "1.4M",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "Building Permits Prel",
+          "actual": "1.29M",
+          "forecast": "1.38M",
+          "prev": "1.4M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2026-11-19",
+      "family": "claims",
+      "date": "2026-11-19",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "初領失業金人數 202K｜續領失業金人數 1792K",
+      "forecast": "197K｜1710K",
+      "prev": "202K｜1693K",
+      "surprise": {
+        "dir": "above",
+        "tag": "高於預期・勞動轉弱",
+        "tone": "dovish"
+      },
+      "metrics": [
+        {
+          "label": "初領失業金人數",
+          "actual": "202K",
+          "forecast": "197K",
+          "prev": "202K"
+        },
+        {
+          "label": "續領失業金人數",
+          "actual": "1792K",
+          "forecast": "1710K",
+          "prev": "1693K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-umich-2026-11-20",
+      "family": "umich",
+      "date": "2026-11-20",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國密大消費者信心指數",
+      "actual": "密大消費信心 51.5",
+      "forecast": "51.5",
+      "prev": "48",
+      "surprise": {
+        "dir": "inline",
+        "tag": "符合預期",
+        "tone": "neutral"
+      },
+      "metrics": [
+        {
+          "label": "密大消費信心",
+          "actual": "51.5",
+          "forecast": "51.5",
+          "prev": "48"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-sp_pmi-2026-11-23",
+      "family": "sp_pmi",
+      "date": "2026-11-23",
+      "time": "22:45",
+      "importance": "重要",
+      "title": "美國 S&P Global PMI",
+      "actual": "",
+      "forecast": "54.5｜55.7",
+      "prev": "",
+      "metrics": [
+        {
+          "label": "製造業 PMI",
+          "actual": "",
+          "forecast": "54.5",
+          "prev": ""
+        },
+        {
+          "label": "服務業 PMI",
+          "actual": "",
+          "forecast": "55.7",
+          "prev": ""
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-adp-2026-11-24",
+      "family": "adp",
+      "date": "2026-11-24",
+      "time": "21:15",
+      "importance": "重要",
+      "title": "美國 ADP 小非農就業",
+      "actual": "ADP 就業變動 21000",
+      "forecast": "",
+      "prev": "23000",
+      "metrics": [
+        {
+          "label": "ADP 就業變動",
+          "actual": "21000",
+          "forecast": "",
+          "prev": "23000"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-cb_conf-2026-11-24",
+      "family": "cb_conf",
+      "date": "2026-11-24",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國 CB 諮商會消費信心",
+      "actual": "CB 消費信心 102.4",
+      "forecast": "92.5",
+      "prev": "91.9",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "CB 消費信心",
+          "actual": "102.4",
+          "forecast": "92.5",
+          "prev": "91.9"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_personal_spending_mom-2026-11-25",
+      "family": "usd_personal_spending_mom",
+      "date": "2026-11-25",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Personal Spending MoM",
+      "actual": "Personal Spending MoM 0.2%",
+      "forecast": "0.4%",
+      "prev": "0.6%",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "Personal Spending MoM",
+          "actual": "0.2%",
+          "forecast": "0.4%",
+          "prev": "0.6%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-pce-2026-11-25",
+      "family": "pce",
+      "date": "2026-11-25",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國 PCE 個人消費支出物價",
+      "actual": "核心 PCE 年增 3.3%｜核心 PCE 月增 0.3%",
+      "forecast": "3.2%｜0.3%",
+      "prev": "3.2%｜0.4%",
+      "surprise": {
+        "dir": "above",
+        "tag": "高於預期・偏鷹",
+        "tone": "hawkish"
+      },
+      "metrics": [
+        {
+          "label": "核心 PCE 年增",
+          "actual": "3.3%",
+          "forecast": "3.2%",
+          "prev": "3.2%"
+        },
+        {
+          "label": "核心 PCE 月增",
+          "actual": "0.3%",
+          "forecast": "0.3%",
+          "prev": "0.4%"
+        },
+        {
+          "label": "整體 PCE 年增",
+          "actual": "3.9%",
+          "forecast": "3.8%",
+          "prev": "3.7%"
+        },
+        {
+          "label": "整體 PCE 月增",
+          "actual": "0.3%",
+          "forecast": "0.3%",
+          "prev": "0.5%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_personal_income_mom-2026-11-25",
+      "family": "usd_personal_income_mom",
+      "date": "2026-11-25",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Personal Income MoM",
+      "actual": "Personal Income MoM 0.8%",
+      "forecast": "0.4%",
+      "prev": "0.3%",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "Personal Income MoM",
+          "actual": "0.8%",
+          "forecast": "0.4%",
+          "prev": "0.3%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-gdp-2026-11-25",
+      "family": "gdp",
+      "date": "2026-11-25",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國 GDP 季增年率",
+      "actual": "實質 GDP 季增年率 4.3%｜GDP 物價平減指數 1.8%",
+      "forecast": "3.5%｜2.3%",
+      "prev": "1.5%｜6.4%",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "實質 GDP 季增年率",
+          "actual": "4.3%",
+          "forecast": "3.5%",
+          "prev": "1.5%"
+        },
+        {
+          "label": "GDP 物價平減指數",
+          "actual": "1.8%",
+          "forecast": "2.3%",
+          "prev": "6.4%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-durable-2026-11-25",
+      "family": "durable",
+      "date": "2026-11-25",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國耐用品訂單月增",
+      "actual": "耐用品訂單月增 0.2%",
+      "forecast": "0.6%",
+      "prev": "1.8%",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "耐用品訂單月增",
+          "actual": "0.2%",
+          "forecast": "0.6%",
+          "prev": "1.8%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2026-11-25",
+      "family": "claims",
+      "date": "2026-11-25",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "初領失業金人數 191K｜續領失業金人數 1686K",
+      "forecast": "200K｜1721K",
+      "prev": "202K｜1792K",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・就業偏緊",
+        "tone": "hawkish"
+      },
+      "metrics": [
+        {
+          "label": "初領失業金人數",
+          "actual": "191K",
+          "forecast": "200K",
+          "prev": "202K"
+        },
+        {
+          "label": "續領失業金人數",
+          "actual": "1686K",
+          "forecast": "1721K",
+          "prev": "1792K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-ism_mfg-2026-12-01",
+      "family": "ism_mfg",
+      "date": "2026-12-01",
+      "time": "23:00",
+      "importance": "極重要",
+      "title": "美國 ISM 製造業 PMI",
+      "actual": "ISM 製造業 PMI 55.4",
+      "forecast": "55",
+      "prev": "55.5",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "ISM 製造業 PMI",
+          "actual": "55.4",
+          "forecast": "55",
+          "prev": "55.5"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-jolts-2026-12-01",
+      "family": "jolts",
+      "date": "2026-12-01",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國 JOLTS 職位空缺數",
+      "actual": "JOLTS 職位空缺 7.74M",
+      "forecast": "7.45M",
+      "prev": "7.53M",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "JOLTS 職位空缺",
+          "actual": "7.74M",
+          "forecast": "7.45M",
+          "prev": "7.53M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-adp-2026-12-02",
+      "family": "adp",
+      "date": "2026-12-02",
+      "time": "21:15",
+      "importance": "重要",
+      "title": "美國 ADP 小非農就業",
+      "actual": "ADP 就業變動 76K",
+      "forecast": "80K",
+      "prev": "67K",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "ADP 就業變動",
+          "actual": "76K",
+          "forecast": "80K",
+          "prev": "67K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2026-12-03",
+      "family": "claims",
+      "date": "2026-12-03",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "初領失業金人數 181K｜續領失業金人數 1712K",
+      "forecast": "195K｜1720K",
+      "prev": "191K｜1686K",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・就業偏緊",
+        "tone": "hawkish"
+      },
+      "metrics": [
+        {
+          "label": "初領失業金人數",
+          "actual": "181K",
+          "forecast": "195K",
+          "prev": "191K"
+        },
+        {
+          "label": "續領失業金人數",
+          "actual": "1712K",
+          "forecast": "1720K",
+          "prev": "1686K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-sp_pmi-2026-12-03",
+      "family": "sp_pmi",
+      "date": "2026-12-03",
+      "time": "22:45",
+      "importance": "重要",
+      "title": "美國 S&P Global PMI",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-ism_svc-2026-12-03",
+      "family": "ism_svc",
+      "date": "2026-12-03",
+      "time": "23:00",
+      "importance": "極重要",
+      "title": "美國 ISM 服務業 PMI",
+      "actual": "ISM 服務業 PMI 55.8",
+      "forecast": "54.5",
+      "prev": "54.5",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "ISM 服務業 PMI",
+          "actual": "55.8",
+          "forecast": "54.5",
+          "prev": "54.5"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-nfp-2026-12-04",
+      "family": "nfp",
+      "date": "2026-12-04",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國非農就業報告＆失業率",
+      "actual": "非農新增就業 -6K｜失業率 4%",
+      "forecast": "90K｜4.1%",
+      "prev": "144K｜4.1%",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "非農新增就業",
+          "actual": "-6K",
+          "forecast": "90K",
+          "prev": "144K"
+        },
+        {
+          "label": "失業率",
+          "actual": "4%",
+          "forecast": "4.1%",
+          "prev": "4.1%"
+        },
+        {
+          "label": "平均時薪月增",
+          "actual": "0.2%",
+          "forecast": "0.3%",
+          "prev": "0.4%"
+        },
+        {
+          "label": "平均時薪年增",
+          "actual": "3%",
+          "forecast": "3%",
+          "prev": "3.2%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-umich-2026-12-04",
+      "family": "umich",
+      "date": "2026-12-04",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國密大消費者信心指數",
+      "actual": "密大消費信心 55.7",
+      "forecast": "53",
+      "prev": "51",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "密大消費信心",
+          "actual": "55.7",
+          "forecast": "53",
+          "prev": "51"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-adp-2026-12-08",
+      "family": "adp",
+      "date": "2026-12-08",
+      "time": "20:15",
+      "importance": "重要",
+      "title": "美國 ADP 小非農就業",
+      "actual": "ADP 就業變動 16500",
+      "forecast": "",
+      "prev": "21000",
+      "metrics": [
+        {
+          "label": "ADP 就業變動",
+          "actual": "16500",
+          "forecast": "",
+          "prev": "21000"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_existing_home_sales-2026-12-09",
+      "family": "usd_existing_home_sales",
+      "date": "2026-12-09",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國 Existing Home Sales",
+      "actual": "Existing Home Sales 3.49M",
+      "forecast": "3.65M",
+      "prev": "3.72M",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "Existing Home Sales",
+          "actual": "3.49M",
+          "forecast": "3.65M",
+          "prev": "3.72M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_interest_rate-2026-12-10",
+      "family": "usd_interest_rate",
+      "date": "2026-12-10",
+      "time": "03:00",
+      "importance": "重要",
+      "title": "美國 Interest Rate",
+      "actual": "Interest Rate 4.25%",
+      "forecast": "4.25%",
+      "prev": "4%",
+      "surprise": {
+        "dir": "inline",
+        "tag": "符合預期",
+        "tone": "neutral"
+      },
+      "metrics": [
+        {
+          "label": "Interest Rate",
+          "actual": "4.25%",
+          "forecast": "4.25%",
+          "prev": "4%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-cpi-2026-12-10",
+      "family": "cpi",
+      "date": "2026-12-10",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國 CPI 消費者物價指數",
+      "actual": "整體 CPI 年增 3.7%｜整體 CPI 月增 -0.1%",
+      "forecast": "3.7%｜-0.1%",
+      "prev": "3.7%｜0.4%",
+      "surprise": {
+        "dir": "inline",
+        "tag": "符合預期",
+        "tone": "neutral"
+      },
+      "metrics": [
+        {
+          "label": "整體 CPI 年增",
+          "actual": "3.7%",
+          "forecast": "3.7%",
+          "prev": "3.7%"
+        },
+        {
+          "label": "整體 CPI 月增",
+          "actual": "-0.1%",
+          "forecast": "-0.1%",
+          "prev": "0.4%"
+        },
+        {
+          "label": "核心 CPI 年增",
+          "actual": "2.9%",
+          "forecast": "2.9%",
+          "prev": "2.6%"
+        },
+        {
+          "label": "核心 CPI 月增",
+          "actual": "0.2%",
+          "forecast": "0.2%",
+          "prev": "0.3%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2026-12-10",
+      "family": "claims",
+      "date": "2026-12-10",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "初領失業金人數 195K｜續領失業金人數 1653K",
+      "forecast": "191K｜1715K",
+      "prev": "181K｜1712K",
+      "surprise": {
+        "dir": "above",
+        "tag": "高於預期・勞動轉弱",
+        "tone": "dovish"
+      },
+      "metrics": [
+        {
+          "label": "初領失業金人數",
+          "actual": "195K",
+          "forecast": "191K",
+          "prev": "181K"
+        },
+        {
+          "label": "續領失業金人數",
+          "actual": "1653K",
+          "forecast": "1715K",
+          "prev": "1712K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-adp-2026-12-15",
+      "family": "adp",
+      "date": "2026-12-15",
+      "time": "21:15",
+      "importance": "重要",
+      "title": "美國 ADP 小非農就業",
+      "actual": "ADP 就業變動 2750",
+      "forecast": "",
+      "prev": "12000",
+      "metrics": [
+        {
+          "label": "ADP 就業變動",
+          "actual": "2750",
+          "forecast": "",
+          "prev": "12000"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-ppi-2026-12-15",
+      "family": "ppi",
+      "date": "2026-12-15",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國 PPI 生產者物價指數",
+      "actual": "整體 PPI 年增 5.7%｜整體 PPI 月增 -0.1%",
+      "forecast": "5.9%｜-0.2%",
+      "prev": "6.3%｜0.1%",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・偏鴿利多",
+        "tone": "dovish"
+      },
+      "metrics": [
+        {
+          "label": "整體 PPI 年增",
+          "actual": "5.7%",
+          "forecast": "5.9%",
+          "prev": "6.3%"
+        },
+        {
+          "label": "整體 PPI 月增",
+          "actual": "-0.1%",
+          "forecast": "-0.2%",
+          "prev": "0.1%"
+        },
+        {
+          "label": "核心 PPI 年增",
+          "actual": "4.9%",
+          "forecast": "5.1%",
+          "prev": "4.7%"
+        },
+        {
+          "label": "核心 PPI 月增",
+          "actual": "0.4%",
+          "forecast": "0.2%",
+          "prev": "0%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-retail-2026-12-16",
+      "family": "retail",
+      "date": "2026-12-16",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國零售銷售數據",
+      "actual": "整體零售銷售月增 0%｜核心零售銷售月增 0%",
+      "forecast": "0%｜-0.1%",
+      "prev": "0.3%｜0.6%",
+      "surprise": {
+        "dir": "inline",
+        "tag": "符合預期",
+        "tone": "neutral"
+      },
+      "metrics": [
+        {
+          "label": "整體零售銷售月增",
+          "actual": "0%",
+          "forecast": "0%",
+          "prev": "0.3%"
+        },
+        {
+          "label": "核心零售銷售月增",
+          "actual": "0%",
+          "forecast": "-0.1%",
+          "prev": "0.6%"
+        },
+        {
+          "label": "控制組零售月增",
+          "actual": "0.7%",
+          "forecast": "0.4%",
+          "prev": "0.4%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-sp_pmi-2026-12-16",
+      "family": "sp_pmi",
+      "date": "2026-12-16",
+      "time": "22:45",
+      "importance": "重要",
+      "title": "美國 S&P Global PMI",
+      "actual": "",
+      "forecast": "54｜54.4",
+      "prev": "",
+      "metrics": [
+        {
+          "label": "製造業 PMI",
+          "actual": "",
+          "forecast": "54",
+          "prev": ""
+        },
+        {
+          "label": "服務業 PMI",
+          "actual": "",
+          "forecast": "54.4",
+          "prev": ""
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_housing_starts-2026-12-17",
+      "family": "usd_housing_starts",
+      "date": "2026-12-17",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Housing Starts",
+      "actual": "Housing Starts 1.19M",
+      "forecast": "1.25M",
+      "prev": "1.28M",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "Housing Starts",
+          "actual": "1.19M",
+          "forecast": "1.25M",
+          "prev": "1.28M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_building_permits_prel-2026-12-17",
+      "family": "usd_building_permits_prel",
+      "date": "2026-12-17",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Building Permits Prel",
+      "actual": "Building Permits Prel 1.19M",
+      "forecast": "1.31M",
+      "prev": "1.29M",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "Building Permits Prel",
+          "actual": "1.19M",
+          "forecast": "1.31M",
+          "prev": "1.29M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2026-12-17",
+      "family": "claims",
+      "date": "2026-12-17",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "初領失業金人數 180K｜續領失業金人數 1665K",
+      "forecast": "195K｜1690K",
+      "prev": "195K｜1653K",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・就業偏緊",
+        "tone": "hawkish"
+      },
+      "metrics": [
+        {
+          "label": "初領失業金人數",
+          "actual": "180K",
+          "forecast": "195K",
+          "prev": "195K"
+        },
+        {
+          "label": "續領失業金人數",
+          "actual": "1665K",
+          "forecast": "1690K",
+          "prev": "1653K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-umich-2026-12-18",
+      "family": "umich",
+      "date": "2026-12-18",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國密大消費者信心指數",
+      "actual": "密大消費信心 56.4",
+      "forecast": "55.7",
+      "prev": "51.5",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "密大消費信心",
+          "actual": "56.4",
+          "forecast": "55.7",
+          "prev": "51.5"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-adp-2026-12-22",
+      "family": "adp",
+      "date": "2026-12-22",
+      "time": "21:15",
+      "importance": "重要",
+      "title": "美國 ADP 小非農就業",
+      "actual": "ADP 就業變動 4750",
+      "forecast": "",
+      "prev": "2750",
+      "metrics": [
+        {
+          "label": "ADP 就業變動",
+          "actual": "4750",
+          "forecast": "",
+          "prev": "2750"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-cb_conf-2026-12-22",
+      "family": "cb_conf",
+      "date": "2026-12-22",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國 CB 諮商會消費信心",
+      "actual": "CB 消費信心 92.2",
+      "forecast": "102",
+      "prev": "102.4",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "CB 消費信心",
+          "actual": "92.2",
+          "forecast": "102",
+          "prev": "102.4"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_personal_spending_mom-2026-12-23",
+      "family": "usd_personal_spending_mom",
+      "date": "2026-12-23",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Personal Spending MoM",
+      "actual": "Personal Spending MoM 0.4%",
+      "forecast": "0.3%",
+      "prev": "0.2%",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "Personal Spending MoM",
+          "actual": "0.4%",
+          "forecast": "0.3%",
+          "prev": "0.2%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-pce-2026-12-23",
+      "family": "pce",
+      "date": "2026-12-23",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國 PCE 個人消費支出物價",
+      "actual": "核心 PCE 年增 3.4%｜核心 PCE 月增 0.2%",
+      "forecast": "3.4%｜0.2%",
+      "prev": "3.3%｜0.3%",
+      "surprise": {
+        "dir": "inline",
+        "tag": "符合預期",
+        "tone": "neutral"
+      },
+      "metrics": [
+        {
+          "label": "核心 PCE 年增",
+          "actual": "3.4%",
+          "forecast": "3.4%",
+          "prev": "3.3%"
+        },
+        {
+          "label": "核心 PCE 月增",
+          "actual": "0.2%",
+          "forecast": "0.2%",
+          "prev": "0.3%"
+        },
+        {
+          "label": "整體 PCE 年增",
+          "actual": "3.8%",
+          "forecast": "3.7%",
+          "prev": "3.9%"
+        },
+        {
+          "label": "整體 PCE 月增",
+          "actual": "0.1%",
+          "forecast": "0.1%",
+          "prev": "0.3%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_personal_income_mom-2026-12-23",
+      "family": "usd_personal_income_mom",
+      "date": "2026-12-23",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Personal Income MoM",
+      "actual": "Personal Income MoM 0.3%",
+      "forecast": "0.3%",
+      "prev": "0.8%",
+      "surprise": {
+        "dir": "inline",
+        "tag": "符合預期",
+        "tone": "neutral"
+      },
+      "metrics": [
+        {
+          "label": "Personal Income MoM",
+          "actual": "0.3%",
+          "forecast": "0.3%",
+          "prev": "0.8%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-gdp-2026-12-23",
+      "family": "gdp",
+      "date": "2026-12-23",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國 GDP 季增年率",
+      "actual": "實質 GDP 季增年率 4.3%｜GDP 物價平減指數 2%",
+      "forecast": "4.3%｜1.9%",
+      "prev": "2.2%｜6.1%",
+      "surprise": {
+        "dir": "inline",
+        "tag": "符合預期",
+        "tone": "neutral"
+      },
+      "metrics": [
+        {
+          "label": "實質 GDP 季增年率",
+          "actual": "4.3%",
+          "forecast": "4.3%",
+          "prev": "2.2%"
+        },
+        {
+          "label": "GDP 物價平減指數",
+          "actual": "2%",
+          "forecast": "1.9%",
+          "prev": "6.1%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-durable-2026-12-23",
+      "family": "durable",
+      "date": "2026-12-23",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國耐用品訂單月增",
+      "actual": "耐用品訂單月增 -1.6%",
+      "forecast": "-0.6%",
+      "prev": "0.2%",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "耐用品訂單月增",
+          "actual": "-1.6%",
+          "forecast": "-0.6%",
+          "prev": "0.2%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2026-12-23",
+      "family": "claims",
+      "date": "2026-12-23",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "初領失業金人數 182K｜續領失業金人數 1638K",
+      "forecast": "190K｜1680K",
+      "prev": "180K｜1665K",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・就業偏緊",
+        "tone": "hawkish"
+      },
+      "metrics": [
+        {
+          "label": "初領失業金人數",
+          "actual": "182K",
+          "forecast": "190K",
+          "prev": "180K"
+        },
+        {
+          "label": "續領失業金人數",
+          "actual": "1638K",
+          "forecast": "1680K",
+          "prev": "1665K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-fomc_min-2026-12-31",
+      "family": "fomc_min",
+      "date": "2026-12-31",
+      "time": "03:00",
+      "importance": "重要",
+      "title": "聯準會 FOMC 會議紀要",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "ForexFactory",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2026-12-31",
+      "family": "claims",
+      "date": "2026-12-31",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "初領失業金人數 188K｜續領失業金人數 1637K",
+      "forecast": "190K｜1679K",
+      "prev": "182K｜1638K",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・就業偏緊",
+        "tone": "hawkish"
+      },
+      "metrics": [
+        {
+          "label": "初領失業金人數",
+          "actual": "188K",
+          "forecast": "190K",
+          "prev": "182K"
+        },
+        {
+          "label": "續領失業金人數",
+          "actual": "1637K",
+          "forecast": "1679K",
+          "prev": "1638K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-jolts-2027-01-05",
+      "family": "jolts",
+      "date": "2027-01-05",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國 JOLTS 職位空缺數",
+      "actual": "",
+      "forecast": "7.74M",
+      "prev": "7.74M",
+      "metrics": [
+        {
+          "label": "JOLTS 職位空缺",
+          "actual": "",
+          "forecast": "7.74M",
+          "prev": "7.74M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-ism_mfg-2027-01-05",
+      "family": "ism_mfg",
+      "date": "2027-01-05",
+      "time": "23:00",
+      "importance": "極重要",
+      "title": "美國 ISM 製造業 PMI",
+      "actual": "",
+      "forecast": "55",
+      "prev": "55.4",
+      "metrics": [
+        {
+          "label": "ISM 製造業 PMI",
+          "actual": "",
+          "forecast": "55",
+          "prev": "55.4"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-adp-2027-01-06",
+      "family": "adp",
+      "date": "2027-01-06",
+      "time": "21:15",
+      "importance": "重要",
+      "title": "美國 ADP 小非農就業",
+      "actual": "",
+      "forecast": "43K",
+      "prev": "76K",
+      "metrics": [
+        {
+          "label": "ADP 就業變動",
+          "actual": "",
+          "forecast": "43K",
+          "prev": "76K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-sp_pmi-2027-01-06",
+      "family": "sp_pmi",
+      "date": "2027-01-06",
+      "time": "22:45",
+      "importance": "重要",
+      "title": "美國 S&P Global PMI",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2027-01-07",
+      "family": "claims",
+      "date": "2027-01-07",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "",
+      "forecast": "",
+      "prev": "188K｜1637K",
+      "metrics": [
+        {
+          "label": "初領失業金人數",
+          "actual": "",
+          "forecast": "",
+          "prev": "188K"
+        },
+        {
+          "label": "續領失業金人數",
+          "actual": "",
+          "forecast": "",
+          "prev": "1637K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-ism_svc-2027-01-07",
+      "family": "ism_svc",
+      "date": "2027-01-07",
+      "time": "23:00",
+      "importance": "極重要",
+      "title": "美國 ISM 服務業 PMI",
+      "actual": "",
+      "forecast": "55",
+      "prev": "55.8",
+      "metrics": [
+        {
+          "label": "ISM 服務業 PMI",
+          "actual": "",
+          "forecast": "55",
+          "prev": "55.8"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-nfp-2027-01-08",
+      "family": "nfp",
+      "date": "2027-01-08",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國非農就業報告＆失業率",
+      "actual": "",
+      "forecast": "67K｜4.1%",
+      "prev": "-6K｜4%",
+      "metrics": [
+        {
+          "label": "非農新增就業",
+          "actual": "",
+          "forecast": "67K",
+          "prev": "-6K"
+        },
+        {
+          "label": "失業率",
+          "actual": "",
+          "forecast": "4.1%",
+          "prev": "4%"
+        },
+        {
+          "label": "平均時薪月增",
+          "actual": "",
+          "forecast": "0.3%",
+          "prev": "0.2%"
+        },
+        {
+          "label": "平均時薪年增",
+          "actual": "",
+          "forecast": "3.2%",
+          "prev": "3%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-umich-2027-01-08",
+      "family": "umich",
+      "date": "2027-01-08",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國密大消費者信心指數",
+      "actual": "",
+      "forecast": "55",
+      "prev": "55.7",
+      "metrics": [
+        {
+          "label": "密大消費信心",
+          "actual": "",
+          "forecast": "55",
+          "prev": "55.7"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-adp-2027-01-12",
+      "family": "adp",
+      "date": "2027-01-12",
+      "time": "21:15",
+      "importance": "重要",
+      "title": "美國 ADP 小非農就業",
+      "actual": "",
+      "forecast": "",
+      "prev": "4750",
+      "metrics": [
+        {
+          "label": "ADP 就業變動",
+          "actual": "",
+          "forecast": "",
+          "prev": "4750"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_existing_home_sales-2027-01-12",
+      "family": "usd_existing_home_sales",
+      "date": "2027-01-12",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國 Existing Home Sales",
+      "actual": "",
+      "forecast": "",
+      "prev": "3.49M",
+      "metrics": [
+        {
+          "label": "Existing Home Sales",
+          "actual": "",
+          "forecast": "",
+          "prev": "3.49M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-cpi-2027-01-13",
+      "family": "cpi",
+      "date": "2027-01-13",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國 CPI 消費者物價指數",
+      "actual": "",
+      "forecast": "",
+      "prev": "3.7%｜-0.1%",
+      "metrics": [
+        {
+          "label": "整體 CPI 年增",
+          "actual": "",
+          "forecast": "",
+          "prev": "3.7%"
+        },
+        {
+          "label": "整體 CPI 月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "-0.1%"
+        },
+        {
+          "label": "核心 CPI 年增",
+          "actual": "",
+          "forecast": "",
+          "prev": "2.9%"
+        },
+        {
+          "label": "核心 CPI 月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.2%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2027-01-14",
+      "family": "claims",
+      "date": "2027-01-14",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-ppi-2027-01-14",
+      "family": "ppi",
+      "date": "2027-01-14",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國 PPI 生產者物價指數",
+      "actual": "",
+      "forecast": "",
+      "prev": "5.7%｜-0.1%",
+      "metrics": [
+        {
+          "label": "整體 PPI 年增",
+          "actual": "",
+          "forecast": "",
+          "prev": "5.7%"
+        },
+        {
+          "label": "整體 PPI 月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "-0.1%"
+        },
+        {
+          "label": "核心 PPI 年增",
+          "actual": "",
+          "forecast": "",
+          "prev": "4.9%"
+        },
+        {
+          "label": "核心 PPI 月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.4%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-retail-2027-01-15",
+      "family": "retail",
+      "date": "2027-01-15",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國零售銷售數據",
+      "actual": "",
+      "forecast": "",
+      "prev": "0%｜0%",
+      "metrics": [
+        {
+          "label": "整體零售銷售月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "0%"
+        },
+        {
+          "label": "核心零售銷售月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "0%"
+        },
+        {
+          "label": "控制組零售月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.7%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-adp-2027-01-19",
+      "family": "adp",
+      "date": "2027-01-19",
+      "time": "21:15",
+      "importance": "重要",
+      "title": "美國 ADP 小非農就業",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_housing_starts-2027-01-20",
+      "family": "usd_housing_starts",
+      "date": "2027-01-20",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Housing Starts",
+      "actual": "",
+      "forecast": "",
+      "prev": "1.19M",
+      "metrics": [
+        {
+          "label": "Housing Starts",
+          "actual": "",
+          "forecast": "",
+          "prev": "1.19M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_building_permits_prel-2027-01-20",
+      "family": "usd_building_permits_prel",
+      "date": "2027-01-20",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Building Permits Prel",
+      "actual": "",
+      "forecast": "",
+      "prev": "1.19M",
+      "metrics": [
+        {
+          "label": "Building Permits Prel",
+          "actual": "",
+          "forecast": "",
+          "prev": "1.19M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2027-01-21",
+      "family": "claims",
+      "date": "2027-01-21",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-sp_pmi-2027-01-22",
+      "family": "sp_pmi",
+      "date": "2027-01-22",
+      "time": "22:45",
+      "importance": "重要",
+      "title": "美國 S&P Global PMI",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-umich-2027-01-22",
+      "family": "umich",
+      "date": "2027-01-22",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國密大消費者信心指數",
+      "actual": "",
+      "forecast": "",
+      "prev": "56.4",
+      "metrics": [
+        {
+          "label": "密大消費信心",
+          "actual": "",
+          "forecast": "",
+          "prev": "56.4"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-adp-2027-01-26",
+      "family": "adp",
+      "date": "2027-01-26",
+      "time": "21:15",
+      "importance": "重要",
+      "title": "美國 ADP 小非農就業",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-cb_conf-2027-01-26",
+      "family": "cb_conf",
+      "date": "2027-01-26",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國 CB 諮商會消費信心",
+      "actual": "",
+      "forecast": "",
+      "prev": "92.2",
+      "metrics": [
+        {
+          "label": "CB 消費信心",
+          "actual": "",
+          "forecast": "",
+          "prev": "92.2"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-durable-2027-01-27",
+      "family": "durable",
+      "date": "2027-01-27",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國耐用品訂單月增",
+      "actual": "",
+      "forecast": "",
+      "prev": "-1.6%",
+      "metrics": [
+        {
+          "label": "耐用品訂單月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "-1.6%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_interest_rate-2027-01-28",
+      "family": "usd_interest_rate",
+      "date": "2027-01-28",
+      "time": "03:00",
+      "importance": "重要",
+      "title": "美國 Interest Rate",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_personal_income_mom-2027-01-28",
+      "family": "usd_personal_income_mom",
+      "date": "2027-01-28",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Personal Income MoM",
+      "actual": "",
+      "forecast": "",
+      "prev": "0.3%",
+      "metrics": [
+        {
+          "label": "Personal Income MoM",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.3%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-usd_personal_spending_mom-2027-01-28",
+      "family": "usd_personal_spending_mom",
+      "date": "2027-01-28",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國 Personal Spending MoM",
+      "actual": "",
+      "forecast": "",
+      "prev": "0.4%",
+      "metrics": [
+        {
+          "label": "Personal Spending MoM",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.4%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-pce-2027-01-28",
+      "family": "pce",
+      "date": "2027-01-28",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國 PCE 個人消費支出物價",
+      "actual": "",
+      "forecast": "",
+      "prev": "3.4%｜0.2%",
+      "metrics": [
+        {
+          "label": "核心 PCE 年增",
+          "actual": "",
+          "forecast": "",
+          "prev": "3.4%"
+        },
+        {
+          "label": "核心 PCE 月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.2%"
+        },
+        {
+          "label": "整體 PCE 年增",
+          "actual": "",
+          "forecast": "",
+          "prev": "3.8%"
+        },
+        {
+          "label": "整體 PCE 月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.1%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-claims-2027-01-28",
+      "family": "claims",
+      "date": "2027-01-28",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國初領失業金人數",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-gdp-2027-01-28",
+      "family": "gdp",
+      "date": "2027-01-28",
+      "time": "21:30",
+      "importance": "極重要",
+      "title": "美國 GDP 季增年率",
+      "actual": "",
+      "forecast": "",
+      "prev": "3.4%｜2.2%",
+      "metrics": [
+        {
+          "label": "實質 GDP 季增年率",
+          "actual": "",
+          "forecast": "",
+          "prev": "3.4%"
+        },
+        {
+          "label": "GDP 物價平減指數",
+          "actual": "",
+          "forecast": "",
+          "prev": "2.2%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-sp_pmi-2027-02-01",
+      "family": "sp_pmi",
+      "date": "2027-02-01",
+      "time": "22:45",
+      "importance": "重要",
+      "title": "美國 S&P Global PMI",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-ism_mfg-2027-02-01",
+      "family": "ism_mfg",
+      "date": "2027-02-01",
+      "time": "23:00",
+      "importance": "極重要",
+      "title": "美國 ISM 製造業 PMI",
+      "actual": "",
+      "forecast": "",
+      "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    }
+  ]
+}

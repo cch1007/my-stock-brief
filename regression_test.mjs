@@ -140,6 +140,7 @@ let failBinance = false;
 let failTaifex = false;
 let failCnbc = false;
 let activeLastClosedTs = 0;
+let pos2DtPhase = "buy";
 
 Date.now = () => fakeNow;
 globalThis.fetch = async (url, opts) => {
@@ -283,6 +284,43 @@ globalThis.fetch = async (url, opts) => {
   }
   if (u.includes("query1.finance.yahoo.com/v8/finance/chart/")) {
     const sym = decodeURIComponent((u.match(/\/chart\/([^?]+)/) || [])[1] || "");
+    if (u.includes("interval=5m")) {
+      const ts = [], op = [], hi = [], lo = [], cl = [], vol = [];
+      // Previous trading day 2026-12-15 (12 bars around 24.00)
+      const prevStart = Math.floor(Date.UTC(2026, 11, 15, 4, 0, 0) / 1000);
+      for (let i = 0; i < 12; i++) {
+        ts.push(prevStart + i * 300);
+        op.push(23.98); hi.push(24.05); lo.push(23.94); cl.push(24.00); vol.push(1000);
+      }
+      // Trading day 2026-12-16 TW 09:00 = 01:00 UTC
+      const dayStart = Math.floor(Date.UTC(2026, 11, 16, 1, 0, 0) / 1000);
+      const seq = [
+        [24.00, 24.12, 23.96, 24.06, 1000], // 09:00 ORB
+        [24.06, 24.15, 24.00, 24.10, 1000], // 09:05 ORB
+        [24.10, 24.14, 24.02, 24.08, 1000], // 09:10 ORB -> orbHigh=24.15, orbLow=23.96
+        [24.08, 24.16, 24.06, 24.14, 1000],
+        [24.14, 24.22, 24.12, 24.20, 1000],
+        [24.20, 24.26, 24.16, 24.24, 1000],
+        [24.24, 24.28, 24.20, 24.25, 1000],
+        [24.25, 24.27, 24.18, 24.20, 900],  // brief dip
+        [24.20, 24.23, 24.15, 24.18, 900],  // brief dip -> primes KD
+        [24.20, 24.48, 24.19, 24.46, 2400], // 09:45 strong breakout above ORB & VWAP
+      ];
+      if (pos2DtPhase === "tp_exit") {
+        seq.push(
+          [24.46, 24.78, 24.45, 24.75, 2000],
+          [24.75, 24.98, 24.72, 24.95, 2200], // +2.0% peak
+          [24.95, 24.96, 24.74, 24.76, 1900]  // -0.88% pullback from peak -> triggers SELL_TRAIL!
+        );
+      }
+      for (let i = 0; i < seq.length; i++) {
+        ts.push(dayStart + i * 300);
+        op.push(seq[i][0]); hi.push(seq[i][1]); lo.push(seq[i][2]); cl.push(seq[i][3]); vol.push(seq[i][4]);
+      }
+      return new Response(JSON.stringify({
+        chart: { result: [{ meta: { previousClose: 24.00 }, timestamp: ts, indicators: { quote: [{ open: op, high: hi, low: lo, close: cl, volume: vol }] } }] }
+      }), { status: 200 });
+    }
     if (u.includes("interval=60m")) {
       if (sym === "00631L.TW") {
         // 26 consecutive falling bars -> live K drops below 5 (< 10)
@@ -994,6 +1032,81 @@ await runTest("17. 重要經濟數據 v5.02（TradingView PCE/GDP/ADP/時薪公�
   assert.ok(indexSrc.includes("data-tt-giant") && indexSrc.includes("data-tt-sec") && indexSrc.includes("data-tt-val"), "index.html 須含 15 巨頭快選、10 大次產業展開抽屜與一鍵估值連動");
 });
 
+
+// =========================================================================
+// CHECK 18: 正2 高勝率當沖戰法 v5.03＋逐檔即時 Telegram 買賣通知＋趨勢＆估值獨立分頁 v19.20
+// =========================================================================
+await runTest("18. 正2 高勝率當沖引擎、逐檔即時TG買賣推播與趨勢＆估值獨立分頁 (v19.20 / v5.03)", async () => {
+  // 1) 前端結構檢查：科技供應鏈與三維共振獨立分頁 (macro)，正2當沖戰情室在正2專區 (strategy) 且預設不勾選任何通知
+  assert.ok(indexSrc.includes('id="sec-tech-trends" data-ws-group="macro"'), "科技業產業趨勢須移至獨立分頁 data-ws-group=macro");
+  assert.ok(indexSrc.includes('id="sec-index-valuation" data-ws-group="macro"'), "三維共振估值須移至獨立分頁 data-ws-group=macro");
+  assert.ok(indexSrc.includes('data-ws-tab="macro"') && indexSrc.includes("趨勢＆估值"), "頂部與底部導覽列須新增獨立「趨勢＆估值」分頁");
+  assert.ok(indexSrc.includes('id="sec-pos2-daytrade" data-ws-group="strategy"'), "正2高勝率當沖戰情室須位於正2專區 (strategy)");
+  for (const id of ["pos2-dt-alert-toggle", "pos2-dt-sym-00631L", "pos2-dt-sym-00663L", "pos2-dt-sym-00675L", "pos2-dt-sym-00685L", "alert-pos2-dt-toggle"]) {
+    const m = indexSrc.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`));
+    assert.ok(m, `找不到 #${id}`);
+    assert.ok(!/\bchecked\b/.test(m[0]), `#${id} 預設不得勾選`);
+  }
+
+  // 2) GET ?mode=pos2_daytrade 應回傳 4 檔正2完整指標、評分、防守價位與近5日回測，且 0 耗富果
+  pos2DtPhase = "buy";
+  fakeNow = Date.UTC(2026, 11, 16, 1, 50, 0); // 09:50 TW
+  const calledBefore = calledUrls.length;
+  const rDt = await workerMod.fetch(new Request("https://example.com/?mode=pos2_daytrade&nocache=1"), envBase, ctxBase);
+  const jDt = await rDt.json();
+  assert.equal(jDt.ok, true, "pos2_daytrade 應回傳 ok=true");
+  assert.equal(jDt.items.length, 4, "預設應回傳 4 檔正2 (00631L/00663L/00675L/00685L)");
+  const it00631 = jDt.items.find((x) => x.sym === "00631L");
+  assert.ok(it00631 && it00631.score >= 75 && it00631.signal === "BUY", `00631L 突破盤應判定 BUY (>=75分)，實際=${it00631 && it00631.signal}/${it00631 && it00631.score}`);
+  assert.ok(it00631.vwap > 0 && it00631.orbHigh > 0 && it00631.stopLoss > 0 && it00631.tp1 > it00631.price, "應計算完整 VWAP/ORB/停損/停利價位");
+  assert.ok(!calledUrls.slice(calledBefore).some((u) => u.includes("api.fugle.tw")), "正2當沖掃描須 0 耗富果額度");
+
+  // 3) alert_config / alert_status 逐檔選擇持久化與白名單過濾
+  const kvPos2 = makeKV({
+    v11_alert_cfg: JSON.stringify({
+      telegramToken: "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345",
+      telegramChatId: "12345"
+    })
+  });
+  const envPos2 = { STOCK_KV: kvPos2 };
+  await workerMod.fetch(new Request("https://example.com/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mode: "alert_config",
+      syncKey: "pos2key123",
+      pos2DayTradeAlert: true,
+      pos2DayTradeSyms: ["00631L", "INVALID999", "00631L"]
+    })
+  }), envPos2, ctxBase);
+  const stResp = await workerMod.fetch(new Request("https://example.com/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode: "alert_status", syncKey: "pos2key123" })
+  }), envPos2, ctxBase);
+  const stJ = await stResp.json();
+  assert.equal(stJ.pos2DayTradeAlert, true);
+  assert.deepEqual(stJ.pos2DayTradeSyms, ["00631L"], "pos2DayTradeSyms 應過濾無效代碼並去重");
+
+  // 4) 盤中 scheduled() 應僅對勾選的 00631L 發送買進通知（絕不通知未勾選的 00663L），隨後拉高回落觸發移動停利賣出通知
+  tgMessages = [];
+  pos2DtPhase = "buy";
+  fakeNow = Date.UTC(2026, 11, 16, 1, 50, 0); // 09:50 TW
+  await runScheduled(envPos2);
+  const buyAlerts = tgMessages.filter((m) => m.includes("正2 當沖買進訊號"));
+  assert.equal(buyAlerts.length, 1, "勾選 00631L 達買進條件時應推播 1 則正2當沖買進通知");
+  assert.ok(buyAlerts[0].includes("00631L") && !buyAlerts[0].includes("00663L"), "僅可通知使用者勾選的 00631L，不可包含未勾選的 00663L");
+
+  // 再次同一分鐘巡檢不重複洗版，切到 tp_exit 拉高回落後應觸發賣出通知
+  tgMessages = [];
+  pos2DtPhase = "tp_exit";
+  fakeNow = Date.UTC(2026, 11, 16, 2, 10, 0); // 10:10 TW
+  await runScheduled(envPos2);
+  const sellAlerts = tgMessages.filter((m) => m.includes("正2 當沖賣出訊號"));
+  assert.equal(sellAlerts.length, 1, "持有多單拉高後自高點回落應推播 1 則正2當沖賣出通知");
+  assert.ok(sellAlerts[0].includes("00631L") && sellAlerts[0].includes("移動停利"), "賣出通知須註明 00631L 與移動停利鎖利");
+});
+
 Date.now = origNow;
 globalThis.fetch = origFetch;
-console.log(`\n🎉 回歸測試全數通過（${passed}/17 項）！可安心打包部署。`);
+console.log(`\n🎉 回歸測試全數通過（${passed}/18 項）！可安心打包部署。`);

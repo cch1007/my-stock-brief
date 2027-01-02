@@ -2,11 +2,11 @@
   "ok": true,
   "version": "tech-trends-v2.0",
   "updatedDate": "2027-01-02",
-  "updatedTime": "13:01",
-  "updated": "2027-01-02T13:01:10.070+08:00",
-  "engine": "rule-fallback",
+  "updatedTime": "13:04",
+  "updated": "2027-01-02T13:04:35.220+08:00",
+  "engine": "gemini-flash-lite-latest",
   "trackedGiantsCount": 15,
-  "executiveSummary": "目前科技資金聚焦「機器人與自駕」（動能 87 分），「CoWoS 先進封裝設備」相對偏弱（19 分）；近期 15 家美股科技巨頭焦點呈現 1 利多／1 利空，台積電 ADR 溢價率 +4.31%，軟硬體輪動呈現「軟體補漲 (-8.19%)」。",
+  "executiveSummary": "今日美股科技巨頭聚焦資料中心資本支出、自研晶片與次世代AI處理器需求。台廠供應鏈在AI伺服器、先進封裝及高速網通等環節具備實質連動性，短線應關注高階產能排擠效應與下游毛利率變化。",
   "macro": {
     "soxPrice": 9339.92,
     "soxRet5d": -5,
@@ -1162,34 +1162,33 @@
     {
       "company": "NVDA",
       "companyZh": "輝達 NVIDIA",
-      "speaker": "黃仁勳／NVDA",
-      "headlineZh": "EXCLUSIVE: ‘It’s Been All Nvidia’ — but AI Customers Are Starting to Ask for Alternatives, Cloud CEO Says",
+      "speaker": "Chris Miglino／Axe Compute CEO",
+      "headlineZh": "AI雲端客戶尋求替代方案，AMD等競品逐漸崛起",
       "sentiment": "neutral",
       "sentimentLabel": "🟡 中性觀察",
-      "twImpact": "涉及AI GPU、Blackwell/Rubin 平台、CoWoS 與液冷伺服器最新進展，持續觀察對台股供應鏈後續拉貨節奏",
+      "twImpact": "部分雲端客戶開始探詢非輝達晶片，但整體AI算力需求仍強，台積電先進製程與緯創、廣達等伺服器代工廠分散接單效應浮現。",
       "twStocks": [
         "2330 台積電",
         "2382 廣達",
-        "3231 緯創",
-        "3017 奇鋐"
+        "3231 緯創"
       ],
       "date": "2027-01-01",
       "url": "https://finance.yahoo.com/technology/ai/articles/exclusive-nvidia-ai-customers-starting-190008788.html?.tsrc=rss",
       "source": "Yahoo Finance"
     },
     {
-      "company": "NVDA",
-      "companyZh": "輝達 NVIDIA",
-      "speaker": "黃仁勳／NVDA",
-      "headlineZh": "Opinion: Broadcom, Micron and Nvidia “Should Do Very Well Next Year,” per Bryn Talkington. The Market’s Earnings Growth Lives There",
-      "sentiment": "neutral",
-      "sentimentLabel": "🟡 中性觀察",
-      "twImpact": "涉及AI GPU、Blackwell/Rubin 平台、CoWoS 與液冷伺服器最新進展，持續觀察對台股供應鏈後續拉貨節奏",
+      "company": "AMD",
+      "companyZh": "超微 AMD",
+      "speaker": "Sagar Kumathe／SemiAnalysis",
+      "headlineZh": "AMD Venice處理器備受看好，AI代理推升CPU需求",
+      "sentiment": "bullish",
+      "sentimentLabel": "🔴 明確利多",
+      "twImpact": "AI代理帶動強勁CPU需求，有利於超微概念股如緯創、英業達及散熱健策的拉貨動能與營運表現。",
       "twStocks": [
         "2330 台積電",
-        "2382 廣達",
         "3231 緯創",
-        "3017 奇鋐"
+        "2356 英業達",
+        "3653 健策"
       ],
       "date": "2027-01-01",
       "url": "https://www.tikr.com/blog/opinion-broadcom-micron-and-nvidia-should-do-very-well-next-year-per-bryn-talkington-the-markets-earnings-growth-lives-there?ref=yahoofinance&tlnk=yf-270101-64jr3rxq&.tsrc=rss",
@@ -1198,11 +1197,11 @@
     {
       "company": "MU",
       "companyZh": "美光 Micron",
-      "speaker": "Sanjay Mehrotra／MU",
-      "headlineZh": "“Four Successive Generations” of DRAM Leadership, Says Micron’s CEO. So Why Does SK Hynix Still Lead HBM? - TIKR.com",
-      "sentiment": "neutral",
-      "sentimentLabel": "🟡 中性觀察",
-      "twImpact": "涉及HBM3E / HBM4 高頻寬記憶體供需與 DRAM/NAND 報價最新進展，持續觀察對台股供應鏈後續拉貨節奏",
+      "speaker": "Sanjay Mehrotra／Micron CEO",
+      "headlineZh": "美光宣示美國250億美元投資計畫並看好2027年獲利",
+      "sentiment": "bullish",
+      "sentimentLabel": "🔴 明確利多",
+      "twImpact": "記憶體大廠擴大美國投資並預期獲利翻倍，有助於帶動台灣記憶體與封測供應鏈的市場信心。",
       "twStocks": [
         "2408 南亞科",
         "8299 群聯",
@@ -1214,85 +1213,13 @@
       "source": "TIKR.com"
     },
     {
-      "company": "MU",
-      "companyZh": "美光 Micron",
-      "speaker": "Sanjay Mehrotra／MU",
-      "headlineZh": "Micron’s $250 Billion US Build “Will Create 90,000 Plus Jobs,” Says Its CEO. Washington Has Reason to Protect Its Margins",
-      "sentiment": "bullish",
-      "sentimentLabel": "🔴 明確利多",
-      "twImpact": "強化HBM3E / HBM4 高頻寬記憶體供需與 DRAM/NAND 報價需求能見度，直接支撐台股相關供應鏈訂單動能",
-      "twStocks": [
-        "2408 南亞科",
-        "8299 群聯",
-        "3260 威剛",
-        "3711 日月光投控"
-      ],
-      "date": "2027-01-01",
-      "url": "https://www.tikr.com/blog/microns-250-billion-us-build-will-create-90000-plus-jobs-says-its-ceo-washington-has-reason-to-protect-its-margins?ref=yahoofinance&tlnk=yf-270101-7r5wp9g2&.tsrc=rss",
-      "source": "Yahoo Finance"
-    },
-    {
-      "company": "AAPL",
-      "companyZh": "蘋果 Apple",
-      "speaker": "Tim Cook／AAPL",
-      "headlineZh": "Apple Outpaces S&P 500 by 12 Points Under Ternus, but Margin Pressure Clouds 2027 Outlook - BigGo Finance",
-      "sentiment": "bearish",
-      "sentimentLabel": "🟢 潛在利空",
-      "twImpact": "短線恐壓抑Apple Intelligence 邊緣 AI、iPhone 換機週期與自研晶片市場情緒，須留意台股連動族群拉回風險",
-      "twStocks": [
-        "2330 台積電",
-        "2317 鴻海",
-        "3008 大立光",
-        "2313 華通"
-      ],
-      "date": "2027-01-01",
-      "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE40TWJoY0NJX1JRX2VTSnJmTXBfdmFvWWN3ZUhzcDBmVGlHWHEteEFWUnNtbHEwM2dHUmRaMW9IMmRkTGRrdlNoLWFKOFBwRTFHSkt1SzkyZ3hRZnIwZXJQNnZoVXE0QjlSQzZ0NFpmSTdkcF9meGc?oc=5",
-      "source": "BigGo Finance"
-    },
-    {
-      "company": "ASML",
-      "companyZh": "艾司摩爾 ASML",
-      "speaker": "Christophe Fouquet／ASML",
-      "headlineZh": "Intel’s CEO Admitted Cutting-Edge Chips Are “Increasingly Expensive” Which is Why I Can’t Stop Buying ASML - Yahoo Finance",
-      "sentiment": "neutral",
-      "sentimentLabel": "🟡 中性觀察",
-      "twImpact": "涉及EUV / High-NA 曝光機訂單與半導體設備資本支出最新進展，持續觀察對台股供應鏈後續拉貨節奏",
-      "twStocks": [
-        "2330 台積電",
-        "3680 家登",
-        "3131 弘塑",
-        "6196 帆宣"
-      ],
-      "date": "2027-01-01",
-      "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxOdVd5Q182aUtONXpuQmZubUJSR1BmRlROa0QtRzFHS1R3U282WEFCOThiRWlnYUc2OVFHbUVIRWJqbHhoTkt5Rm81XzlqN2lDdXV4Y3Z6WFJGYWp6Sy1DSkxmUzBJZU02NHpYNjMwekszR2k4eUFjTWlBV1VwRTlvOWxNZ1VOVjNmSXNoSmVaYk5xV1dxYzc5ZVNTQzE?oc=5",
-      "source": "Yahoo Finance"
-    },
-    {
-      "company": "AAPL",
-      "companyZh": "蘋果 Apple",
-      "speaker": "Tim Cook／AAPL",
-      "headlineZh": "Apple CEO opposes court order to help FBI unlock iPhone - Yeni Safak English",
-      "sentiment": "neutral",
-      "sentimentLabel": "🟡 中性觀察",
-      "twImpact": "涉及Apple Intelligence 邊緣 AI、iPhone 換機週期與自研晶片最新進展，持續觀察對台股供應鏈後續拉貨節奏",
-      "twStocks": [
-        "2330 台積電",
-        "2317 鴻海",
-        "3008 大立光",
-        "2313 華通"
-      ],
-      "date": "2027-01-01",
-      "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxQelNnMEpmX1U1dDE3SkpZdU0tVkQ2Q2dZSDdYRDA2bTlpaTIwbGlwaWpJZDRjWndXYTN2REpablI0VEhRbFhXWFVaYTdfMHp2Ym9aNU9QV0YtUEJoemZzaUlybkYwNDR6TDJ0YVBKQnFjdlg3dHdSeVZ1eFhxOVZMcWZVWURpQWNHaENDSTZoZmRzb0xGNTRKXzViVE5nWS11?oc=5",
-      "source": "Yeni Safak English"
-    },
-    {
       "company": "AMZN",
       "companyZh": "亞馬遜 Amazon",
-      "speaker": "Andy Jassy／AMZN",
-      "headlineZh": "Dan Ives Says Data Center Capacity Will Drive Tech’s Biggest Battle in 2027 - Amazon.com (NASDAQ:AMZN) - Benzinga",
-      "sentiment": "neutral",
-      "sentimentLabel": "🟡 中性觀察",
-      "twImpact": "涉及AWS Trainium 自研 ASIC、雲端 AI 伺服器擴產最新進展，持續觀察對台股供應鏈後續拉貨節奏",
+      "speaker": "Dan Ives／Wedbush 分析師",
+      "headlineZh": "資料中心容量將成2027年科技產業最大戰場",
+      "sentiment": "bullish",
+      "sentimentLabel": "🔴 明確利多",
+      "twImpact": "雲端大廠持續擴建資料中心容量，直接挹注AWS自研ASIC與AI伺服器供應鏈的拉貨力道。",
       "twStocks": [
         "6669 緯穎",
         "3661 世芯-KY",
@@ -1300,8 +1227,44 @@
         "2383 台光電"
       ],
       "date": "2027-01-01",
-      "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxOS29WZDdZaFRZRVZhYW1LaVF6bUFqemFUaG9VQUxldkxBcm9HTzlHTW1rTG5qdkdtMnAxQy1GMHMwbFhCWXpVNFRaTWJxVzZmTkI4RG5YNEN2LXJ2TWFVNDNoV1pzZmgtbmpZVHQzQU8tU3plX3dtcFF5QnhoNS1McUNPSHd2LTVRN2hXZVo0RDNrODNPVEVJSmkwUENxUjdO?oc=5",
-      "source": "Benzinga"
+      "url": "https://www.tikr.com/blog/microns-250-billion-us-build-will-create-90000-plus-jobs-says-its-ceo-washington-has-reason-to-protect-its-margins?ref=yahoofinance&tlnk=yf-270101-7r5wp9g2&.tsrc=rss",
+      "source": "Yahoo Finance"
+    },
+    {
+      "company": "ASML",
+      "companyZh": "艾司摩爾 ASML",
+      "speaker": "Intel CEO / Christophe Fouquet",
+      "headlineZh": "先進晶片成本高昂，曝光機設備需求保持強勁",
+      "sentiment": "bullish",
+      "sentimentLabel": "🔴 明確利多",
+      "twImpact": "半導體先進製程維持高資本支出，有助於支撐台積電及相關設備與廠務工程供應鏈。",
+      "twStocks": [
+        "2330 台積電",
+        "3680 家登",
+        "3131 弘塑",
+        "6196 帆宣"
+      ],
+      "date": "2027-01-01",
+      "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE40TWJoY0NJX1JRX2VTSnJmTXBfdmFvWWN3ZUhzcDBmVGlHWHEteEFWUnNtbHEwM2dHUmRaMW9IMmRkTGRrdlNoLWFKOFBwRTFHSkt1SzkyZ3hRZnIwZXJQNnZoVXE0QjlSQzZ0NFpmSTdkcF9meGc?oc=5",
+      "source": "BigGo Finance"
+    },
+    {
+      "company": "MSFT",
+      "companyZh": "微軟 Microsoft",
+      "speaker": "市場分析機構",
+      "headlineZh": "微軟激進資料中心資本支出引發市場資金審視",
+      "sentiment": "neutral",
+      "sentimentLabel": "🟡 中性觀察",
+      "twImpact": "AI基礎建設支出面臨檢視，但伺服器與網通設備實質出貨仍然穩健，連動廣達與緯穎等代工廠。",
+      "twStocks": [
+        "2382 廣達",
+        "6669 緯穎",
+        "2345 智邦",
+        "2308 台達電"
+      ],
+      "date": "2027-01-01",
+      "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxOdVd5Q182aUtONXpuQmZubUJSR1BmRlROa0QtRzFHS1R3U282WEFCOThiRWlnYUc2OVFHbUVIRWJqbHhoTkt5Rm81XzlqN2lDdXV4Y3Z6WFJGYWp6Sy1DSkxmUzBJZU02NHpYNjMwekszR2k4eUFjTWlBV1VwRTlvOWxNZ1VOVjNmSXNoSmVaYk5xV1dxYzc5ZVNTQzE?oc=5",
+      "source": "Yahoo Finance"
     }
   ],
   "twRevenues": [
@@ -1839,23 +1802,22 @@
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 65,
       "linkageSignal": "⚠️ 台超漲留意拉回",
-      "catalyst": null
+      "catalyst": "MSFT 關注",
+      "sentiment": "neutral"
     },
     "2313": {
       "sectorName": "低軌衛星",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 21,
       "linkageSignal": "⚠️ 台超漲留意拉回",
-      "catalyst": "AAPL 利空",
-      "sentiment": "bearish"
+      "catalyst": null
     },
     "2317": {
       "sectorName": "邊緣AI",
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 62,
       "linkageSignal": "⚠️ 台超漲留意拉回",
-      "catalyst": "AAPL 利空",
-      "sentiment": "bearish"
+      "catalyst": null
     },
     "2330": {
       "sectorName": "AI算力",
@@ -1877,8 +1839,15 @@
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 68,
       "linkageSignal": "⚖️ 區間分化",
-      "catalyst": "AMZN 關注",
-      "sentiment": "neutral"
+      "catalyst": "AMZN 利多",
+      "sentiment": "bullish"
+    },
+    "2356": {
+      "sectorName": "AMD",
+      "sectorStatus": "🔴 明確利多",
+      "sectorScore": 60,
+      "catalyst": "AMD 利多",
+      "sentiment": "bullish"
     },
     "2359": {
       "sectorName": "機器人",
@@ -1907,16 +1876,16 @@
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 68,
       "linkageSignal": "⚖️ 區間分化",
-      "catalyst": "AMZN 關注",
-      "sentiment": "neutral"
+      "catalyst": "AMZN 利多",
+      "sentiment": "bullish"
     },
     "2408": {
       "sectorName": "記憶體",
       "sectorStatus": "⚖️ 整理觀望",
       "sectorScore": 44,
       "linkageSignal": "🚀 美強台補漲潛力",
-      "catalyst": "MU 關注",
-      "sentiment": "neutral"
+      "catalyst": "MU 利多",
+      "sentiment": "bullish"
     },
     "2454": {
       "sectorName": "邊緣AI",
@@ -1930,24 +1899,22 @@
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 62,
       "linkageSignal": "⚠️ 台超漲留意拉回",
-      "catalyst": "AAPL 利空",
-      "sentiment": "bearish"
+      "catalyst": null
     },
     "3017": {
       "sectorName": "AI伺服器",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 39,
       "linkageSignal": "❄️ 美台同步轉弱",
-      "catalyst": "NVDA 關注",
-      "sentiment": "neutral"
+      "catalyst": null
     },
     "3131": {
       "sectorName": "封裝設備",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 19,
       "linkageSignal": "❄️ 美台同步轉弱",
-      "catalyst": "ASML 關注",
-      "sentiment": "neutral"
+      "catalyst": "ASML 利多",
+      "sentiment": "bullish"
     },
     "3163": {
       "sectorName": "矽光子CPO",
@@ -1969,8 +1936,8 @@
       "sectorStatus": "⚖️ 整理觀望",
       "sectorScore": 44,
       "linkageSignal": "🚀 美強台補漲潛力",
-      "catalyst": "MU 關注",
-      "sentiment": "neutral"
+      "catalyst": "MU 利多",
+      "sentiment": "bullish"
     },
     "3324": {
       "sectorName": "AI伺服器",
@@ -2007,29 +1974,36 @@
       "linkageSignal": "❄️ 美台同步轉弱",
       "catalyst": null
     },
+    "3653": {
+      "sectorName": "AMD",
+      "sectorStatus": "🔴 明確利多",
+      "sectorScore": 60,
+      "catalyst": "AMD 利多",
+      "sentiment": "bullish"
+    },
     "3661": {
       "sectorName": "AI算力",
       "sectorStatus": "⚖️ 整理觀望",
       "sectorScore": 54,
       "linkageSignal": "⚖️ 區間分化",
-      "catalyst": "AMZN 關注",
-      "sentiment": "neutral"
+      "catalyst": "AMZN 利多",
+      "sentiment": "bullish"
     },
     "3680": {
       "sectorName": "封裝設備",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 19,
       "linkageSignal": "❄️ 美台同步轉弱",
-      "catalyst": "ASML 關注",
-      "sentiment": "neutral"
+      "catalyst": "ASML 利多",
+      "sentiment": "bullish"
     },
     "3711": {
       "sectorName": "AI算力",
       "sectorStatus": "⚖️ 整理觀望",
       "sectorScore": 54,
       "linkageSignal": "⚖️ 區間分化",
-      "catalyst": "MU 關注",
-      "sentiment": "neutral"
+      "catalyst": "MU 利多",
+      "sentiment": "bullish"
     },
     "6187": {
       "sectorName": "封裝設備",
@@ -2040,10 +2014,10 @@
     },
     "6196": {
       "sectorName": "ASML",
-      "sectorStatus": "🟡 中性觀察",
+      "sectorStatus": "🔴 明確利多",
       "sectorScore": 60,
-      "catalyst": "ASML 關注",
-      "sentiment": "neutral"
+      "catalyst": "ASML 利多",
+      "sentiment": "bullish"
     },
     "6285": {
       "sectorName": "低軌衛星",
@@ -2064,16 +2038,16 @@
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 68,
       "linkageSignal": "⚖️ 區間分化",
-      "catalyst": "AMZN 關注",
-      "sentiment": "neutral"
+      "catalyst": "AMZN 利多",
+      "sentiment": "bullish"
     },
     "8299": {
       "sectorName": "記憶體",
       "sectorStatus": "⚖️ 整理觀望",
       "sectorScore": 44,
       "linkageSignal": "🚀 美強台補漲潛力",
-      "catalyst": "MU 關注",
-      "sentiment": "neutral"
+      "catalyst": "MU 利多",
+      "sentiment": "bullish"
     }
   },
   "indexValuation": {

@@ -232,7 +232,7 @@ function matchGiants(text) {
   return matched;
 }
 
-const CLICKBAIT_RE = /\b(3 stocks to buy|2 stocks to buy|billionaire|if you invested \$1,000|better buy|should you buy|motley fool|zacks rank|top dividend|wall street analysts think)\b/i;
+const CLICKBAIT_RE = /\b(3 stocks to buy|2 stocks to buy|billionaire|if you invested \$1,000|better buy|should you buy|looks like a bargain|motley fool|zacks rank|top dividend|wall street analysts think|county resident)\b/i;
 const SIGNAL_RE = /\b(CEO|CFO|earnings|guidance|outlook|CapEx|capital expenditure|forecast|revenue|quarter|call|transcript|demand|capacity|CoWoS|HBM|Rubin|Blackwell|ASIC|AI server|liquid cooling|supply chain|foundry|tariff|export|margin|order|backlog|data center|chip|semiconductor|investment|billion)\b/i;
 
 async function fetchGiantNews() {
@@ -405,16 +405,21 @@ ${newsBlock}
           .filter((n) => /gemini/i.test(n) && !/embedding|imagen|veo|tts|audio|robotics|computer-use|image|preview-tts/i.test(n));
         const rankModel = (n) => {
           if (n === "gemini-2.5-flash") return 100;
-          if (/^gemini-2\.5-flash(?!.*lite)/i.test(n)) return 95;
-          if (n === "gemini-2.5-pro") return 90;
-          if (/^gemini-2\.0-flash(?!.*lite)/i.test(n)) return 80;
-          if (/flash/i.test(n) && !/lite/i.test(n)) return 70;
-          if (/pro/i.test(n)) return 60;
-          if (/lite/i.test(n)) return 30;
+          if (/^gemini-2\.5-flash(?!.*lite)/i.test(n)) return 92;
+          if (n === "gemini-2.0-flash") return 88;
+          if (n === "gemini-flash-latest") return 84;
+          if (n === "gemini-2.5-flash-lite") return 76;
+          if (n === "gemini-flash-lite-latest") return 72;
+          if (/flash/i.test(n) && !/lite/i.test(n)) return 68;
+          if (/flash.*lite/i.test(n)) return 64;
+          if (n === "gemini-2.5-pro") return 50;
+          if (/pro/i.test(n)) return 40;
           return 10;
         };
         const ranked = [...new Set(avail)].sort((a, b) => (rankModel(b) - rankModel(a)) || b.localeCompare(a));
-        if (ranked.length) modelCandidates = ranked.slice(0, 5);
+        const guaranteed = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"];
+        const merged = [...new Set([...ranked.slice(0, 6), ...guaranteed.filter((g) => avail.includes(g))])];
+        if (merged.length) modelCandidates = merged.slice(0, 8);
       }
     } catch {
       // fall back to static list

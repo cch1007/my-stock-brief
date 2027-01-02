@@ -763,7 +763,7 @@
             </button>
           </div>
 
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-2 shrink-0 flex-wrap">
             <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-950 p-1 border border-slate-200 dark:border-slate-800">
               <button id="mode-direct" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-blue-600 text-white shadow-sm">
                 單點直達新頁
@@ -777,6 +777,33 @@
             </button>
           </div>
         </div>
+
+        <!-- Pro ETF Tools Toolbar (PK 比較器 / 月月配現金流＆二代健保 / 除息預告) -->
+        <div class="mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-open-etf-pk" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition cursor-pointer">
+              <span>⚔️ ETF 多檔 PK 與重疊度</span>
+              <span id="etf-pk-badge" class="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[10px] tabular-nums">0</span>
+            </button>
+            <button id="btn-open-div-sim" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition cursor-pointer">
+              <span>💰 月月配＆二代健保試算</span>
+            </button>
+            <button id="btn-open-exdiv-cal" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition cursor-pointer">
+              <span>📅 近期除息預告</span>
+              <span id="etf-exdiv-badge" class="px-1.5 py-0.2 rounded-full bg-emerald-600 text-white text-[10px] tabular-nums">0</span>
+            </button>
+          </div>
+          <span id="etf-master-status" class="text-[11px] text-slate-400 tabular-nums">載入全市場官方數據倉中...</span>
+        </div>
+
+        <!-- Pro Panel 1: ETF 多檔 PK 比較與成分股重疊度 -->
+        <div id="etf-pk-panel" class="hidden mt-3 pt-3 border-t border-indigo-200/70 dark:border-indigo-900/50 space-y-3"></div>
+
+        <!-- Pro Panel 2: 月月配現金流＆二代健保試算器 -->
+        <div id="etf-divsim-panel" class="hidden mt-3 pt-3 border-t border-amber-200/70 dark:border-amber-900/50 space-y-3"></div>
+
+        <!-- Pro Panel 3: 官方除息預告行事曆 -->
+        <div id="etf-exdiv-panel" class="hidden mt-3 pt-3 border-t border-emerald-200/70 dark:border-emerald-900/50 space-y-3"></div>
 
         <!-- Instant Search Results Dropdown -->
         <div id="home-search-results" class="hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-800">
@@ -830,13 +857,13 @@
         <div id="grid-themes" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2.5"></div>
       </section>
 
-      <!-- Section 3: 進階細分 (14維度) -->
+      <!-- Section 3: 進階細分 (17維度) -->
       <section>
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <span class="w-1.5 h-5 rounded-full bg-amber-500"></span>
             <h2 class="text-lg sm:text-lg font-bold tracking-tight">進階細分條件</h2>
-            <span class="text-xs text-slate-500 dark:text-slate-400">14 大篩選維度・皆標示檔數並支援跨維度疊加</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">17 大專業維度（含量化夏普、回撤、法人連買、集保大戶、填息率）・支援跨維度疊加</span>
           </div>
         </div>
 
@@ -1315,6 +1342,18 @@
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                 <input id="alert-tech-kd-daily-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
                 <span>日KD交叉</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-etf-prem-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
+                <span>ETF折溢價警戒(≥+1.5%/≤-1%)</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-etf-exdiv-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
+                <span>自選ETF除息前提醒</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="alert-daren-rebal-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
+                <span>大仁哥正2再平衡提醒</span>
               </label>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
@@ -5166,9 +5205,44 @@
       {
         id: 'prem', label: '折溢價', desc: '市價相對即時淨值之折溢價幅',
         options: [
+          { key: 'adv:prem:deepdisc', label: '深度折價套利 (≤-0.5%)', test: e => e.premiumPct <= -0.5 },
           { key: 'adv:prem:disc', label: '折價 (≤-0.2%)', test: e => e.premiumPct <= -0.2 },
           { key: 'adv:prem:fair', label: '合理區間 (-0.2%~+0.2%)', test: e => e.premiumPct > -0.2 && e.premiumPct < 0.2 },
-          { key: 'adv:prem:prem', label: '溢價 (≥+0.2%)', test: e => e.premiumPct >= 0.2 }
+          { key: 'adv:prem:prem', label: '溢價 (≥+0.2%)', test: e => e.premiumPct >= 0.2 },
+          { key: 'adv:prem:highprem', label: '高溢價警戒 (≥+1.0%)', test: e => e.premiumPct >= 1.0 }
+        ]
+      },
+      {
+        id: 'quant', label: '量化CP值/風險', desc: 'Yahoo 還原權息實測之含息總報酬、夏普值與回撤',
+        options: [
+          { key: 'adv:q:sharpe15', label: '超高夏普 (≥1.5)', test: e => typeof e.sharpe === 'number' && e.sharpe >= 1.5 },
+          { key: 'adv:q:sharpe10', label: '高夏普 CP 值 (≥1.0)', test: e => typeof e.sharpe === 'number' && e.sharpe >= 1.0 },
+          { key: 'adv:q:tr1y35', label: '含息1年強勢 (≥+35%)', test: e => typeof e.tr1y === 'number' && e.tr1y >= 35 },
+          { key: 'adv:q:tr1y15', label: '含息1年穩漲 (15%–35%)', test: e => typeof e.tr1y === 'number' && e.tr1y >= 15 && e.tr1y < 35 },
+          { key: 'adv:q:mdd15', label: '低最大回撤 (≤15%)', test: e => typeof e.mdd1y === 'number' && e.mdd1y > 0 && e.mdd1y <= 15 },
+          { key: 'adv:q:vol15', label: '低波動穩健 (≤15%)', test: e => typeof e.volAnn === 'number' && e.volAnn > 0 && e.volAnn <= 15 },
+          { key: 'adv:q:low52w', label: '52週低位階 (≤35%)', test: e => typeof e.pos52wPct === 'number' && e.pos52wPct <= 35 },
+          { key: 'adv:q:lowbeta', label: '低 Beta 抗跌 (≤0.7)', test: e => typeof e.beta === 'number' && e.beta <= 0.7 }
+        ]
+      },
+      {
+        id: 'inst', label: '法人與集保籌碼', desc: '證交所/櫃買三大法人連買＋集保 TDCC 大戶動向',
+        options: [
+          { key: 'adv:inst:fstreak3', label: '外資連買 (≥3日)', test: e => (e.fStreak || 0) >= 3 },
+          { key: 'adv:inst:tstreak3', label: '投信連買 (≥3日)', test: e => (e.tStreak || 0) >= 3 },
+          { key: 'adv:inst:buy5k', label: '近5日法人大買 (≥5千張)', test: e => (e.totSum5 || 0) >= 5000 },
+          { key: 'adv:inst:buypos', label: '近5日法人買超 (>0)', test: e => (e.totSum5 || 0) > 0 },
+          { key: 'adv:inst:p400up', label: '集保400張大戶增持', test: e => typeof e.p400Diff === 'number' && e.p400Diff > 0 },
+          { key: 'adv:inst:pop100k', label: '超人氣受益人 (≥10萬人)', test: e => (e.holders || 0) >= 100000 }
+        ]
+      },
+      {
+        id: 'divpro', label: '填息力/除息預告', desc: '真實填息天數、填息率與官方除息預告',
+        options: [
+          { key: 'adv:div:upcoming', label: '近期即將除息 (已公告)', test: e => Boolean(e.nextExDiv) },
+          { key: 'adv:div:fill100', label: '100% 全數填息', test: e => e.fillRatePct === 100 },
+          { key: 'adv:div:fill80', label: '高填息率 (≥80%)', test: e => typeof e.fillRatePct === 'number' && e.fillRatePct >= 80 },
+          { key: 'adv:div:fast10', label: '快速填息 (平均≤10日)', test: e => typeof e.avgFillDays === 'number' && e.avgFillDays <= 10 }
         ]
       },
       {
@@ -5449,21 +5523,70 @@
     }
     const trailing12mCash = +(dividends.slice(0, e.freq === '月配' ? 12 : e.freq === '雙月配' ? 6 : e.freq === '季配' ? 4 : e.freq === '半年配' ? 2 : 1).reduce((s, d) => s + d.cash, 0)).toFixed(3);
 
-    let navIsRealPrice = false, chipsIsReal = false, divIsReal = false;
+    let navIsRealPrice = false, navHistIsReal = false, chipsIsReal = false, divIsReal = false, holdingsIsReal = false, rebalIsReal = false, holdersIsReal = false;
+    let finalHoldings = holdings;
+    let finalSectors = sectors;
+    let finalRebalances = rebalances;
+    if (Array.isArray(e._realHoldings) && e._realHoldings.length) {
+      holdingsIsReal = true;
+      rebalIsReal = true;
+      finalHoldings = e._realHoldings.map(h => ({ code: h.code, name: h.name, weight: Number(h.weight) || 0, sector: h.sector || '核心成分' }));
+      finalRebalances = Array.isArray(e._realRebalances) ? e._realRebalances : [];
+      if (Array.isArray(e._realSectors) && e._realSectors.length) {
+        finalSectors = e._realSectors;
+      } else {
+        const sMap = {};
+        let tW = 0;
+        finalHoldings.forEach(h => {
+          const lb = h.name || h.code;
+          sMap[lb] = +(h.weight || 0);
+          tW += (h.weight || 0);
+        });
+        if (tW < 98) sMap['其餘成分股／現金'] = +(100 - tW).toFixed(2);
+        finalSectors = Object.entries(sMap).map(([name, pct]) => ({ name, pct: +pct.toFixed(2) })).sort((a, b) => b.pct - a.pct);
+      }
+    }
+
     let finalNavHist = navHistory;
-    if (Array.isArray(e._realPriceHistory) && e._realPriceHistory.length) {
+    if (Array.isArray(e._realNavHist) && e._realNavHist.length >= 2) {
       navIsRealPrice = true;
+      navHistIsReal = true;
+      finalNavHist = e._realNavHist.map(pt => ({ date: pt.d, nav: pt.n, price: pt.p, prem: pt.prem }));
+    } else if (Array.isArray(e._realPriceHistory) && e._realPriceHistory.length) {
+      navIsRealPrice = true;
+      const realNavByDate = new Map((Array.isArray(e._realNavHist) ? e._realNavHist : []).map(x => [x.d, x]));
       finalNavHist = e._realPriceHistory.map((pt, idx, arr) => {
+        const dKey = pt.date || pt.d;
+        const pVal = pt.close != null ? pt.close : pt.c;
+        const rn = realNavByDate.get(dKey);
+        if (rn) return { date: dKey, nav: rn.n, price: rn.p, prem: rn.prem };
         const isLast = idx === arr.length - 1;
-        const navVal = isLast && e.nav > 0 ? e.nav : pt.close;
-        const prem = isLast && navVal > 0 ? +(((pt.close - navVal) / navVal) * 100).toFixed(2) : 0;
-        return { date: pt.date, nav: navVal, price: pt.close, prem };
+        const navVal = isLast && e.nav > 0 ? e.nav : pVal;
+        const prem = isLast && navVal > 0 ? +(((pVal - navVal) / navVal) * 100).toFixed(2) : 0;
+        return { date: dKey, nav: navVal, price: pVal, prem };
       });
     }
     let finalChips = chips;
     if (Array.isArray(e._realChips) && e._realChips.length) {
       chipsIsReal = true;
-      finalChips = e._realChips;
+      finalChips = e._realChips.map(c => ({
+        date: c.date || c.d,
+        foreign: c.foreign != null ? c.foreign : (c.f || 0),
+        trust: c.trust != null ? c.trust : (c.t || 0),
+        dealer: c.dealer != null ? c.dealer : (c.dl || 0),
+        total: c.total != null ? c.total : (c.tot || 0)
+      }));
+    }
+    let finalHolders = holders;
+    if (Array.isArray(e._realHoldersHist) && e._realHoldersHist.length) {
+      holdersIsReal = true;
+      finalHolders = e._realHoldersHist.map(h => ({
+        week: h.w || (h.d ? h.d.slice(5) : ''),
+        p400: Number(h.p400) || 0,
+        p1000: Number(h.p1000) || 0,
+        retail: Number(h.retail) || 0,
+        totalHolders: Number(h.holders) || 0
+      }));
     }
     let finalDivs = dividends;
     let finalTrailing12m = trailing12mCash;
@@ -5472,7 +5595,12 @@
       finalDivs = e._realDividends;
       finalTrailing12m = e._realTrailing12mCash || finalDivs.slice(0, 12).reduce((s, d) => s + d.cash, 0);
     }
-    return { holdings, rebalances, sectors, navHistory: finalNavHist, chips: finalChips, holders, dividends: finalDivs, trailing12mCash: +Number(finalTrailing12m).toFixed(3), navIsRealPrice, chipsIsReal, divIsReal };
+    return {
+      holdings: finalHoldings, rebalances: finalRebalances, sectors: finalSectors,
+      navHistory: finalNavHist, chips: finalChips, holders: finalHolders,
+      dividends: finalDivs, trailing12mCash: +Number(finalTrailing12m).toFixed(3),
+      navIsRealPrice, navHistIsReal, chipsIsReal, divIsReal, holdingsIsReal, rebalIsReal, holdersIsReal
+    };
   }
 
   // =========================================================================
@@ -5679,6 +5807,17 @@
       if (typeof d.m1 === 'number') etfObj.m1 = d.m1;
       if (typeof d.m3 === 'number') etfObj.m3 = d.m3;
       if (typeof d.y1 === 'number') etfObj.y1 = d.y1;
+      if (typeof d.tr1m === 'number') etfObj.tr1m = d.tr1m;
+      if (typeof d.tr3m === 'number') etfObj.tr3m = d.tr3m;
+      if (typeof d.tr1y === 'number') etfObj.tr1y = d.tr1y;
+      if (typeof d.volAnn === 'number') etfObj.volAnn = d.volAnn;
+      if (typeof d.sharpe === 'number') etfObj.sharpe = d.sharpe;
+      if (typeof d.mdd1y === 'number') etfObj.mdd1y = d.mdd1y;
+      if (typeof d.hi52w === 'number') etfObj.hi52w = d.hi52w;
+      if (typeof d.lo52w === 'number') etfObj.lo52w = d.lo52w;
+      if (typeof d.pos52wPct === 'number') etfObj.pos52wPct = d.pos52wPct;
+      if (typeof d.avgFillDays === 'number') etfObj.avgFillDays = d.avgFillDays;
+      if (typeof d.fillRatePct === 'number') etfObj.fillRatePct = d.fillRatePct;
       if (typeof d.yieldPct === 'number' && d.yieldPct > 0 && etfObj.freq !== '不配息') etfObj.yieldPct = d.yieldPct;
       if (Array.isArray(d.priceHistory) && d.priceHistory.length) etfObj._realPriceHistory = d.priceHistory;
       if (Array.isArray(d.chips) && d.chips.length) etfObj._realChips = d.chips;
@@ -5690,7 +5829,7 @@
       if (state.view === 'detail' && state.currentDetailCode === etfObj.code) {
         const keepTab = state.currentDetailTab || 'overview';
         renderDetailPage(etfObj.code);
-        switchDetailTab(keepTab);
+        activateDetailTab(keepTab);
       }
     } catch (_) {}
   }
@@ -5880,8 +6019,15 @@
   function buildETFCardHTML(e) {
     const safeCode = escEtf(e.code), safeName = escEtf(e.name), safeMkt = escEtf(e.market), safeFreq = escEtf(e.freq);
     const watched = state.watchlist.has(e.code);
+    const inPk = Array.isArray(state.pkCodes) && state.pkCodes.includes(e.code);
     const upDownCls = pctClass(e.chgPct);
     const badgeBg = e.chgPct > 0 ? 'tw-up-bg' : e.chgPct < 0 ? 'tw-down-bg' : 'bg-slate-200 dark:bg-slate-800 text-slate-500';
+    const proBits = [];
+    if (typeof e.tr1y === 'number') proBits.push(`含息1Y ${e.tr1y >= 0 ? '+' : ''}${e.tr1y.toFixed(1)}%`);
+    if (typeof e.sharpe === 'number') proBits.push(`夏普 ${e.sharpe.toFixed(2)}`);
+    if (typeof e.fillRatePct === 'number') proBits.push(`填息 ${e.fillRatePct}%`);
+    if ((e.fStreak || 0) >= 3) proBits.push(`外資連買${e.fStreak}日`);
+    else if ((e.tStreak || 0) >= 3) proBits.push(`投信連買${e.tStreak}日`);
     return `<div data-etf-card="${safeCode}" class="card-hover cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500/60 rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-sm">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
@@ -5891,18 +6037,24 @@
             ${e.isNew ? '<span class="text-xs sm:text-[11px] px-2 py-0.5 rounded font-bold bg-rose-500 text-white">新上市</span>' : ''}
             ${isActiveETF(e) ? '<span class="text-xs sm:text-[11px] px-2 py-0.5 rounded font-bold bg-violet-500/15 text-violet-600 dark:text-violet-300">主動</span>' : ''}
             ${isBalancedETF(e) ? '<span class="text-xs sm:text-[11px] px-2 py-0.5 rounded font-bold bg-teal-500/15 text-teal-600 dark:text-teal-300">平衡</span>' : ''}
+            ${e.nextExDiv ? `<span class="text-[10px] px-1.5 py-0.5 rounded font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">🔜 ${e.nextExDiv.exDate.slice(5)}除息</span>` : ''}
           </div>
           <div class="font-bold text-base sm:text-sm mt-1 truncate text-slate-800 dark:text-slate-100">${safeName}</div>
         </div>
-        <button type="button" data-star-code="${safeCode}" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0" aria-label="加入或移除自選">
-          <i data-lucide="star" class="w-4 h-4 ${watched ? 'text-amber-400 fill-amber-400' : 'text-slate-400'}"></i>
-        </button>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-pk-code="${safeCode}" class="px-1.5 py-1 rounded-lg text-[10px] font-bold border transition ${inPk ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'}" title="加入多檔 PK 比較">${inPk ? 'PK✓' : '+PK'}</button>
+          <button type="button" data-star-code="${safeCode}" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="加入或移除自選">
+            <i data-lucide="star" class="w-4 h-4 ${watched ? 'text-amber-400 fill-amber-400' : 'text-slate-400'}"></i>
+          </button>
+        </div>
       </div>
 
       <div class="flex items-baseline justify-between gap-2">
         <div class="font-mono text-2xl font-extrabold ${upDownCls}">${e.price.toFixed(2)}</div>
         <span class="font-mono text-sm sm:text-xs font-bold px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-lg ${badgeBg}">${fmtPct(e.chgPct)}</span>
       </div>
+
+      ${proBits.length ? `<div class="text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/30 rounded-lg px-2 py-1 truncate tabular-nums">${proBits.slice(0, 3).join(' · ')}</div>` : ''}
 
       <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-xs sm:text-xs">
         <div>
@@ -5911,7 +6063,7 @@
         </div>
         <div>
           <div class="text-slate-400">配息／規模</div>
-          <div class="font-semibold text-slate-700 dark:text-slate-200 truncate">${safeFreq}・${e.aum >= 1000 ? (e.aum/1000).toFixed(1)+'千億' : e.aum.toFixed(0)+'億'}</div>
+          <div class="font-semibold text-slate-700 dark:text-slate-200 truncate">${safeFreq}・${e.aum >= 1000 ? (e.aum/1000).toFixed(1)+'千億' : (e.aum > 0 ? e.aum.toFixed(0)+'億' : '--')}</div>
         </div>
         <div class="text-right">
           <div class="text-slate-400">折溢價</div>
@@ -5927,6 +6079,18 @@
     });
     container.querySelectorAll('[data-star-code]').forEach(btn => {
       btn.addEventListener('click', ev => toggleWatch(btn.dataset.starCode, ev));
+    });
+    container.querySelectorAll('[data-pk-code]').forEach(btn => {
+      btn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        togglePkCode(btn.dataset.pkCode);
+        if (sourceView === 'category') renderCategoryGrid();
+        else if (sourceView === 'watchlist') renderWatchlistPage();
+        else if (sourceView === 'home') {
+          const inp = document.getElementById('home-search-input');
+          if (inp && inp.value.trim()) renderHomeSearch(inp.value);
+        }
+      });
     });
     lucide.createIcons();
   }
@@ -6069,22 +6233,26 @@
       </div>
     `;
 
-    // --- PANEL 1: OVERVIEW ---
+    // --- PANEL 1: OVERVIEW (含息總報酬＋量化風險指標) ---
     document.getElementById('detail-panel-overview').innerHTML = `
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         ${[
-          ['近 1 個月漲跌', fmtPct(e.m1), pctClass(e.m1)],
-          ['近 3 個月漲跌', fmtPct(e.m3), pctClass(e.m3)],
-          ['近 1 年漲跌', fmtPct(e.y1), pctClass(e.y1)],
+          ['近 1 年含息總報酬', typeof e.tr1y === 'number' ? fmtPct(e.tr1y) : fmtPct(e.y1), pctClass(typeof e.tr1y === 'number' ? e.tr1y : e.y1)],
+          ['近 2 年含息總報酬', typeof e.tr2y === 'number' ? fmtPct(e.tr2y) : '--', typeof e.tr2y === 'number' ? pctClass(e.tr2y) : 'text-slate-400'],
+          ['夏普值 (Sharpe)', typeof e.sharpe === 'number' ? e.sharpe.toFixed(2) : '--', typeof e.sharpe === 'number' ? (e.sharpe >= 1 ? 'text-rose-500' : e.sharpe < 0 ? 'text-emerald-500' : 'text-slate-800 dark:text-slate-100') : 'text-slate-400'],
+          ['近 1 年最大回撤 (MDD)', typeof e.mdd1y === 'number' ? '-' + e.mdd1y.toFixed(1) + '%' : '--', 'text-emerald-600 dark:text-emerald-400'],
+          ['近 1 月／3 月漲跌', `${fmtPct(e.m1)} / ${fmtPct(e.m3)}`, pctClass(e.m3)],
+          ['年化波動度 / Beta', (typeof e.volAnn === 'number' ? e.volAnn.toFixed(1) + '%' : '--') + (typeof e.beta === 'number' ? ' · β' + e.beta.toFixed(2) : ''), 'text-slate-800 dark:text-slate-100'],
+          ['52 週區間位階', typeof e.pos52wPct === 'number' ? `${e.pos52wPct.toFixed(0)}% (${e.lo52w}–${e.hi52w})` : '--', 'text-indigo-600 dark:text-indigo-400'],
+          ['填息率 / 平均填息', typeof e.fillRatePct === 'number' ? `${e.fillRatePct}% · ${e.avgFillDays != null ? e.avgFillDays + '日' : '--'}` : (e.freq === '不配息' ? '不配息' : '--'), 'text-amber-600 dark:text-amber-400'],
           ['年度內扣費用率', e.fee.toFixed(2) + '%', 'text-slate-800 dark:text-slate-100'],
           ['風險報酬等級', e.risk, 'text-blue-600 dark:text-blue-400'],
           ['台積電占比', e.tsmcPct > 0 ? e.tsmcPct.toFixed(2) + '%' : '0%（未持有）', 'text-slate-800 dark:text-slate-100'],
-          ['前10大持股集中度', e.top10Pct.toFixed(1) + '%', 'text-slate-800 dark:text-slate-100'],
-          ['成立年限', e.ageYears < 1 ? `${Math.max(1, Math.round(e.ageYears * 12))} 個月` : `${e.ageYears.toFixed(1)} 年`, 'text-slate-800 dark:text-slate-100']
+          ['前10大持股集中度', e.top10Pct.toFixed(1) + '%', 'text-slate-800 dark:text-slate-100']
         ].map(([k, v, cls]) => `
           <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
             <div class="text-sm sm:text-xs text-slate-500 dark:text-slate-400">${k}</div>
-            <div class="font-mono text-xl font-extrabold mt-1 ${cls}">${v}</div>
+            <div class="font-mono text-lg sm:text-xl font-extrabold mt-1 ${cls} truncate">${v}</div>
           </div>
         `).join('')}
       </div>
@@ -6096,7 +6264,7 @@
         </div>
       ` : ''}
       <div class="text-[11px] text-slate-400 px-1">
-        註：內建為 2026/12 最新公開市場快照參考資料；可於首頁「上下市同步」設定個人 Google Apps Script 端點或即時串接證交所／櫃買中心 OpenAPI 更新。
+        註：量化指標由每日免費官方數據倉（證交所／櫃買／集保 TDCC／Yahoo 還原權息／MoneyDJ）自動更新，盤中即時價與淨值由 Cloudflare Worker 雙源同步。
       </div>
     `;
 
@@ -6104,9 +6272,9 @@
     document.getElementById('detail-panel-holdings').innerHTML = `
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-          <h3 class="text-base sm:text-sm font-bold mb-3 flex items-center justify-between">
+          <h3 class="text-base sm:text-sm font-bold mb-3 flex items-center justify-between gap-2 flex-wrap">
             <span>主要成分股明細</span>
-            <span class="text-xs font-normal text-slate-400">前10大合計 ${e.top10Pct.toFixed(1)}%</span>
+            <span class="text-xs font-semibold ${details.holdingsIsReal ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${details.holdingsIsReal ? `官方揭露 (${e._realHoldingsAsOf || '最新'}) · 前10大 ${e.top10Pct.toFixed(1)}%` : `前10大合計 ${e.top10Pct.toFixed(1)}%`}</span>
           </h3>
           <div class="overflow-x-auto">
             <table class="w-full text-sm sm:text-xs">
@@ -6116,9 +6284,9 @@
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
                 ${details.holdings.map(h => `
                   <tr>
-                    <td class="py-2.5 font-mono font-bold text-blue-600 dark:text-blue-400">${h.code}</td>
-                    <td class="py-2.5 font-semibold">${h.name}</td>
-                    <td class="py-2.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">${h.sector}</span></td>
+                    <td class="py-2.5 font-mono font-bold text-blue-600 dark:text-blue-400">${escEtf(h.code)}</td>
+                    <td class="py-2.5 font-semibold">${escEtf(h.name)}</td>
+                    <td class="py-2.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">${escEtf(h.sector)}</span></td>
                     <td class="py-2.5 text-right font-mono font-bold">${h.weight.toFixed(2)}%</td>
                   </tr>
                 `).join('')}
@@ -6128,28 +6296,28 @@
         </div>
 
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-          <h3 class="text-base sm:text-sm font-bold mb-3 flex items-center justify-between">
+          <h3 class="text-base sm:text-sm font-bold mb-3 flex items-center justify-between gap-2 flex-wrap">
             <span>成分股進出紀錄（換股／調倉追蹤）</span>
-            <span class="text-xs font-normal text-slate-400">${isActiveETF(e) ? '每日揭露調倉' : '定審換股紀錄'}</span>
+            <span class="text-xs font-semibold ${details.rebalIsReal ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${details.rebalIsReal ? '每日真實成分比對追蹤' : (isActiveETF(e) ? '每日揭露調倉' : '定審換股紀錄')}</span>
           </h3>
           <div class="space-y-2.5">
-            ${details.rebalances.map(r => {
+            ${details.rebalances.length ? details.rebalances.map(r => {
               const isPos = r.action === '納入' || r.action === '調升';
               const tagCls = r.action === '納入' ? 'bg-rose-500 text-white' : r.action === '剔除' ? 'bg-emerald-600 text-white' : isPos ? 'tw-up-bg' : 'tw-down-bg';
               return `
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
                   <div class="min-w-0">
                     <div class="flex items-center gap-2">
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold ${tagCls}">${r.action}</span>
-                      <span class="font-mono text-xs font-bold">${r.code}</span>
-                      <span class="font-bold text-xs truncate">${r.name}</span>
+                      <span class="px-2 py-0.5 rounded text-[11px] font-bold ${tagCls}">${escEtf(r.action)}</span>
+                      <span class="font-mono text-xs font-bold">${escEtf(r.code)}</span>
+                      <span class="font-bold text-xs truncate">${escEtf(r.name)}</span>
                     </div>
-                    <div class="text-[11px] text-slate-500 mt-1">${r.date}・${r.reason}</div>
+                    <div class="text-[11px] text-slate-500 mt-1">${escEtf(r.date)}・${escEtf(r.reason)}</div>
                   </div>
-                  <div class="font-mono text-sm font-extrabold shrink-0 ${isPos ? 'tw-up' : 'tw-down'}">${r.change}</div>
+                  <div class="font-mono text-sm font-extrabold shrink-0 ${isPos ? 'tw-up' : 'tw-down'}">${escEtf(r.change)}</div>
                 </div>
               `;
-            }).join('')}
+            }).join('') : `<div class="p-6 text-center text-xs text-slate-400 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-dashed border-slate-200 dark:border-slate-800">✅ 已納入每日自動成分股比對；待下個交易日出現納入／剔除或權重變動 ≥0.15% 時即自動記錄真實調倉軌跡。</div>`}
           </div>
         </div>
       </div>
@@ -6266,9 +6434,9 @@
       </div>
     `;
 
-    // --- PANEL 6: MAJOR SHAREHOLDERS (大股東動向) ---
-    const latestH = details.holders[details.holders.length - 1];
-    const prevH = details.holders[details.holders.length - 2];
+    // --- PANEL 6: MAJOR SHAREHOLDERS (大股東動向 - 真實 TDCC 優先) ---
+    const latestH = details.holders[details.holders.length - 1] || { p400: 0, p1000: 0, retail: 0, totalHolders: 0 };
+    const prevH = details.holders.length >= 2 ? details.holders[details.holders.length - 2] : latestH;
     const diff400 = +(latestH.p400 - prevH.p400).toFixed(2);
     const diff1000 = +(latestH.p1000 - prevH.p1000).toFixed(2);
     document.getElementById('detail-panel-holders').innerHTML = `
@@ -6290,21 +6458,31 @@
         </div>
       </div>
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
-        <h3 class="text-base sm:text-sm font-bold">近 8 週集保大股東持股比例動向 (%)</h3>
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-base sm:text-sm font-bold">集保大股東持股比例動向 (%)</h3>
+          <span class="text-[11px] font-semibold ${details.holdersIsReal ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${details.holdersIsReal ? `集保結算所 (TDCC) 官方實測（${e.tdccDate || '最新'}）` : '等待集保官方週資料同步'}</span>
+        </div>
         <div class="relative h-72">
           <canvas id="chart-holders"></canvas>
         </div>
       </div>
     `;
 
-    // --- PANEL 7: DIVIDENDS & ANNUAL YIELD (配息紀錄與整年配息殖利率) ---
+    // --- PANEL 7: DIVIDENDS & ANNUAL YIELD (配息紀錄＋真實填息天數＋除息預告) ---
+    const nextExBanner = e.nextExDiv
+      ? `<div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/70 px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span class="font-bold text-emerald-700 dark:text-emerald-300">📅 即將除息預告：${escEtf(e.nextExDiv.exDate)}（剩 ${e.nextExDiv.daysLeft} 天）</span>
+          <span class="font-mono text-slate-700 dark:text-slate-200">${e.nextExDiv.cash != null ? `每股配 <b>${e.nextExDiv.cash}</b> 元` : '金額待公告'}${e.nextExDiv.singleYieldPct != null ? `（單次殖利率 <b>${e.nextExDiv.singleYieldPct}%</b>）` : ''}</span>
+        </div>`
+      : '';
     document.getElementById('detail-panel-dividends').innerHTML = e.freq === '不配息' || details.dividends.length === 0
-      ? `<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center text-slate-400">
+      ? `${nextExBanner}<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center text-slate-400">
            <p class="text-base font-bold text-slate-700 dark:text-slate-200">本檔為「不配息」ETF（股息自動滾入淨值再投資）</p>
            <p class="text-xs mt-1">整年配息殖利率：0.00%・適合追求複利資本利得與節稅需求</p>
          </div>`
       : `
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        ${nextExBanner}
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-4">
             <div class="text-xs text-amber-700 dark:text-amber-300">整年配息殖利率</div>
             <div class="font-mono text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1">${e.yieldPct.toFixed(2)}%</div>
@@ -6314,30 +6492,42 @@
             <div class="font-mono text-2xl font-extrabold mt-1">${details.trailing12mCash.toFixed(3)} 元</div>
           </div>
           <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+            <div class="text-xs text-slate-500">真實填息率 / 平均天數</div>
+            <div class="font-mono text-xl font-extrabold mt-1 text-emerald-600 dark:text-emerald-400">${typeof e.fillRatePct === 'number' ? `${e.fillRatePct}%` : '--'} <span class="text-xs font-semibold text-slate-400">${e.avgFillDays != null ? `(${e.avgFillDays}日)` : ''}</span></div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
             <div class="text-xs text-slate-500">配息頻率</div>
             <div class="text-2xl font-extrabold mt-1">${e.freq}</div>
           </div>
         </div>
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
-          <h3 class="text-base sm:text-sm font-bold">歷次現金股利配息趨勢（元／股）</h3>
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <h3 class="text-base sm:text-sm font-bold">歷次現金股利與真實填息紀錄（元／股）</h3>
+            <span class="text-[11px] font-semibold ${details.divIsReal ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${details.divIsReal ? 'Yahoo 歷史除息與盤中最高價實測填息天數' : '參考推估'}</span>
+          </div>
           <div class="relative h-64">
             <canvas id="chart-dividends"></canvas>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-sm sm:text-xs">
               <thead class="text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                <tr><th class="py-2 text-left">除息交易日</th><th class="py-2 text-left">股利發放日</th><th class="py-2 text-right">每股配息(元)</th><th class="py-2 text-right">當次殖利率</th><th class="py-2 text-right">填息天數</th></tr>
+                <tr><th class="py-2 text-left">除息交易日</th><th class="py-2 text-right">每股配息(元)</th><th class="py-2 text-right">當次殖利率</th><th class="py-2 text-right">填息狀態 / 天數</th></tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
-                ${details.dividends.map(d => `
+                ${details.dividends.map(d => {
+                  const fillCell = typeof d.fillDays === 'number'
+                    ? `<span class="text-emerald-600 dark:text-emerald-400 font-bold">${d.fillDays === 1 ? '⚡ 當日秒填息 (1天)' : d.fillDays + ' 天填息'}</span>`
+                    : (d.fillGapPct != null
+                      ? `<span class="text-amber-600 dark:text-amber-400 font-bold">貼息中 (${d.fillGapPct > 0 ? '+' : ''}${d.fillGapPct}%)</span>`
+                      : `<span class="text-slate-400">${escEtf(d.fillDays || '--')}</span>`);
+                  return `
                   <tr>
-                    <td class="py-2 font-mono font-semibold">${d.exDate}</td>
-                    <td class="py-2 font-mono text-slate-500">${d.payDate}</td>
-                    <td class="py-2 text-right font-mono font-bold text-amber-600 dark:text-amber-400">${d.cash.toFixed(3)}</td>
-                    <td class="py-2 text-right font-mono">${d.singleYield.toFixed(2)}%</td>
-                    <td class="py-2 text-right font-mono text-emerald-600 dark:text-emerald-400">${d.fillDays} 天</td>
-                  </tr>
-                `).join('')}
+                    <td class="py-2 font-mono font-semibold">${escEtf(d.exDate)}</td>
+                    <td class="py-2 text-right font-mono font-bold text-amber-600 dark:text-amber-400">${Number(d.cash).toFixed(3)}</td>
+                    <td class="py-2 text-right font-mono">${Number(d.singleYield || 0).toFixed(2)}%</td>
+                    <td class="py-2 text-right font-mono">${fillCell}</td>
+                  </tr>`;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -7234,6 +7424,9 @@
     const alertTechMa20Toggle = document.getElementById('alert-tech-ma20-toggle');
     const alertTechMa60Toggle = document.getElementById('alert-tech-ma60-toggle');
     const alertTechKdDailyToggle = document.getElementById('alert-tech-kd-daily-toggle');
+    const alertEtfPremToggle = document.getElementById('alert-etf-prem-toggle');
+    const alertEtfExDivToggle = document.getElementById('alert-etf-exdiv-toggle');
+    const alertDarenRebalToggle = document.getElementById('alert-daren-rebal-toggle');
     const alertQuietToggle = document.getElementById('alert-quiet-toggle');
     const alertQuietStart = document.getElementById('alert-quiet-start');
     const alertQuietEnd = document.getElementById('alert-quiet-end');
@@ -7269,6 +7462,9 @@
         if (alertTechMa20Toggle && resp.techMa20 !== undefined) alertTechMa20Toggle.checked = Boolean(resp.techMa20);
         if (alertTechMa60Toggle && resp.techMa60 !== undefined) alertTechMa60Toggle.checked = Boolean(resp.techMa60);
         if (alertTechKdDailyToggle && resp.techDailyKd !== undefined) alertTechKdDailyToggle.checked = Boolean(resp.techDailyKd);
+        if (alertEtfPremToggle && resp.etfPremAlert !== undefined) alertEtfPremToggle.checked = Boolean(resp.etfPremAlert);
+        if (alertEtfExDivToggle && resp.etfExDivAlert !== undefined) alertEtfExDivToggle.checked = Boolean(resp.etfExDivAlert);
+        if (alertDarenRebalToggle && resp.darenRebalAlert !== undefined) alertDarenRebalToggle.checked = Boolean(resp.darenRebalAlert);
         if (alertQuietToggle && resp.quietEnabled !== undefined) alertQuietToggle.checked = Boolean(resp.quietEnabled);
         if (alertQuietStart && resp.quietStart) alertQuietStart.value = resp.quietStart;
         if (alertQuietEnd && resp.quietEnd) alertQuietEnd.value = resp.quietEnd;
@@ -7334,6 +7530,9 @@
         const techMa20Val = alertTechMa20Toggle ? Boolean(alertTechMa20Toggle.checked) : false;
         const techMa60Val = alertTechMa60Toggle ? Boolean(alertTechMa60Toggle.checked) : false;
         const techDailyKdVal = alertTechKdDailyToggle ? Boolean(alertTechKdDailyToggle.checked) : false;
+        const etfPremAlertVal = alertEtfPremToggle ? Boolean(alertEtfPremToggle.checked) : false;
+        const etfExDivAlertVal = alertEtfExDivToggle ? Boolean(alertEtfExDivToggle.checked) : false;
+        const darenRebalAlertVal = alertDarenRebalToggle ? Boolean(alertDarenRebalToggle.checked) : false;
         const quietEnabledVal = alertQuietToggle ? Boolean(alertQuietToggle.checked) : false;
         const quietStartVal = alertQuietStart ? alertQuietStart.value : '00:30';
         const quietEndVal = alertQuietEnd ? alertQuietEnd.value : '07:30';
@@ -7344,7 +7543,7 @@
           const resp = await postToGas({
             mode: 'alert_config', syncKey: sk, discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
             cooldownMin: cdMin, surgePct: surgePctVal, priceAlert: priceAlertVal, chuAlert: chuAlertVal, macroSignalAlert: macroSignalAlertVal, macroSignalFreq: macroSignalFreqVal, dailyReport: dailyRepVal,
-            econAlert: econAlertVal, techKd60m: techKd60mVal, techMa20: techMa20Val, techMa60: techMa60Val, techDailyKd: techDailyKdVal, quietEnabled: quietEnabledVal, quietStart: quietStartVal, quietEnd: quietEndVal, quietAllowStop: quietAllowStopVal
+            econAlert: econAlertVal, techKd60m: techKd60mVal, techMa20: techMa20Val, techMa60: techMa60Val, techDailyKd: techDailyKdVal, etfPremAlert: etfPremAlertVal, etfExDivAlert: etfExDivAlertVal, darenRebalAlert: darenRebalAlertVal, quietEnabled: quietEnabledVal, quietStart: quietStartVal, quietEnd: quietEndVal, quietAllowStop: quietAllowStopVal
           });
           if (!resp || !resp.ok) throw new Error(resp && resp.error ? resp.error : '儲存失敗');
           const chs = [resp.hasTelegram ? 'Telegram' : '', resp.hasDiscord ? 'Discord' : ''].filter(Boolean).join(' + ') || '尚未綁定';
@@ -7510,10 +7709,594 @@
     });
   }
 
+  // =========================================================================
+  // 11. PRO ETF TOOLS: 每日免費數據倉載入 ＋ 多檔PK/重疊度 ＋ 月月配＆二代健保試算 ＋ 除息預告
+  // =========================================================================
+  state.pkCodes = loadStorage('tw_etf_pk_codes_v1', ['0050', '00878', '00919']);
+  if (!Array.isArray(state.pkCodes) || !state.pkCodes.length) state.pkCodes = ['0050', '00878', '00919'];
+  state.divSimItems = loadStorage('tw_etf_divsim_v1', [
+    { code: '00878', shares: 5000 },
+    { code: '00919', shares: 5000 },
+    { code: '0056', shares: 3000 }
+  ]);
+  state.upcomingExDivs = [];
+  state.masterMeta = null;
+  let pkChartInst = null;
+  let divSimChartInst = null;
+
+  function updatePkBadge() {
+    const el = document.getElementById('etf-pk-badge');
+    if (el) el.textContent = String((state.pkCodes || []).length);
+  }
+
+  function togglePkCode(code) {
+    const c = String(code || '').trim().toUpperCase();
+    if (!c) return;
+    const idx = state.pkCodes.indexOf(c);
+    if (idx >= 0) {
+      state.pkCodes.splice(idx, 1);
+      showToast(`已從 PK 清單移除 ${c}`, 'info');
+    } else {
+      if (state.pkCodes.length >= 4) {
+        showToast('PK 比較器最多同時支援 4 檔 ETF，請先移除一檔', 'warn');
+        return;
+      }
+      state.pkCodes.push(c);
+      showToast(`已加入 ${c} 至多檔 PK 比較器`, 'success');
+    }
+    saveStorage('tw_etf_pk_codes_v1', state.pkCodes);
+    updatePkBadge();
+    const panel = document.getElementById('etf-pk-panel');
+    if (panel && !panel.classList.contains('hidden')) renderPkPanel();
+  }
+
+  function calcHoldingOverlap(eA, eB) {
+    const dA = generateETFDetails(eA).holdings || [];
+    const dB = generateETFDetails(eB).holdings || [];
+    if (!dA.length || !dB.length) return { pct: 0, shared: [] };
+    const mapB = new Map(dB.map(h => [h.code, h]));
+    let sumMin = 0;
+    const shared = [];
+    for (const h of dA) {
+      const m = mapB.get(h.code);
+      if (m) {
+        const w = Math.min(Number(h.weight) || 0, Number(m.weight) || 0);
+        sumMin += w;
+        shared.push({ code: h.code, name: h.name, wA: h.weight, wB: m.weight, minW: w });
+      }
+    }
+    shared.sort((a, b) => b.minW - a.minW);
+    return { pct: +sumMin.toFixed(1), shared };
+  }
+
+  function renderPkPanel() {
+    const panel = document.getElementById('etf-pk-panel');
+    if (!panel) return;
+    const list = state.pkCodes.map(c => state.etfs.find(x => x.code === c)).filter(Boolean);
+    const colors = ['#3b82f6', '#f43f5e', '#10b981', '#f59e0b'];
+
+    // Pairwise overlap summary
+    const overlapRows = [];
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const ov = calcHoldingOverlap(list[i], list[j]);
+        overlapRows.push({ a: list[i], b: list[j], ...ov });
+      }
+    }
+
+    panel.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300">⚔️ ETF 多檔 PK 比較器（含息總報酬走勢 × 風險量化 × 成分股重疊度）</div>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <input id="etf-pk-add-input" list="etf-all-datalist" type="text" placeholder="輸入代號如 00981A" class="w-32 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+          <button id="etf-pk-add-btn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">加入</button>
+          <button id="etf-pk-preset-div" type="button" class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">高息三雄</button>
+          <button id="etf-pk-preset-mkt" type="button" class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">市值×正2</button>
+        </div>
+      </div>
+      <datalist id="etf-all-datalist">${state.etfs.slice(0, 420).map(e => `<option value="${escEtf(e.code)}">${escEtf(e.code)} ${escEtf(e.name)}</option>`).join('')}</datalist>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        ${list.map((e, idx) => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:${colors[idx % colors.length]}"></span>
+            <span>${escEtf(e.code)} ${escEtf(e.name)}</span>
+            <button type="button" data-pk-rm="${escEtf(e.code)}" class="text-slate-400 hover:text-rose-500 cursor-pointer ml-0.5">✕</button>
+          </span>`).join('')}
+        ${!list.length ? '<span class="text-xs text-slate-400">請輸入代號或在下方 ETF 卡片點「+PK」加入（最多 4 檔）。</span>' : ''}
+      </div>
+
+      ${list.length ? `
+      <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3 space-y-2">
+        <div class="text-[11px] font-bold text-slate-600 dark:text-slate-300">📈 近 1 年含息總報酬走勢比較（起點歸一化 = 100）</div>
+        <div class="relative h-56"><canvas id="chart-etf-pk"></canvas></div>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+        <table class="w-full text-xs text-left border-collapse tabular-nums">
+          <thead class="bg-slate-100/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300">
+            <tr>
+              <th class="py-2 px-2.5">指標項目</th>
+              ${list.map(e => `<th class="py-2 px-2.5 text-right font-bold">${escEtf(e.code)}<div class="text-[10px] font-normal text-slate-400 truncate max-w-[90px] ml-auto">${escEtf(e.name)}</div></th>`).join('')}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            ${[
+              ['最新市價 / 折溢價', e => `${e.price.toFixed(2)} (${fmtPct(e.premiumPct)})`],
+              ['官方規模 (AUM)', e => e.aum > 0 ? `${e.aum.toFixed(1)} 億` : '--'],
+              ['年度內扣費用', e => `${e.fee.toFixed(2)}%`],
+              ['近 1 年含息總報酬', e => typeof e.tr1y === 'number' ? `<b class="${pctClass(e.tr1y)}">${fmtPct(e.tr1y)}</b>` : fmtPct(e.y1)],
+              ['近 2 年含息總報酬', e => typeof e.tr2y === 'number' ? `<b class="${pctClass(e.tr2y)}">${fmtPct(e.tr2y)}</b>` : '--'],
+              ['夏普值 (Sharpe)', e => typeof e.sharpe === 'number' ? `<b>${e.sharpe.toFixed(2)}</b>` : '--'],
+              ['近 1 年最大回撤', e => typeof e.mdd1y === 'number' ? `-${e.mdd1y.toFixed(1)}%` : '--'],
+              ['年化波動 / Beta', e => `${typeof e.volAnn === 'number' ? e.volAnn.toFixed(1) + '%' : '--'} / ${typeof e.beta === 'number' ? e.beta.toFixed(2) : '--'}`],
+              ['年殖利率 / 配息頻率', e => `${e.yieldPct > 0 ? e.yieldPct.toFixed(2) + '%' : '不配息'} (${escEtf(e.freq)})`],
+              ['填息率 / 平均天數', e => typeof e.fillRatePct === 'number' ? `${e.fillRatePct}% (${e.avgFillDays != null ? e.avgFillDays + '日' : '--'})` : '--'],
+              ['近5日三大法人 (張)', e => e.totSum5 != null ? `<span class="${pctClass(e.totSum5)}">${e.totSum5 > 0 ? '+' : ''}${fmtNum(e.totSum5)}</span>` : '--'],
+              ['集保400張大戶比', e => typeof e.p400 === 'number' ? `${e.p400.toFixed(1)}%` : '--']
+            ].map(([lbl, fn]) => `
+              <tr>
+                <td class="py-1.5 px-2.5 text-slate-500 font-medium whitespace-nowrap">${lbl}</td>
+                ${list.map(e => `<td class="py-1.5 px-2.5 text-right whitespace-nowrap">${fn(e)}</td>`).join('')}
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      ${overlapRows.length ? `
+      <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2 text-xs">
+        <div class="font-bold text-slate-700 dark:text-slate-200">🧩 成分股重疊度分析（前大持股權重交集，避免假分散）</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+          ${overlapRows.map(r => {
+            const warnCls = r.pct >= 35 ? 'text-rose-600 dark:text-rose-400' : r.pct >= 15 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400';
+            const topShared = r.shared.slice(0, 4).map(s => `${escEtf(s.name)}(${s.minW.toFixed(1)}%)`).join('、');
+            return `<div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 px-2.5 py-2 flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold">${escEtf(r.a.code)} × ${escEtf(r.b.code)}</span>
+                <span class="font-mono font-extrabold ${warnCls}">重疊 ${r.pct.toFixed(1)}%</span>
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${topShared ? '共同持股：' + topShared : '前大成分股無重疊（分散度佳）'}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>` : ''}
+      ` : ''}
+    `;
+
+    // Bind events
+    panel.querySelectorAll('[data-pk-rm]').forEach(btn => {
+      btn.addEventListener('click', () => togglePkCode(btn.dataset.pkRm));
+    });
+    const addBtn = document.getElementById('etf-pk-add-btn');
+    const addInp = document.getElementById('etf-pk-add-input');
+    if (addBtn && addInp) {
+      const doAdd = () => {
+        const code = addInp.value.trim().toUpperCase();
+        if (!code) return;
+        if (!state.etfs.some(e => e.code === code)) { showToast(`找不到代號 ${code}`, 'warn'); return; }
+        if (!state.pkCodes.includes(code)) togglePkCode(code);
+        addInp.value = '';
+      };
+      addBtn.addEventListener('click', doAdd);
+      addInp.addEventListener('keydown', ev => { if (ev.key === 'Enter') doAdd(); });
+    }
+    const pDiv = document.getElementById('etf-pk-preset-div');
+    if (pDiv) pDiv.addEventListener('click', () => { state.pkCodes = ['0056', '00878', '00919', '00713']; saveStorage('tw_etf_pk_codes_v1', state.pkCodes); updatePkBadge(); renderPkPanel(); });
+    const pMkt = document.getElementById('etf-pk-preset-mkt');
+    if (pMkt) pMkt.addEventListener('click', () => { state.pkCodes = ['0050', '006208', '00631L', '00981A']; saveStorage('tw_etf_pk_codes_v1', state.pkCodes); updatePkBadge(); renderPkPanel(); });
+
+    // Render Normalized Total Return Chart
+    const canvas = document.getElementById('chart-etf-pk');
+    if (canvas && list.length && typeof Chart === 'function') {
+      if (pkChartInst) { pkChartInst.destroy(); pkChartInst = null; }
+      const dateSet = new Set();
+      list.forEach(e => (e.trSeries || []).forEach(pt => dateSet.add(pt[0])));
+      const labels = [...dateSet].sort();
+      if (labels.length >= 2) {
+        const { text, grid } = chartColors();
+        const datasets = list.map((e, idx) => {
+          const map = new Map((e.trSeries || []).map(pt => [pt[0], pt[1]]));
+          let lastV = null;
+          const data = labels.map(d => {
+            if (map.has(d)) lastV = map.get(d);
+            return lastV;
+          });
+          return {
+            label: `${e.code} ${e.name}`,
+            data,
+            borderColor: colors[idx % colors.length],
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            pointRadius: 0,
+            tension: 0.2
+          };
+        });
+        pkChartInst = new Chart(canvas, {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { position: 'bottom', labels: { color: text, font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: text, maxTicksLimit: 8 }, grid: { color: grid } },
+              y: { ticks: { color: text }, grid: { color: grid } }
+            }
+          }
+        });
+      }
+    }
+  }
+
+  function renderDivSimPanel() {
+    const panel = document.getElementById('etf-divsim-panel');
+    if (!panel) return;
+    const months = Array.from({ length: 12 }, () => 0);
+    const nhiWarnings = [];
+    let totalAnnualDiv = 0;
+    let totalInvestVal = 0;
+    let totalNhiFee = 0;
+
+    const rows = state.divSimItems.map((it, idx) => {
+      const e = state.etfs.find(x => x.code === it.code);
+      const shares = Math.max(0, Number(it.shares) || 0);
+      if (!e) return { idx, code: it.code, name: '未找到', shares, annualDiv: 0, singleDiv: 0, months: [], nhiFee: 0, val: 0, maxSafeLots: null };
+      const val = shares * e.price;
+      totalInvestVal += val;
+      const annualPerShare = (e.trailing12mCash > 0) ? e.trailing12mCash : (e.yieldPct > 0 ? e.price * (e.yieldPct / 100) : 0);
+      let mList = Array.isArray(e.divMonths) && e.divMonths.length ? e.divMonths : [];
+      if (!mList.length && annualPerShare > 0) {
+        if (e.freq === '月配') mList = [1,2,3,4,5,6,7,8,9,10,11,12];
+        else if (e.freq === '雙月配') mList = [2,4,6,8,10,12];
+        else if (e.freq === '季配') mList = [3,6,9,12];
+        else if (e.freq === '半年配') mList = [1,7];
+        else if (e.freq === '年配') mList = [10];
+      }
+      const annualDiv = shares * annualPerShare;
+      const perPay = mList.length ? (annualDiv / mList.length) : 0;
+      const perSharePay = mList.length ? (annualPerShare / mList.length) : 0;
+      let itemNhi = 0;
+      mList.forEach(m => {
+        if (m >= 1 && m <= 12) months[m - 1] += perPay;
+        if (perPay >= 20000) itemNhi += Math.round(perPay * 0.0211);
+      });
+      totalAnnualDiv += annualDiv;
+      totalNhiFee += itemNhi;
+      const maxSafeLots = perSharePay > 0 ? Math.floor((19999 / perSharePay) / 1000) : null;
+      if (perPay >= 20000) {
+        nhiWarnings.push(`${e.code} ${e.name} 單次領息約 ${fmtNum(Math.round(perPay))} 元（≥2萬，全年估扣補充保費 ${fmtNum(itemNhi)} 元；控制在 ${maxSafeLots} 張內可免扣）`);
+      }
+      return { idx, code: e.code, name: e.name, shares, annualDiv, singleDiv: perPay, months: mList, nhiFee: itemNhi, val, maxSafeLots };
+    });
+
+    const netAnnual = Math.max(0, totalAnnualDiv - totalNhiFee);
+    const effYield = totalInvestVal > 0 ? (netAnnual / totalInvestVal) * 100 : 0;
+
+    panel.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-bold text-amber-700 dark:text-amber-300">💰 存股月月配現金流＆二代健保（2.11%）試算器</div>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <input id="divsim-code-in" list="etf-all-datalist" type="text" placeholder="代號如 00919" class="w-28 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+          <input id="divsim-shares-in" type="number" min="100" step="1000" value="5000" placeholder="股數" class="w-24 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs tabular-nums" />
+          <button id="divsim-add-btn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer">新增</button>
+          <button id="divsim-import-btn" type="button" class="px-2.5 py-1 rounded-lg border border-amber-400 text-amber-700 dark:text-amber-300 font-bold hover:bg-amber-50 dark:hover:bg-amber-950/50 cursor-pointer">從自選股帶入</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-2.5">
+          <div class="text-[10px] text-slate-500">試算總市值</div>
+          <div class="font-extrabold text-sm">${fmtNum(Math.round(totalInvestVal))} 元</div>
+        </div>
+        <div class="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 p-2.5">
+          <div class="text-[10px] text-amber-700 dark:text-amber-300">全年預估領息（稅前）</div>
+          <div class="font-extrabold text-sm text-amber-600 dark:text-amber-400">${fmtNum(Math.round(totalAnnualDiv))} 元</div>
+          <div class="text-[10px] text-slate-500">月均 ${fmtNum(Math.round(totalAnnualDiv / 12))} 元</div>
+        </div>
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-2.5">
+          <div class="text-[10px] text-slate-500">預估二代健保 (2.11%)</div>
+          <div class="font-extrabold text-sm ${totalNhiFee > 0 ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}">${totalNhiFee > 0 ? '-' + fmtNum(totalNhiFee) + ' 元' : '0 元 (免扣)'}</div>
+        </div>
+        <div class="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 p-2.5">
+          <div class="text-[10px] text-emerald-700 dark:text-emerald-300">實領年息 / 淨殖利率</div>
+          <div class="font-extrabold text-sm text-emerald-600 dark:text-emerald-400">${fmtNum(Math.round(netAnnual))} 元 (${effYield.toFixed(2)}%)</div>
+        </div>
+      </div>
+
+      ${nhiWarnings.length ? `<div class="rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 px-3 py-2 text-[11px] text-rose-700 dark:text-rose-300 space-y-0.5">
+        <div class="font-bold">⚠️ 二代健保補充保費警戒（單筆股利 ≥ 20,000 元將扣 2.11%）：</div>
+        ${nhiWarnings.map(w => `<div>• ${escEtf(w)}</div>`).join('')}
+      </div>` : ''}
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
+          <div class="text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-2">📊 1～12 月預估領息分布（元）</div>
+          <div class="relative h-48"><canvas id="chart-etf-divsim"></canvas></div>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <table class="w-full text-xs tabular-nums">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-500">
+              <tr><th class="py-1.5 px-2 text-left">標的</th><th class="py-1.5 px-2 text-right">股數</th><th class="py-1.5 px-2 text-right">單次領息</th><th class="py-1.5 px-2 text-right">全年領息</th><th class="py-1.5 px-2 text-center">刪</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${rows.map(r => `
+                <tr>
+                  <td class="py-1.5 px-2 font-bold">${escEtf(r.code)} <span class="font-normal text-slate-400 text-[10px]">${escEtf(r.name)}</span><div class="text-[10px] text-slate-400">${r.months.length ? r.months.join(',') + '月' : '無配息'}</div></td>
+                  <td class="py-1.5 px-2 text-right"><input type="number" min="0" step="1000" value="${r.shares}" data-divsim-sh="${r.idx}" class="w-20 px-1.5 py-0.5 text-right rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" /></td>
+                  <td class="py-1.5 px-2 text-right ${r.singleDiv >= 20000 ? 'text-rose-500 font-bold' : ''}">${fmtNum(Math.round(r.singleDiv))}</td>
+                  <td class="py-1.5 px-2 text-right font-bold text-amber-600 dark:text-amber-400">${fmtNum(Math.round(r.annualDiv))}</td>
+                  <td class="py-1.5 px-2 text-center"><button type="button" data-divsim-rm="${r.idx}" class="text-slate-400 hover:text-rose-500 cursor-pointer">✕</button></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    panel.querySelectorAll('[data-divsim-sh]').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const i = Number(inp.dataset.divsimSh);
+        if (state.divSimItems[i]) {
+          state.divSimItems[i].shares = Math.max(0, Number(inp.value) || 0);
+          saveStorage('tw_etf_divsim_v1', state.divSimItems);
+          renderDivSimPanel();
+        }
+      });
+    });
+    panel.querySelectorAll('[data-divsim-rm]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.divSimItems.splice(Number(btn.dataset.divsimRm), 1);
+        saveStorage('tw_etf_divsim_v1', state.divSimItems);
+        renderDivSimPanel();
+      });
+    });
+    const addB = document.getElementById('divsim-add-btn');
+    if (addB) {
+      addB.addEventListener('click', () => {
+        const c = (document.getElementById('divsim-code-in')?.value || '').trim().toUpperCase();
+        const sh = Math.max(0, Number(document.getElementById('divsim-shares-in')?.value) || 0);
+        if (!c || !state.etfs.some(e => e.code === c)) { showToast('請輸入有效台股 ETF 代號', 'warn'); return; }
+        const ex = state.divSimItems.find(x => x.code === c);
+        if (ex) ex.shares += sh;
+        else state.divSimItems.push({ code: c, shares: sh });
+        saveStorage('tw_etf_divsim_v1', state.divSimItems);
+        renderDivSimPanel();
+      });
+    }
+    const impB = document.getElementById('divsim-import-btn');
+    if (impB) {
+      impB.addEventListener('click', () => {
+        const brief = (window.__appHub && window.__appHub.exportBriefStocks) ? window.__appHub.exportBriefStocks() : [];
+        const found = brief.filter(s => /^00\d{2,4}[A-Z]?$/.test(String(s.symbol || '').toUpperCase()) && Number(s.shares) > 0);
+        if (!found.length) { showToast('自選股中目前沒有輸入股數的台股 ETF', 'warn'); return; }
+        state.divSimItems = found.map(s => ({ code: String(s.symbol).toUpperCase(), shares: Number(s.shares) }));
+        saveStorage('tw_etf_divsim_v1', state.divSimItems);
+        showToast(`已帶入 ${found.length} 檔自選 ETF 持股`, 'success');
+        renderDivSimPanel();
+      });
+    }
+
+    const canvas = document.getElementById('chart-etf-divsim');
+    if (canvas && typeof Chart === 'function') {
+      if (divSimChartInst) { divSimChartInst.destroy(); divSimChartInst = null; }
+      const { text, grid } = chartColors();
+      divSimChartInst = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+          datasets: [{
+            label: '預估領息 (元)',
+            data: months.map(v => Math.round(v)),
+            backgroundColor: months.map(v => v >= 20000 ? '#f43f5e' : '#f59e0b'),
+            borderRadius: 5
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: text }, grid: { display: false } },
+            y: { ticks: { color: text }, grid: { color: grid } }
+          }
+        }
+      });
+    }
+  }
+
+  function renderExDivPanel() {
+    const panel = document.getElementById('etf-exdiv-panel');
+    if (!panel) return;
+    const list = state.upcomingExDivs || [];
+    const icsUrl = 'https://cch1007.github.io/my-stock-brief/data/tw_etf_dividends.ics';
+    panel.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-bold text-emerald-700 dark:text-emerald-300">📅 證交所／櫃買中心官方除息預告（共 ${list.length} 檔）</div>
+        <a href="${icsUrl}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">📥 訂閱 .ics 除息行事曆</a>
+      </div>
+      ${list.length ? `
+      <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 max-h-72 overflow-y-auto">
+        <table class="w-full text-xs tabular-nums">
+          <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <tr><th class="py-2 px-2.5 text-left">除息交易日</th><th class="py-2 px-2.5 text-left">標的</th><th class="py-2 px-2.5 text-right">每股配息</th><th class="py-2 px-2.5 text-right">單次殖利率</th><th class="py-2 px-2.5 text-right">參考價</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            ${list.map(it => `
+              <tr data-exdiv-open="${escEtf(it.code)}" class="hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25 cursor-pointer">
+                <td class="py-1.5 px-2.5 font-mono font-bold">${escEtf(it.exDate)} <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">${it.daysLeft <= 0 ? '今日' : it.daysLeft + '天後'}</span></td>
+                <td class="py-1.5 px-2.5 font-bold">${escEtf(it.code)} <span class="font-normal text-slate-500">${escEtf(it.name)}</span></td>
+                <td class="py-1.5 px-2.5 text-right font-mono font-bold text-amber-600 dark:text-amber-400">${it.cash != null ? it.cash + ' 元' : '待公告'}</td>
+                <td class="py-1.5 px-2.5 text-right font-mono">${it.singleYieldPct != null ? it.singleYieldPct + '%' : '--'}</td>
+                <td class="py-1.5 px-2.5 text-right font-mono">${it.price != null ? Number(it.price).toFixed(2) : '--'}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>` : '<div class="text-xs text-slate-400 py-3 text-center">目前交易所尚無未來除息預告公告。</div>'}
+    `;
+    panel.querySelectorAll('[data-exdiv-open]').forEach(tr => {
+      tr.addEventListener('click', () => openDetailPage(tr.dataset.exdivOpen, 'home'));
+    });
+  }
+
+  function bindProToolButtons() {
+    const toggleOne = (showId, renderFn) => {
+      ['etf-pk-panel', 'etf-divsim-panel', 'etf-exdiv-panel'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (id === showId) {
+          const willShow = el.classList.contains('hidden');
+          el.classList.toggle('hidden', !willShow);
+          if (willShow && typeof renderFn === 'function') renderFn();
+        } else {
+          el.classList.add('hidden');
+        }
+      });
+    };
+    const bPk = document.getElementById('btn-open-etf-pk');
+    const bDiv = document.getElementById('btn-open-div-sim');
+    const bEx = document.getElementById('btn-open-exdiv-cal');
+    if (bPk) bPk.addEventListener('click', () => toggleOne('etf-pk-panel', renderPkPanel));
+    if (bDiv) bDiv.addEventListener('click', () => toggleOne('etf-divsim-panel', renderDivSimPanel));
+    if (bEx) bEx.addEventListener('click', () => toggleOne('etf-exdiv-panel', renderExDivPanel));
+    updatePkBadge();
+  }
+
+  async function loadEtfMasterWarehouse() {
+    const statusEl = document.getElementById('etf-master-status');
+    try {
+      const [rM, rH] = await Promise.all([
+        fetch(`./data/etf_master.json?v=${Math.floor(Date.now() / 600000)}`).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch(`./data/etf_holdings.json?v=${Math.floor(Date.now() / 600000)}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      ]);
+      if (!rM || !Array.isArray(rM.etfs) || rM.etfs.length < 50) {
+        if (statusEl) statusEl.textContent = '離線模式（內建精選快照）';
+        return;
+      }
+      const holdMap = (rH && rH.byCode) ? rH.byCode : {};
+      const byCode = new Map(state.etfs.map(e => [e.code, e]));
+      let added = 0;
+
+      rM.etfs.forEach(m => {
+        if (!m || !m.code) return;
+        let e = byCode.get(m.code);
+        if (!e) {
+          const isBond = /[BD]$/.test(m.code) || (m.name || '').includes('債');
+          const isLev = /[LR]$/.test(m.code) || (m.name || '').includes('正2') || (m.name || '').includes('反1');
+          const isAct = /[AD]$/.test(m.code) || (m.name || '').startsWith('主動');
+          const risk = isLev ? 'RR5' : isBond ? 'RR2' : 'RR4';
+          const estFee = isLev ? 1.04 : isBond ? 0.24 : isAct ? 0.75 : 0.40;
+          const bondMeta = isBond ? {
+            term: /20|25|長/.test(m.name) ? '長天期' : /1-5|0-5|1-3|短/.test(m.name) ? '短天期' : '中天期',
+            credit: /美債|公債|國庫/.test(m.name) ? '公債' : /非投|高收/.test(m.name) ? '非投資等級' : '投資等級'
+          } : null;
+          e = hydrateETF([
+            m.code, m.name, m.market || '上市', m.issuer || '其他', rM.tradeDate || '2026-12-31',
+            m.price || 15, m.chgPct || 0, m.nav || m.price || 15, m.aum || 0, estFee,
+            m.freq || '不配息', m.yieldPct || 0, m.vol || 0,
+            m.m1 ?? 0, m.m3 ?? 0, m.y1 ?? 0, risk, m.tsmcPctReal || 0, m.top10PctReal || 45,
+            m.name, isAct ? '主動團隊' : '官方自動同步', bondMeta
+          ]);
+          state.etfs.push(e);
+          byCode.set(m.code, e);
+          added++;
+        }
+
+        // 覆寫成最新真實官方數據（若當日盤中已被即時報價更新，保留較新的盤中價）
+        if (!state.liveUpdatedCodes.has(m.code)) {
+          if (m.price > 0) e.price = m.price;
+          if (typeof m.chgVal === 'number') e.chgVal = m.chgVal;
+          if (typeof m.chgPct === 'number') e.chgPct = m.chgPct;
+          if (typeof m.vol === 'number' && m.vol >= 0) e.vol = m.vol;
+          if (m.nav > 0 && m.navReal) {
+            e.nav = m.nav;
+            e._liveNavUpdated = true;
+            e._navStale = false;
+            e.premiumPct = typeof m.premPct === 'number' ? m.premPct : +(((e.price - e.nav) / e.nav) * 100).toFixed(2);
+          }
+        }
+        if (typeof m.aum === 'number' && m.aum > 0) e.aum = m.aum;
+        if (typeof m.m1 === 'number') e.m1 = m.m1;
+        if (typeof m.m3 === 'number') e.m3 = m.m3;
+        if (typeof m.y1 === 'number') e.y1 = m.y1;
+        if (typeof m.tr1m === 'number') e.tr1m = m.tr1m;
+        if (typeof m.tr3m === 'number') e.tr3m = m.tr3m;
+        if (typeof m.tr6m === 'number') e.tr6m = m.tr6m;
+        if (typeof m.trYtd === 'number') e.trYtd = m.trYtd;
+        if (typeof m.tr1y === 'number') e.tr1y = m.tr1y;
+        if (typeof m.tr2y === 'number') e.tr2y = m.tr2y;
+        if (typeof m.volAnn === 'number') e.volAnn = m.volAnn;
+        if (typeof m.sharpe === 'number') e.sharpe = m.sharpe;
+        if (typeof m.mdd1y === 'number') e.mdd1y = m.mdd1y;
+        if (typeof m.beta === 'number') e.beta = m.beta;
+        if (typeof m.hi52w === 'number') e.hi52w = m.hi52w;
+        if (typeof m.lo52w === 'number') e.lo52w = m.lo52w;
+        if (typeof m.pos52wPct === 'number') e.pos52wPct = m.pos52wPct;
+        if (typeof m.dd52wPct === 'number') e.dd52wPct = m.dd52wPct;
+        if (typeof m.yieldPct === 'number' && m.yieldPct >= 0) e.yieldPct = m.yieldPct;
+        if (typeof m.trailing12mCash === 'number') { e.trailing12mCash = m.trailing12mCash; e._realTrailing12mCash = m.trailing12mCash; }
+        if (m.freq && (m.trailing12mCash > 0 || !e.freq)) e.freq = m.freq;
+        if (Array.isArray(m.divMonths)) e.divMonths = m.divMonths;
+        if (typeof m.avgFillDays === 'number') e.avgFillDays = m.avgFillDays;
+        if (typeof m.fillRatePct === 'number') e.fillRatePct = m.fillRatePct;
+        e.nextExDiv = m.nextExDiv || null;
+        e.tdccDate = m.tdccDate || '';
+        e.p400 = m.p400 ?? null;
+        e.p1000 = m.p1000 ?? null;
+        e.holders = m.holders ?? null;
+        e.p400Diff = m.p400Diff ?? null;
+        e.holdersDiff = m.holdersDiff ?? null;
+        e.fSum5 = m.fSum5 ?? null;
+        e.tSum5 = m.tSum5 ?? null;
+        e.totSum5 = m.totSum5 ?? null;
+        e.fStreak = m.fStreak ?? 0;
+        e.tStreak = m.tStreak ?? 0;
+        if (Array.isArray(m.holdersHist) && m.holdersHist.length) e._realHoldersHist = m.holdersHist;
+        if (Array.isArray(m.chips) && m.chips.length) e._realChips = m.chips;
+        if (Array.isArray(m.navHist) && m.navHist.length) e._realNavHist = m.navHist;
+        if (Array.isArray(m.priceHistory30) && m.priceHistory30.length) e._realPriceHistory = m.priceHistory30;
+        if (Array.isArray(m.trSeries) && m.trSeries.length) e.trSeries = m.trSeries;
+        if (Array.isArray(m.dividends) && m.dividends.length) e._realDividends = m.dividends;
+
+        const hr = holdMap[m.code];
+        if (hr && Array.isArray(hr.holdings) && hr.holdings.length) {
+          e._realHoldings = hr.holdings;
+          e._realHoldingsAsOf = hr.asOf || rM.tradeDate;
+          e._realSectors = Array.isArray(hr.sectors) ? hr.sectors : [];
+          e._realRebalances = Array.isArray(hr.rebalances) ? hr.rebalances : [];
+          if (typeof hr.top10Pct === 'number' && hr.top10Pct > 0) e.top10Pct = hr.top10Pct;
+          if (typeof hr.tsmcPct === 'number') e.tsmcPct = hr.tsmcPct;
+        }
+      });
+
+      state.upcomingExDivs = Array.isArray(rM.upcomingExDivs) ? rM.upcomingExDivs : [];
+      state.masterMeta = { updatedAt: rM.updatedAt, tradeDate: rM.tradeDate, tdccDate: rM.tdccDate, count: state.etfs.length, stats: rM.stats };
+      const exBadge = document.getElementById('etf-exdiv-badge');
+      if (exBadge) exBadge.textContent = String(state.upcomingExDivs.length);
+      const subEl = document.getElementById('home-subtitle');
+      if (subEl) subEl.textContent = `全市場上市／上櫃・主動・平衡・債券・槓反・期貨・${state.etfs.length} 檔官方日數據倉 (${rM.tradeDate})`;
+      if (statusEl) {
+        const s = rM.stats || {};
+        statusEl.textContent = `✅ 官方數據倉 ${rM.tradeDate}｜${state.etfs.length} 檔・量化 ${s.withQuant || 0}・真實持股 ${s.withHoldings || 0}${rM.tdccDate ? `・集保 ${rM.tdccDate}` : ''}`;
+      }
+      renderHome();
+      updateEtfCoverageUI();
+      if (state.view === 'category') renderCategoryGrid();
+      else if (state.view === 'watchlist') renderWatchlistPage();
+      else if (state.view === 'detail' && state.currentDetailCode) {
+        const keep = state.currentDetailTab || 'overview';
+        renderDetailPage(state.currentDetailCode);
+        activateDetailTab(keep);
+      }
+    } catch (_) {
+      if (statusEl) statusEl.textContent = '離線模式（內建精選快照）';
+    }
+  }
+
   // Initial render & GAS auto-refresh init
+  bindProToolButtons();
   renderHome();
   startAutoRefreshTimer();
   updateEtfCoverageUI();
+  loadEtfMasterWarehouse();
   if (state.gasUrl) fetchLiveQuotesFromGAS(false, false);
 })();
   </script>

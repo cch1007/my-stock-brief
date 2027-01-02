@@ -38,32 +38,42 @@ const SECTORS = [
   {
     id: "ai_compute", name: "AI 算力與先進製程", short: "AI算力",
     us: ["NVDA", "TSM", "AVGO", "AMD", "ASML"],
-    tw: [{ sym: "2330.TW", code: "2330", name: "台積電" }, { sym: "3711.TW", code: "3711", name: "日月光投控" }, { sym: "3661.TW", code: "3661", name: "世芯-KY" }, { sym: "3131.TWO", code: "3131", name: "弘塑" }],
+    tw: [{ sym: "2330.TW", code: "2330", name: "台積電" }, { sym: "3711.TW", code: "3711", name: "日月光投控" }, { sym: "3661.TW", code: "3661", name: "世芯-KY" }, { sym: "3443.TW", code: "3443", name: "創意" }],
   },
   {
-    id: "ai_server", name: "AI 伺服器與液冷電源", short: "AI伺服器",
+    id: "cowos_equip", name: "CoWoS 先進封裝設備", short: "封裝設備",
+    us: ["ASML", "AMAT", "LRCX", "KLAC"],
+    tw: [{ sym: "3131.TWO", code: "3131", name: "弘塑" }, { sym: "3583.TW", code: "3583", name: "辛耘" }, { sym: "3680.TWO", code: "3680", name: "家登" }, { sym: "6187.TWO", code: "6187", name: "萬潤" }],
+  },
+  {
+    id: "ai_server", name: "AI 伺服器與液冷散熱", short: "AI伺服器",
     us: ["VRT", "SMCI", "DELL"],
-    tw: [{ sym: "2382.TW", code: "2382", name: "廣達" }, { sym: "3231.TW", code: "3231", name: "緯創" }, { sym: "2317.TW", code: "2317", name: "鴻海" }, { sym: "3017.TW", code: "3017", name: "奇鋐" }, { sym: "2308.TW", code: "2308", name: "台達電" }],
+    tw: [{ sym: "2382.TW", code: "2382", name: "廣達" }, { sym: "3231.TW", code: "3231", name: "緯創" }, { sym: "6669.TW", code: "6669", name: "緯穎" }, { sym: "2317.TW", code: "2317", name: "鴻海" }, { sym: "3017.TW", code: "3017", name: "奇鋐" }, { sym: "3324.TWO", code: "3324", name: "雙鴻" }],
+  },
+  {
+    id: "ai_power", name: "AI 電力與資料中心能源", short: "AI電力",
+    us: ["CEG", "VST", "ETN"],
+    tw: [{ sym: "2308.TW", code: "2308", name: "台達電" }, { sym: "1519.TW", code: "1519", name: "華城" }, { sym: "1513.TW", code: "1513", name: "中興電" }, { sym: "1503.TW", code: "1503", name: "士電" }],
   },
   {
     id: "memory_hbm", name: "HBM 與記憶體", short: "記憶體",
     us: ["MU", "WDC"],
-    tw: [{ sym: "2408.TW", code: "2408", name: "南亞科" }, { sym: "8299.TWO", code: "8299", name: "群聯" }, { sym: "3260.TWO", code: "3260", name: "威剛" }],
+    tw: [{ sym: "2408.TW", code: "2408", name: "南亞科" }, { sym: "2344.TW", code: "2344", name: "華邦電" }, { sym: "8299.TWO", code: "8299", name: "群聯" }, { sym: "3260.TWO", code: "3260", name: "威剛" }],
   },
   {
-    id: "cpo_network", name: "矽光子 CPO 與網通", short: "矽光子CPO",
+    id: "cpo_network", name: "矽光子 CPO 與高速網通", short: "矽光子CPO",
     us: ["MRVL", "ANET", "COHR"],
-    tw: [{ sym: "2345.TW", code: "2345", name: "智邦" }, { sym: "3163.TWO", code: "3163", name: "波若威" }, { sym: "6442.TW", code: "6442", name: "光聖" }],
+    tw: [{ sym: "2345.TW", code: "2345", name: "智邦" }, { sym: "2383.TW", code: "2383", name: "台光電" }, { sym: "3163.TWO", code: "3163", name: "波若威" }, { sym: "6442.TW", code: "6442", name: "光聖" }, { sym: "3363.TWO", code: "3363", name: "上詮" }],
   },
   {
     id: "cloud_capex", name: "四大雲端巨頭 CapEx", short: "雲端巨頭",
     us: ["MSFT", "GOOGL", "AMZN", "META"],
-    tw: [{ sym: "2382.TW", code: "2382", name: "廣達" }, { sym: "6669.TW", code: "6669", name: "緯穎" }, { sym: "2345.TW", code: "2345", name: "智邦" }],
+    tw: [{ sym: "2382.TW", code: "2382", name: "廣達" }, { sym: "6669.TW", code: "6669", name: "緯穎" }, { sym: "2345.TW", code: "2345", name: "智邦" }, { sym: "2383.TW", code: "2383", name: "台光電" }],
   },
   {
     id: "edge_ai", name: "消費電子與邊緣 AI", short: "邊緣AI",
     us: ["AAPL", "QCOM"],
-    tw: [{ sym: "2454.TW", code: "2454", name: "聯發科" }, { sym: "2317.TW", code: "2317", name: "鴻海" }, { sym: "3008.TW", code: "3008", name: "大立光" }],
+    tw: [{ sym: "2454.TW", code: "2454", name: "聯發科" }, { sym: "2317.TW", code: "2317", name: "鴻海" }, { sym: "3008.TW", code: "3008", name: "大立光" }, { sym: "2379.TW", code: "2379", name: "瑞昱" }],
   },
   {
     id: "robotics_ev", name: "機器人與自駕", short: "機器人",
@@ -78,8 +88,9 @@ const SECTORS = [
 ];
 
 const TW_REV_TARGETS = new Set([
-  "2330", "2317", "2382", "3231", "6669", "3017", "2308", "2345",
-  "2454", "3711", "3661", "2408", "3131", "8299", "3163", "3491", "6442", "2383",
+  "2330", "2317", "2382", "3231", "6669", "3017", "3324", "2308", "2345", "2383",
+  "2454", "3711", "3661", "3443", "2408", "2344", "3131", "3583", "3680", "6187",
+  "8299", "3260", "3163", "3363", "6442", "3491", "1519", "1513", "2049", "2313",
 ]);
 
 function round2(n) {
@@ -198,21 +209,21 @@ function parseRssItems(xml, defaultSource = "RSS") {
 function matchGiants(text) {
   const t = String(text || "");
   const patterns = [
-    ["NVDA", /\b(NVDA|Nvidia|Jensen Huang|Blackwell|Rubin)\b/i],
-    ["TSM",  /\b(TSM|TSMC|Taiwan Semiconductor|CoWoS|C\.?C\.?\s*Wei)\b/i],
-    ["AVGO", /\b(AVGO|Broadcom|Hock Tan)\b/i],
-    ["AMD",  /\b(AMD|Lisa Su|MI3[05]0|MI400)\b/i],
-    ["ASML", /\b(ASML|Christophe Fouquet|High-NA|EUV)\b/i],
-    ["MSFT", /\b(MSFT|Microsoft|Satya Nadella|Azure)\b/i],
-    ["GOOGL",/\b(GOOGL|GOOG|Alphabet|Google Cloud|Sundar Pichai|TPU)\b/i],
-    ["AMZN", /\b(AMZN|Amazon|AWS|Andy Jassy|Trainium)\b/i],
+    ["NVDA", /\b(NVDA|Nvidia|Jensen Huang|Blackwell|Rubin)\b|輝達|黃仁勳/i],
+    ["TSM",  /\b(TSM|TSMC|Taiwan Semiconductor|CoWoS|C\.?C\.?\s*Wei)\b|台積電|魏哲家/i],
+    ["AVGO", /\b(AVGO|Broadcom|Hock Tan)\b|博通/i],
+    ["AMD",  /\b(AMD|Lisa Su|MI3[05]0|MI400)\b|超微|蘇姿丰/i],
+    ["ASML", /\b(ASML|Christophe Fouquet|High-NA|EUV)\b|艾司摩爾/i],
+    ["MSFT", /\b(MSFT|Microsoft|Satya Nadella|Azure)\b|微軟/i],
+    ["GOOGL",/\b(GOOGL|GOOG|Alphabet|Google Cloud|Sundar Pichai|TPU)\b|谷歌/i],
+    ["AMZN", /\b(AMZN|Amazon|AWS|Andy Jassy|Trainium)\b|亞馬遜/i],
     ["META", /\b(META|Meta Platforms|Zuckerberg|Llama)\b/i],
-    ["TSLA", /\b(TSLA|Tesla|Elon Musk|Optimus|Robotaxi|FSD)\b/i],
-    ["AAPL", /\b(AAPL|Apple|Tim Cook|iPhone|Apple Intelligence)\b/i],
-    ["MU",   /\b(MU|Micron|HBM3E|HBM4)\b/i],
-    ["MRVL", /\b(MRVL|Marvell|Matt Murphy)\b/i],
-    ["VRT",  /\b(VRT|Vertiv|liquid cooling)\b/i],
-    ["SMCI", /\b(SMCI|Super Micro|Supermicro|Charles Liang)\b/i],
+    ["TSLA", /\b(TSLA|Tesla|Elon Musk|Optimus|Robotaxi|FSD)\b|特斯拉|馬斯克/i],
+    ["AAPL", /\b(AAPL|Apple|Tim Cook|iPhone|Apple Intelligence)\b|蘋果/i],
+    ["MU",   /\b(MU|Micron|HBM3E|HBM4)\b|美光/i],
+    ["MRVL", /\b(MRVL|Marvell|Matt Murphy)\b|邁威爾/i],
+    ["VRT",  /\b(VRT|Vertiv|liquid cooling)\b|液冷|散熱/i],
+    ["SMCI", /\b(SMCI|Super Micro|Supermicro|Charles Liang)\b|美超微/i],
   ];
   const matched = [];
   for (const [sym, re] of patterns) {
@@ -236,9 +247,12 @@ async function fetchGiantNews() {
     '(Apple OR Micron OR Marvell OR Vertiv OR Supermicro) (CEO OR earnings OR HBM OR "liquid cooling" OR guidance) when:5d',
   ];
 
+  const twTechQuery = '(台積電 OR 輝達 OR CoWoS OR AI伺服器 OR 矽光子 OR HBM) (法說 OR 資本支出 OR 訂單 OR 產能 OR 營收) when:4d';
+
   const urls = [
     ...tickerBatches.map((s) => ({ src: "Yahoo Finance", url: `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${s}&region=US&lang=en-US` })),
     ...gnewsQueries.map((q) => ({ src: "Google News", url: `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en` })),
+    { src: "台灣科技財經", url: `https://news.google.com/rss/search?q=${encodeURIComponent(twTechQuery)}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant` },
   ];
 
   const rawLists = await mapLimit(urls, 4, async ({ src, url }) => {
@@ -379,7 +393,7 @@ ${newsBlock}
 }`;
 
   try {
-    // Dynamically discover active Flash models on this API key so model upgrades never 404
+    // 修復模型排序：明確優先選用 gemini-2.5-flash / gemini-2.5-pro / 非 lite 版本（不再因字母序挑中 flash-lite）
     let modelCandidates = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"];
     try {
       const lr = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {}, 12000);
@@ -388,11 +402,19 @@ ${newsBlock}
         const avail = (lj.models || [])
           .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
           .map((m) => String(m.name || "").replace(/^models\//, ""))
-          .filter((n) => /gemini/i.test(n) && !/embedding|imagen|veo|tts|audio|robotics|computer-use|image/i.test(n));
-        const flashes = avail.filter((n) => /flash/i.test(n)).sort((a, b) => b.localeCompare(a));
-        const others = avail.filter((n) => !/flash/i.test(n)).sort((a, b) => b.localeCompare(a));
-        const merged = [...flashes, ...others];
-        if (merged.length) modelCandidates = merged.slice(0, 5);
+          .filter((n) => /gemini/i.test(n) && !/embedding|imagen|veo|tts|audio|robotics|computer-use|image|preview-tts/i.test(n));
+        const rankModel = (n) => {
+          if (n === "gemini-2.5-flash") return 100;
+          if (/^gemini-2\.5-flash(?!.*lite)/i.test(n)) return 95;
+          if (n === "gemini-2.5-pro") return 90;
+          if (/^gemini-2\.0-flash(?!.*lite)/i.test(n)) return 80;
+          if (/flash/i.test(n) && !/lite/i.test(n)) return 70;
+          if (/pro/i.test(n)) return 60;
+          if (/lite/i.test(n)) return 30;
+          return 10;
+        };
+        const ranked = [...new Set(avail)].sort((a, b) => (rankModel(b) - rankModel(a)) || b.localeCompare(a));
+        if (ranked.length) modelCandidates = ranked.slice(0, 5);
       }
     } catch {
       // fall back to static list
@@ -930,15 +952,22 @@ async function main() {
   const now = taipeiNow();
   console.log(`[tech-trends] Start run at ${now.iso}`);
 
-  // 1. Fetch all US + TW + benchmark symbols
-  const symSet = new Set(["^GSPC", "^SOX", "SOXX", "IGV", "^TWII", "TWD=X", "TSM", "2330.TW"]);
+  // 1. Fetch all US + TW + 15 Giants + benchmark symbols + TW monthly revenues in parallel
+  const symSet = new Set(["^GSPC", "^SOX", "SOXX", "IGV", "^TWII", "TWD=X", "TSM", "2330.TW", ...Object.keys(GIANTS_15)]);
   for (const s of SECTORS) {
     s.us.forEach((x) => symSet.add(x));
     s.tw.forEach((x) => symSet.add(x.sym));
   }
   const symList = [...symSet];
-  const seriesArr = await mapLimit(symList, 8, fetchYahooSeries);
+  const [seriesArr, candidates, twRevenues, upcomingEarnings, indexValuation] = await Promise.all([
+    mapLimit(symList, 8, fetchYahooSeries),
+    fetchGiantNews(),
+    fetchTwMonthlyRevenue(),
+    fetchUpcomingEarnings(now.date),
+    computeIndexValuation(),
+  ]);
   const priceMap = Object.fromEntries(symList.map((sym, i) => [sym, seriesArr[i]]));
+  const revByCode = Object.fromEntries((twRevenues || []).map((r) => [r.code, r]));
 
   const gspc = priceMap["^GSPC"];
   const sox = priceMap["^SOX"];
@@ -966,26 +995,14 @@ async function main() {
         ? `軟體補漲 (${hwSwSpread20d}%)`
         : `軟硬均衡 (${hwSwSpread20d >= 0 ? "+" : ""}${hwSwSpread20d}%)`;
 
-  const macro = {
-    soxPrice: sox?.price ?? null,
-    soxRet5d: sox?.ret5d ?? null,
-    soxRet20d: sox?.ret20d ?? null,
-    gspcRet20d: gspc?.ret20d ?? null,
-    twiiRet20d: twii?.ret20d ?? null,
-    usdTwd: fx?.price ?? null,
-    tsmAdrPrice: tsmAdr?.price ?? null,
-    tw2330Price: tw2330?.price ?? null,
-    tsmAdrPremiumPct,
-    soxxRet20d: soxx?.ret20d ?? null,
-    igvRet20d: igv?.ret20d ?? null,
-    hwSwSpread20d,
-    hwSwLabel,
-  };
+  const soxSpSpread20d = (sox?.ret20d !== null && sox?.ret20d !== undefined && gspc?.ret20d !== null && gspc?.ret20d !== undefined)
+    ? round2(sox.ret20d - gspc.ret20d)
+    : null;
 
-  // 2. Score 8 tech sectors
+  // 2. Score 10 tech sectors with US-TW spread, linkage signal & official TW monthly revenue YoY
   const sectors = SECTORS.map((s) => {
     const usItems = s.us.map((sym) => ({ sym, ...priceMap[sym] })).filter((x) => x.price);
-    const twItems = s.tw.map((t) => ({ ...t, ...priceMap[t.sym] })).filter((x) => x.price);
+    const twItems = s.tw.map((t) => ({ ...t, ...priceMap[t.sym], revYoy: revByCode[t.code]?.yoyPct ?? null })).filter((x) => x.price);
 
     const usRet5d = avg(usItems.map((x) => x.ret5d));
     const usRet20d = avg(usItems.map((x) => x.ret20d));
@@ -993,24 +1010,49 @@ async function main() {
     const twRet5d = avg(twItems.map((x) => x.ret5d));
     const twRet20d = avg(twItems.map((x) => x.ret20d));
     const twRet60d = avg(twItems.map((x) => x.ret60d));
+    const sectorRevYoy = avg(twItems.map((x) => x.revYoy).filter((v) => v !== null && v > -80 && v < 400));
 
     const rs20d = (usRet20d !== null && gspc?.ret20d !== null && gspc?.ret20d !== undefined)
       ? round2(usRet20d - gspc.ret20d)
       : 0;
+    const twRs20d = (twRet20d !== null && twii?.ret20d !== null && twii?.ret20d !== undefined)
+      ? round2(twRet20d - twii.ret20d)
+      : 0;
+    const usTwSpread20d = (usRet20d !== null && twRet20d !== null) ? round2(usRet20d - twRet20d) : null;
 
-    // Composite trend score (0-100)
+    // 修正重複計權並融合台股基本面月營收動能
+    const revBonus = sectorRevYoy !== null ? clamp(sectorRevYoy * 0.12, -6, 10) : 0;
     const rawScore = 50
-      + (usRet20d ?? 0) * 1.4
-      + (usRet5d ?? 0) * 1.2
-      + (twRet20d ?? 0) * 0.9
-      + (rs20d ?? 0) * 1.0
-      + ((usRet60d ?? 0) * 0.25);
+      + (usRet20d ?? 0) * 1.05
+      + (usRet5d ?? 0) * 0.85
+      + (twRet20d ?? 0) * 0.85
+      + (twRet5d ?? 0) * 0.55
+      + (rs20d ?? 0) * 0.55
+      + (twRs20d ?? 0) * 0.40
+      + ((usRet60d ?? 0) * 0.20)
+      + revBonus;
     const score = Math.round(clamp(rawScore, 5, 99));
 
     const status = score >= 70 ? "🔥 主升強勢"
       : score >= 55 ? "🌱 剛轉強"
       : score >= 40 ? "⚖️ 整理觀望"
       : "❄️ 資金流出";
+
+    let linkageSignal = "⚖️ 區間分化";
+    let linkageTone = "neutral";
+    if ((usRet20d ?? -99) >= 3 && (twRet20d ?? -99) >= 3) {
+      linkageSignal = "⚡ 美台共振主升";
+      linkageTone = "bull";
+    } else if (usTwSpread20d !== null && usTwSpread20d >= 6 && (usRet20d ?? -99) >= -1) {
+      linkageSignal = "🚀 美強台補漲潛力";
+      linkageTone = "catchup";
+    } else if (usTwSpread20d !== null && usTwSpread20d <= -10 && (usRet20d ?? 99) < 2) {
+      linkageSignal = "⚠️ 台超漲留意拉回";
+      linkageTone = "overheat";
+    } else if ((usRet20d ?? 99) <= -3 && (twRet20d ?? 99) <= -3) {
+      linkageSignal = "❄️ 美台同步轉弱";
+      linkageTone = "bear";
+    }
 
     const topUs = [...usItems].sort((a, b) => (b.ret20d ?? -999) - (a.ret20d ?? -999))[0];
     const topTw = [...twItems].sort((a, b) => (b.ret20d ?? -999) - (a.ret20d ?? -999))[0];
@@ -1021,28 +1063,68 @@ async function main() {
       short: s.short,
       score,
       status,
+      linkageSignal,
+      linkageTone,
       usRet5d, usRet20d, usRet60d,
       twRet5d, twRet20d, twRet60d,
       rs20d,
+      twRs20d,
+      usTwSpread20d,
+      sectorRevYoy,
       topUs: topUs ? { sym: topUs.sym, ret20d: topUs.ret20d } : null,
       topTw: topTw ? { code: topTw.code, name: topTw.name, ret20d: topTw.ret20d } : null,
+      usDetail: usItems.map((x) => ({ sym: x.sym, price: x.price, ret5d: x.ret5d, ret20d: x.ret20d })),
+      twDetail: twItems.map((x) => ({ code: x.code, name: x.name, price: x.price, ret5d: x.ret5d, ret20d: x.ret20d, revYoy: x.revYoy })),
       twCodes: s.tw.map((x) => x.code),
     };
   }).sort((a, b) => b.score - a.score);
 
-  // 3. Parallel fetch: 15-giant news, TW monthly revenue, Nasdaq upcoming earnings
-  const [candidates, twRevenues, upcomingEarnings, indexValuation] = await Promise.all([
-    fetchGiantNews(),
-    fetchTwMonthlyRevenue(),
-    fetchUpcomingEarnings(now.date),
-    computeIndexValuation(),
-  ]);
+  const aiCycleScore = sectors.length ? Math.round(sectors.reduce((acc, s) => acc + s.score, 0) / sectors.length) : 50;
+  const aiCycleLabel = aiCycleScore >= 68 ? "景氣擴張・強勢多頭"
+    : aiCycleScore >= 54 ? "溫和偏多・輪動向上"
+    : aiCycleScore >= 42 ? "高檔分化・選股重於指數"
+    : "修正整理・保守防守";
 
-  // 4. Hybrid AI (Gemini 2.5 Flash) or Rule-Based supply-chain linkage analysis
+  const macro = {
+    soxPrice: sox?.price ?? null,
+    soxRet5d: sox?.ret5d ?? null,
+    soxRet20d: sox?.ret20d ?? null,
+    gspcRet20d: gspc?.ret20d ?? null,
+    soxSpSpread20d,
+    twiiRet20d: twii?.ret20d ?? null,
+    usdTwd: fx?.price ?? null,
+    tsmAdrPrice: tsmAdr?.price ?? null,
+    tw2330Price: tw2330?.price ?? null,
+    tsmAdrPremiumPct,
+    soxxRet20d: soxx?.ret20d ?? null,
+    igvRet20d: igv?.ret20d ?? null,
+    hwSwSpread20d,
+    hwSwLabel,
+    aiCycleScore,
+    aiCycleLabel,
+  };
+
+  // 15 大美股巨頭即時漲跌矩陣（0 額外請求）
+  const giantsBoard = Object.entries(GIANTS_15).map(([sym, g]) => {
+    const p = priceMap[sym] || {};
+    return {
+      sym,
+      nameZh: g.nameZh,
+      ceo: g.ceo,
+      sector: g.sector,
+      price: p.price ?? null,
+      ret1d: p.ret1d ?? null,
+      ret5d: p.ret5d ?? null,
+      ret20d: p.ret20d ?? null,
+      twStocks: g.twStocks.slice(0, 4),
+    };
+  }).sort((a, b) => (b.ret20d ?? -999) - (a.ret20d ?? -999));
+
+  // 3. Hybrid AI (Gemini 2.5 Flash) or Rule-Based supply-chain linkage analysis
   const aiRes = await geminiAnalyze(candidates, sectors, macro);
   const analysis = aiRes || ruleBasedAnalyze(candidates, sectors, macro);
 
-  // 5. Build Taiwan stock cross-reference map for Breakout Radar badges!
+  // 4. Build Taiwan stock cross-reference map for Breakout Radar badges!
   const twStockSignals = {};
   for (const sec of sectors) {
     for (const code of sec.twCodes) {
@@ -1051,6 +1133,7 @@ async function main() {
           sectorName: sec.short,
           sectorStatus: sec.status,
           sectorScore: sec.score,
+          linkageSignal: sec.linkageSignal,
           catalyst: null,
         };
       }
@@ -1073,7 +1156,7 @@ async function main() {
 
   const fullPayload = {
     ok: true,
-    version: "tech-trends-v1.0",
+    version: "tech-trends-v2.0",
     updatedDate: now.date,
     updatedTime: now.time,
     updated: now.iso,
@@ -1081,6 +1164,7 @@ async function main() {
     trackedGiantsCount: Object.keys(GIANTS_15).length,
     executiveSummary: analysis.executiveSummary,
     macro,
+    giantsBoard,
     sectors,
     insights: analysis.insights,
     twRevenues,
@@ -1096,15 +1180,17 @@ async function main() {
     status: topLeader ? `${topLeader.short}領漲(${topLeader.score})` : "監控中",
     updated: `${now.date} ${now.time}`,
     engine: analysis.engine,
+    ai_cycle: `${aiCycleScore}分(${aiCycleLabel})`,
     summary: analysis.executiveSummary.slice(0, 160),
     tsm_adr_premium: tsmAdrPremiumPct,
     hw_sw: hwSwLabel,
     sox_20d: macro.soxRet20d,
     next_earnings: nextEarn ? `${nextEarn.sym} ${nextEarn.date} (${nextEarn.daysLeft}天)` : "未來35日無",
-    sectors: sectors.map((s) => ({
+    sectors: sectors.slice(0, 10).map((s) => ({
       name: s.short,
       score: s.score,
       status: s.status,
+      link: s.linkageSignal,
       us20d: s.usRet20d,
       tw20d: s.twRet20d,
       top_tw: s.topTw ? `${s.topTw.code}${s.topTw.name}` : "-",

@@ -26,18 +26,21 @@ const INDUSTRY_MAP = {
   "36": "數位雲端", "37": "運動休閒", "38": "居家生活",
 };
 
-async function fetchJson(url, timeoutMs = 15000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { headers: HEADERS, signal: ctrl.signal });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch (_) {
-    return null;
-  } finally {
-    clearTimeout(timer);
+async function fetchJson(url, timeoutMs = 15000, retries = 1) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { headers: HEADERS, signal: ctrl.signal });
+      if (res.ok) return await res.json();
+    } catch (_) {
+      // retry on transient timeout/throttle
+    } finally {
+      clearTimeout(timer);
+    }
+    if (attempt < retries) await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
   }
+  return null;
 }
 
 const cleanNum = (s) => parseFloat(String(s || "").replace(/,/g, "").trim());
@@ -109,33 +112,32 @@ async function main() {
   const t0 = Date.now();
   console.log("[1/5] Fetching TWSE + TPEx quotes, revenue, chips, margin, industry, disposal/notice, and ^TWII...");
 
+  // TWSE + Yahoo 並行抓取；TPEx 端點採限流（併發 2 ＋重試）避免單 IP 同時開 7 連線觸發櫃買中心限流超時
+  const tpexUrls = [
+    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes",
+    "https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading",
+    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance",
+    "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O",
+    "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O",
+    "https://www.tpex.org.tw/openapi/v1/tpex_disposal_information",
+    "https://www.tpex.org.tw/openapi/v1/tpex_trading_warning_information",
+  ];
   const [
-    twseAll, tpexAll,
-    revTwse, revTpex,
-    t86Json, tpexChipsAll,
-    mgJson, tpexMgAll,
-    indTwse, indTpex,
-    twsePunish, twseNotice,
-    tpexDisposal, tpexWarning,
-    twiiJson, fmtqikJson,
+    twseAll, revTwse, t86Json, mgJson, indTwse, twsePunish, twseNotice, twiiJson, fmtqikJson,
+    tpexResults,
   ] = await Promise.all([
     fetchJson("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", 20000),
-    fetchJson("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes", 20000),
     fetchJson("https://openapi.twse.com.tw/v1/opendata/t187ap05_L", 20000),
-    fetchJson("https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O", 20000),
     fetchJson("https://www.twse.com.tw/rwd/zh/fund/T86?response=json&selectType=ALLBUT0999", 20000),
-    fetchJson("https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading", 20000),
     fetchJson("https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&selectType=ALL", 20000),
-    fetchJson("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance", 20000),
     fetchJson("https://openapi.twse.com.tw/v1/opendata/t187ap03_L", 15000),
-    fetchJson("https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O", 15000),
     fetchJson("https://openapi.twse.com.tw/v1/announcement/punish", 15000),
     fetchJson("https://openapi.twse.com.tw/v1/announcement/notice", 15000),
-    fetchJson("https://www.tpex.org.tw/openapi/v1/tpex_disposal_information", 15000),
-    fetchJson("https://www.tpex.org.tw/openapi/v1/tpex_trading_warning_information", 15000),
     fetchJson("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?interval=1d&range=6mo", 15000),
     fetchJson("https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?response=json", 15000),
+    mapPool(tpexUrls, 2, (u) => fetchJson(u, 15000, 2)),
   ]);
+  const [tpexAll, tpexChipsAll, tpexMgAll, revTpex, indTpex, tpexDisposal, tpexWarning] = tpexResults;
 
   // 1. ^TWII market bull filter (with TWSE FMTQIK fallback when Yahoo drops a trading day)
   const rawTwiiBars = extractBars(twiiJson);

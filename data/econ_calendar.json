@@ -1,14 +1,50 @@
 {
   "version": 1,
-  "updatedAt": "2027-01-02 12:56",
+  "updatedAt": "2027-01-02 12:58",
   "stats": {
-    "totalEvents": 75,
-    "withActual": 40,
+    "totalEvents": 92,
+    "withActual": 49,
     "tvRawCount": 1443,
     "ffRawCount": 39,
-    "fredCardCount": 0
+    "fredCardCount": 5
   },
-  "fredCards": [],
+  "fredCards": [
+    {
+      "key": "cpi",
+      "label": "美國 CPI 年增",
+      "value": "3.7%",
+      "sub": "核心 2.9%｜月增 -0.1%",
+      "period": "12-10"
+    },
+    {
+      "key": "pce",
+      "label": "核心 PCE 年增",
+      "value": "3.4%",
+      "sub": "整體 3.8%｜月增 0.2%",
+      "period": "12-23"
+    },
+    {
+      "key": "nfp",
+      "label": "美國非農／失業率",
+      "value": "4%",
+      "sub": "非農 -6K｜預期 4.1%",
+      "period": "12-04"
+    },
+    {
+      "key": "gdp",
+      "label": "實質 GDP 季增年率",
+      "value": "4.3%",
+      "sub": "預期 4.3%｜前值 2.2%",
+      "period": "12-23"
+    },
+    {
+      "key": "claims",
+      "label": "初領失業金",
+      "value": "188K",
+      "sub": "預期 190K｜前值 182K",
+      "period": "12-31"
+    }
+  ],
   "events": [
     {
       "id": "econ-usd_housing_starts-2026-11-18",
@@ -63,6 +99,38 @@
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
     {
+      "id": "econ-housing-2026-11-18",
+      "family": "housing",
+      "date": "2026-11-18",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國房市開工＆營建許可",
+      "actual": "營建許可 1.29M｜新屋開工 1.28M",
+      "forecast": "1.38M｜1.25M",
+      "prev": "1.4M｜1.2M",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "營建許可",
+          "actual": "1.29M",
+          "forecast": "1.38M",
+          "prev": "1.4M"
+        },
+        {
+          "label": "新屋開工",
+          "actual": "1.28M",
+          "forecast": "1.25M",
+          "prev": "1.2M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
       "id": "econ-claims-2026-11-19",
       "family": "claims",
       "date": "2026-11-19",
@@ -89,6 +157,32 @@
           "actual": "1792K",
           "forecast": "1710K",
           "prev": "1693K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-fed_mfg-2026-11-19",
+      "family": "fed_mfg",
+      "date": "2026-11-19",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國地區聯儲製造業指數",
+      "actual": "費城聯儲製造業 6.3",
+      "forecast": "20",
+      "prev": "20.9",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "費城聯儲製造業",
+          "actual": "6.3",
+          "forecast": "20",
+          "prev": "20.9"
         }
       ],
       "autoSource": "TradingView",
@@ -195,6 +289,27 @@
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
     {
+      "id": "econ-housing-2026-11-25",
+      "family": "housing",
+      "date": "2026-11-25",
+      "time": "21:00",
+      "importance": "重要",
+      "title": "美國房市開工＆營建許可",
+      "actual": "營建許可 1.3M",
+      "forecast": "",
+      "prev": "1.4M",
+      "metrics": [
+        {
+          "label": "營建許可",
+          "actual": "1.3M",
+          "forecast": "",
+          "prev": "1.4M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
       "id": "econ-usd_personal_spending_mom-2026-11-25",
       "family": "usd_personal_spending_mom",
       "date": "2026-11-25",
@@ -225,7 +340,7 @@
       "family": "pce",
       "date": "2026-11-25",
       "time": "21:30",
-      "importance": "極重要",
+      "importance": "重要",
       "title": "美國 PCE 個人消費支出物價",
       "actual": "核心 PCE 年增 3.3%｜核心 PCE 月增 0.3%",
       "forecast": "3.2%｜0.3%",
@@ -259,6 +374,18 @@
           "actual": "0.3%",
           "forecast": "0.3%",
           "prev": "0.5%"
+        },
+        {
+          "label": "個人支出月增",
+          "actual": "-0.1%",
+          "forecast": "0.4%",
+          "prev": "0.1%"
+        },
+        {
+          "label": "個人所得月增",
+          "actual": "0.8%",
+          "forecast": "0.4%",
+          "prev": "0.3%"
         }
       ],
       "autoSource": "TradingView",
@@ -329,9 +456,9 @@
       "time": "21:30",
       "importance": "重要",
       "title": "美國耐用品訂單月增",
-      "actual": "耐用品訂單月增 0.2%",
-      "forecast": "0.6%",
-      "prev": "1.8%",
+      "actual": "耐用品訂單月增 0.2%｜核心耐用品月增 0.5%",
+      "forecast": "0.6%｜0.5%",
+      "prev": "1.8%｜0.5%",
       "surprise": {
         "dir": "below",
         "tag": "低於預期・動能降溫",
@@ -343,6 +470,12 @@
           "actual": "0.2%",
           "forecast": "0.6%",
           "prev": "1.8%"
+        },
+        {
+          "label": "核心耐用品月增",
+          "actual": "0.5%",
+          "forecast": "0.5%",
+          "prev": "0.5%"
         }
       ],
       "autoSource": "TradingView",
@@ -375,6 +508,32 @@
           "actual": "1686K",
           "forecast": "1721K",
           "prev": "1792K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-home_sales-2026-11-25",
+      "family": "home_sales",
+      "date": "2026-11-25",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國新屋／成屋銷售",
+      "actual": "新屋銷售 0.63M",
+      "forecast": "0.65M",
+      "prev": "0.61M",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "新屋銷售",
+          "actual": "0.63M",
+          "forecast": "0.65M",
+          "prev": "0.61M"
         }
       ],
       "autoSource": "TradingView",
@@ -530,6 +689,27 @@
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
     {
+      "id": "econ-durable-2026-12-03",
+      "family": "durable",
+      "date": "2026-12-03",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國耐用品訂單月增",
+      "actual": "核心耐用品月增 0.5%",
+      "forecast": "",
+      "prev": "0.5%",
+      "metrics": [
+        {
+          "label": "核心耐用品月增",
+          "actual": "0.5%",
+          "forecast": "",
+          "prev": "0.5%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
       "id": "econ-nfp-2026-12-04",
       "family": "nfp",
       "date": "2026-12-04",
@@ -638,6 +818,32 @@
       "metrics": [
         {
           "label": "Existing Home Sales",
+          "actual": "3.49M",
+          "forecast": "3.65M",
+          "prev": "3.72M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-home_sales-2026-12-09",
+      "family": "home_sales",
+      "date": "2026-12-09",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國新屋／成屋銷售",
+      "actual": "成屋銷售 3.49M",
+      "forecast": "3.65M",
+      "prev": "3.72M",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "成屋銷售",
           "actual": "3.49M",
           "forecast": "3.65M",
           "prev": "3.72M"
@@ -814,6 +1020,32 @@
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
     {
+      "id": "econ-fed_mfg-2026-12-15",
+      "family": "fed_mfg",
+      "date": "2026-12-15",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國地區聯儲製造業指數",
+      "actual": "紐約聯儲製造業 15.9",
+      "forecast": "10",
+      "prev": "7.8",
+      "surprise": {
+        "dir": "above",
+        "tag": "優於預期・景氣強韌",
+        "tone": "bull"
+      },
+      "metrics": [
+        {
+          "label": "紐約聯儲製造業",
+          "actual": "15.9",
+          "forecast": "10",
+          "prev": "7.8"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
       "id": "econ-retail-2026-12-16",
       "family": "retail",
       "date": "2026-12-16",
@@ -963,6 +1195,38 @@
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
     {
+      "id": "econ-housing-2026-12-17",
+      "family": "housing",
+      "date": "2026-12-17",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國房市開工＆營建許可",
+      "actual": "營建許可 1.19M｜新屋開工 1.19M",
+      "forecast": "1.31M｜1.25M",
+      "prev": "1.29M｜1.28M",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "營建許可",
+          "actual": "1.19M",
+          "forecast": "1.31M",
+          "prev": "1.29M"
+        },
+        {
+          "label": "新屋開工",
+          "actual": "1.19M",
+          "forecast": "1.25M",
+          "prev": "1.28M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
       "id": "econ-umich-2026-12-18",
       "family": "umich",
       "date": "2026-12-18",
@@ -1036,6 +1300,27 @@
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
     {
+      "id": "econ-housing-2026-12-23",
+      "family": "housing",
+      "date": "2026-12-23",
+      "time": "21:00",
+      "importance": "重要",
+      "title": "美國房市開工＆營建許可",
+      "actual": "",
+      "forecast": "",
+      "prev": "1.3M",
+      "metrics": [
+        {
+          "label": "營建許可",
+          "actual": "",
+          "forecast": "",
+          "prev": "1.3M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
       "id": "econ-usd_personal_spending_mom-2026-12-23",
       "family": "usd_personal_spending_mom",
       "date": "2026-12-23",
@@ -1066,7 +1351,7 @@
       "family": "pce",
       "date": "2026-12-23",
       "time": "21:30",
-      "importance": "極重要",
+      "importance": "重要",
       "title": "美國 PCE 個人消費支出物價",
       "actual": "核心 PCE 年增 3.4%｜核心 PCE 月增 0.2%",
       "forecast": "3.4%｜0.2%",
@@ -1100,6 +1385,18 @@
           "actual": "0.1%",
           "forecast": "0.1%",
           "prev": "0.3%"
+        },
+        {
+          "label": "個人支出月增",
+          "actual": "0.3%",
+          "forecast": "0.3%",
+          "prev": "-0.1%"
+        },
+        {
+          "label": "個人所得月增",
+          "actual": "0.3%",
+          "forecast": "0.3%",
+          "prev": "0.8%"
         }
       ],
       "autoSource": "TradingView",
@@ -1170,9 +1467,9 @@
       "time": "21:30",
       "importance": "重要",
       "title": "美國耐用品訂單月增",
-      "actual": "耐用品訂單月增 -1.6%",
-      "forecast": "-0.6%",
-      "prev": "0.2%",
+      "actual": "耐用品訂單月增 -1.6%｜核心耐用品月增 -0.2%",
+      "forecast": "-0.6%｜0.5%",
+      "prev": "0.2%｜0.5%",
       "surprise": {
         "dir": "below",
         "tag": "低於預期・動能降溫",
@@ -1184,6 +1481,12 @@
           "actual": "-1.6%",
           "forecast": "-0.6%",
           "prev": "0.2%"
+        },
+        {
+          "label": "核心耐用品月增",
+          "actual": "-0.2%",
+          "forecast": "0.5%",
+          "prev": "0.5%"
         }
       ],
       "autoSource": "TradingView",
@@ -1216,6 +1519,32 @@
           "actual": "1638K",
           "forecast": "1680K",
           "prev": "1665K"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-home_sales-2026-12-23",
+      "family": "home_sales",
+      "date": "2026-12-23",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國新屋／成屋銷售",
+      "actual": "新屋銷售 0.56M",
+      "forecast": "0.65M",
+      "prev": "0.63M",
+      "surprise": {
+        "dir": "below",
+        "tag": "低於預期・動能降溫",
+        "tone": "cool"
+      },
+      "metrics": [
+        {
+          "label": "新屋銷售",
+          "actual": "0.56M",
+          "forecast": "0.65M",
+          "prev": "0.63M"
         }
       ],
       "autoSource": "TradingView",
@@ -1391,6 +1720,27 @@
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
     {
+      "id": "econ-durable-2027-01-07",
+      "family": "durable",
+      "date": "2027-01-07",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國耐用品訂單月增",
+      "actual": "",
+      "forecast": "",
+      "prev": "0.5%",
+      "metrics": [
+        {
+          "label": "核心耐用品月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.5%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
       "id": "econ-nfp-2027-01-08",
       "family": "nfp",
       "date": "2027-01-08",
@@ -1484,6 +1834,27 @@
       "metrics": [
         {
           "label": "Existing Home Sales",
+          "actual": "",
+          "forecast": "",
+          "prev": "3.49M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-home_sales-2027-01-12",
+      "family": "home_sales",
+      "date": "2027-01-12",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國新屋／成屋銷售",
+      "actual": "",
+      "forecast": "",
+      "prev": "3.49M",
+      "metrics": [
+        {
+          "label": "成屋銷售",
           "actual": "",
           "forecast": "",
           "prev": "3.49M"
@@ -1617,6 +1988,27 @@
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
     {
+      "id": "econ-fed_mfg-2027-01-15",
+      "family": "fed_mfg",
+      "date": "2027-01-15",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國地區聯儲製造業指數",
+      "actual": "",
+      "forecast": "",
+      "prev": "15.9",
+      "metrics": [
+        {
+          "label": "紐約聯儲製造業",
+          "actual": "",
+          "forecast": "",
+          "prev": "15.9"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
       "id": "econ-adp-2027-01-19",
       "family": "adp",
       "date": "2027-01-19",
@@ -1672,6 +2064,33 @@
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
     {
+      "id": "econ-housing-2027-01-20",
+      "family": "housing",
+      "date": "2027-01-20",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國房市開工＆營建許可",
+      "actual": "",
+      "forecast": "",
+      "prev": "1.19M｜1.19M",
+      "metrics": [
+        {
+          "label": "營建許可",
+          "actual": "",
+          "forecast": "",
+          "prev": "1.19M"
+        },
+        {
+          "label": "新屋開工",
+          "actual": "",
+          "forecast": "",
+          "prev": "1.19M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
       "id": "econ-claims-2027-01-21",
       "family": "claims",
       "date": "2027-01-21",
@@ -1681,6 +2100,27 @@
       "actual": "",
       "forecast": "",
       "prev": "",
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-fed_mfg-2027-01-21",
+      "family": "fed_mfg",
+      "date": "2027-01-21",
+      "time": "21:30",
+      "importance": "重要",
+      "title": "美國地區聯儲製造業指數",
+      "actual": "",
+      "forecast": "",
+      "prev": "2.3",
+      "metrics": [
+        {
+          "label": "費城聯儲製造業",
+          "actual": "",
+          "forecast": "",
+          "prev": "2.3"
+        }
+      ],
       "autoSource": "TradingView",
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
@@ -1753,6 +2193,27 @@
       "note": "自動同步自全球財經行事曆（台灣時間）"
     },
     {
+      "id": "econ-housing-2027-01-27",
+      "family": "housing",
+      "date": "2027-01-27",
+      "time": "21:00",
+      "importance": "重要",
+      "title": "美國房市開工＆營建許可",
+      "actual": "",
+      "forecast": "",
+      "prev": "1.21M",
+      "metrics": [
+        {
+          "label": "營建許可",
+          "actual": "",
+          "forecast": "",
+          "prev": "1.21M"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
       "id": "econ-durable-2027-01-27",
       "family": "durable",
       "date": "2027-01-27",
@@ -1761,13 +2222,40 @@
       "title": "美國耐用品訂單月增",
       "actual": "",
       "forecast": "",
-      "prev": "-1.6%",
+      "prev": "-1.6%｜-0.2%",
       "metrics": [
         {
           "label": "耐用品訂單月增",
           "actual": "",
           "forecast": "",
           "prev": "-1.6%"
+        },
+        {
+          "label": "核心耐用品月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "-0.2%"
+        }
+      ],
+      "autoSource": "TradingView",
+      "note": "自動同步自全球財經行事曆（台灣時間）"
+    },
+    {
+      "id": "econ-home_sales-2027-01-27",
+      "family": "home_sales",
+      "date": "2027-01-27",
+      "time": "23:00",
+      "importance": "重要",
+      "title": "美國新屋／成屋銷售",
+      "actual": "",
+      "forecast": "",
+      "prev": "0.56M",
+      "metrics": [
+        {
+          "label": "新屋銷售",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.56M"
         }
       ],
       "autoSource": "TradingView",
@@ -1833,7 +2321,7 @@
       "family": "pce",
       "date": "2027-01-28",
       "time": "21:30",
-      "importance": "極重要",
+      "importance": "重要",
       "title": "美國 PCE 個人消費支出物價",
       "actual": "",
       "forecast": "",
@@ -1862,6 +2350,18 @@
           "actual": "",
           "forecast": "",
           "prev": "0.1%"
+        },
+        {
+          "label": "個人支出月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.3%"
+        },
+        {
+          "label": "個人所得月增",
+          "actual": "",
+          "forecast": "",
+          "prev": "0.3%"
         }
       ],
       "autoSource": "TradingView",

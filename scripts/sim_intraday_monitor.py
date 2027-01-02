@@ -168,6 +168,9 @@ def fetch_twse_mis_quotes(items, include_twii=True):
                     continue
                 quotes[sym] = {
                     "last": parse_float(row.get("z")),
+                    "open": parse_float(row.get("o")),
+                    "high": parse_float(row.get("h")),
+                    "low": parse_float(row.get("l")),
                     "ask1": first_book_price(row.get("a")),
                     "bid1": first_book_price(row.get("b")),
                     "vol": parse_float(row.get("v")) or 0.0,
@@ -282,7 +285,8 @@ def _execute_buy(portfolio, positions, held_syms, ind_counts, cand, buy_price, r
     ind = cand.get("industry") or "未分類"
     lot_size = int(cfg.get("lotSize", 1000))
     pos_pct = float(cfg.get("positionPct", 0.20))
-    single_max_pct = float(cfg.get("singleLotMaxPct", 0.25))
+    raw_single_max = float(cfg.get("singleLotMaxPct", 1.0))
+    single_max_pct = 1.0 if (raw_single_max <= 0 or raw_single_max >= 1.0) else raw_single_max
 
     cur_mkt = sum((float(p.get("currentPrice") or p["entryPrice"]) * int(p.get("shares", 1000))) for p in positions)
     cash = float(portfolio.get("cash") or 0)
@@ -357,6 +361,8 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
     trail_trigger = float(cfg.get("trailTriggerPct", 0.10))
     t_plus_one = bool(cfg.get("tPlusOneSellOnly", False))
     min_est_vol_ratio = float(cfg.get("intradayMinEstVolRatio", 1.5))
+    min_cum_vol = int(cfg.get("intradayMinCumVol", 50))
+    min_cum_turnover = float(cfg.get("intradayMinCumTurnover", 10000000))
     max_chase_pct = float(cfg.get("intradayMaxChasePct", 0.06))
     entry_start = int(cfg.get("intradayEntryStart", 905))
     entry_end = int(cfg.get("intradayEntryEnd", 1320))
@@ -469,6 +475,9 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
             q = quotes.get(sym) or {}
             ask1 = q.get("ask1")
             last_p = q.get("last")
+            open_p = q.get("open")
+            high_p = q.get("high")
+            low_p = q.get("low")
             limit_up = q.get("limit_up")
             cum_vol = float(q.get("vol") or 0)
             ref_close = float(w.get("prevClose") or q.get("prev_close") or 0)
@@ -485,6 +494,23 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
                 remaining_watch.append(w)
                 continue
             if buy_price < trigger_p or (max_buy_p > 0 and buy_price > max_buy_p) or (stop_p > 0 and buy_price <= stop_p):
+                remaining_watch.append(w)
+                continue
+
+            # 盤中 K 線防呆：必須維持紅 K（不接開高走低刀子），且不可自盤中最高點大幅回落（避開長上影線出貨）
+            if open_p and buy_price < open_p:
+                remaining_watch.append(w)
+                continue
+            if high_p and low_p and high_p > low_p:
+                intraday_clv = (buy_price - low_p) / (high_p - low_p)
+                pullback_from_high = (high_p - buy_price) / high_p
+                if intraday_clv < 0.55 and pullback_from_high > 0.018:
+                    remaining_watch.append(w)
+                    continue
+
+            # 開盤初段最低實量／成交額防呆（避免 09:05 18 倍放大被冷門十幾張小單誤觸）
+            cum_turnover = cum_vol * buy_price * 1000
+            if cum_vol < min_cum_vol and cum_turnover < min_cum_turnover:
                 remaining_watch.append(w)
                 continue
 

@@ -759,6 +759,10 @@ async function computeIndexValuation() {
     const hi60 = Math.max(...s60.map((x) => x.h));
     const lo60 = Math.min(...s60.map((x) => x.l));
     const span60 = Math.max(1, hi60 - lo60);
+    const s250 = rows.slice(-Math.min(250, n));
+    const hi250 = Math.max(...s250.map((x) => x.h));
+    const lo250 = Math.min(...s250.map((x) => x.l));
+    const dd52wPct = hi250 > 0 ? round2(Math.max(0, ((hi250 - last.c) / hi250) * 100)) : 0;
 
     // 1. Short-term (1-2 weeks, T=10): Dynamic mean-reversion center + Volatility Cone & Bollinger/ATR
     const cone10 = last.c * sigmaD * Math.sqrt(10);
@@ -870,6 +874,7 @@ async function computeIndexValuation() {
       stance,
       technicals: {
         ma5, ma20, ma60, ma120, ma240, ma240BiasPct, atr14, bbUpper, bbLower, hi60, lo60,
+        hi250, lo250, dd52wPct,
         logRegSlopePct: regLong ? regLong.annualSlopePct : null,
       },
       fundamental: mktVal ? {

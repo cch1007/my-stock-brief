@@ -565,7 +565,7 @@
         <div id="iv-fundamental-box" class="rounded-xl bg-fuchsia-50/50 dark:bg-fuchsia-950/20 border border-fuchsia-200/70 dark:border-fuchsia-900/40 p-3 text-xs space-y-1.5"></div>
       </section>
 
-      <!-- ===== 3.8 林政華（大仁哥）正2 再平衡燈號試算區 ===== -->
+      <!-- ===== 3.8 林政華（大仁哥）正2 再平衡燈號試算區（v19.14 雙軌門檻＋折溢價防呆＋交易成本流水帳＋壓力測試＋雲端同步） ===== -->
       <section id="sec-daren-rebalance" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-amber-200/80 dark:border-amber-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="大仁哥正2再平衡燈號">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
@@ -577,20 +577,24 @@
                 <h2 class="text-base font-bold text-slate-900 dark:text-white">大仁哥正2 再平衡燈號</h2>
                 <span id="daren-signal-pill" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">續抱觀望</span>
               </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">每檔獨立儲存庫存股數、成本價與預算｜套用 50/50 曝險與漲跌門檻再平衡</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">漲跌門檻 × 比例偏離帶 × 定期檢視｜自動 52 週回撤、即時折溢價防呆、交易成本流水帳與跨裝置同步</p>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="daren-save-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition">儲存此檔</button>
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button id="daren-import-brief-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer transition" title="將自選股清單中已輸入的正2 庫存股數與均價帶入">從自選股帶入</button>
+            <button id="daren-save-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition">儲存並同步</button>
             <button id="daren-refresh-price-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer transition">更新即時價</button>
           </div>
         </div>
 
+        <!-- 多檔正2 合併總曝險列（任一檔有庫存時顯示） -->
+        <div id="daren-portfolio-summary" class="hidden rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-900/50 px-3 py-2 text-xs"></div>
+
         <!-- 各檔快速切換與已儲存狀態列 -->
         <div id="daren-sym-tabs" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
 
-        <!-- 設定列 1 -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+        <!-- 設定列 1：核心策略參數 -->
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
           <label class="space-y-1">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">目標正2 標的</span>
             <select id="daren-sym" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100">
@@ -601,31 +605,44 @@
             </select>
           </label>
           <label class="space-y-1">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">配置比例</span>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">目標配置比例</span>
             <select id="daren-ratio" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 font-semibold text-slate-900 dark:text-slate-100">
-              <option value="50">50/50（1.0x 經典）</option>
               <option value="35">35/65（0.7x 現金流）</option>
+              <option value="40">40/60（0.8x 穩健）</option>
+              <option value="50" selected>50/50（1.0x 經典）</option>
               <option value="60">60/40（1.2x 積極）</option>
+              <option value="70">70/30（1.4x 進取）</option>
             </select>
           </label>
           <label class="space-y-1">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">觸發門檻預設</span>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">觸發檢視口徑</span>
+            <select id="daren-mode" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 font-semibold text-slate-900 dark:text-slate-100">
+              <option value="rel">漲跌門檻法（大仁哥經典）</option>
+              <option value="band">比例偏離帶法（±N% 比例）</option>
+            </select>
+          </label>
+          <label id="daren-th-preset-wrap" class="space-y-1">
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">漲跌門檻預設</span>
             <select id="daren-threshold" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 font-semibold text-slate-900 dark:text-slate-100">
               <option value="50_50">±50%（大仁哥經典）</option>
-              <option value="50_33">+50% / -33%（60:40對稱比例）</option>
+              <option value="50_33">+50% / -33%（60:40對稱）</option>
               <option value="50_40">+50% / -40%（進階防禦）</option>
               <option value="30_30">±30%（中頻均衡）</option>
               <option value="20_20">±20%（高頻敏感）</option>
               <option value="custom">自訂上下門檻</option>
             </select>
           </label>
-          <label class="space-y-1">
+          <label id="daren-band-wrap" class="space-y-1 hidden">
+            <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">容許比例偏離 (±%)</span>
+            <input id="daren-band-pct" type="number" min="3" max="30" step="1" value="10" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
+          </label>
+          <label class="space-y-1 col-span-2 md:col-span-1">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">預計投入總金額(元)</span>
             <input id="daren-budget" type="number" min="0" step="10000" value="1000000" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
           </label>
         </div>
 
-        <!-- 設定列 2：自訂庫存股數、成本價、市價、現金 -->
+        <!-- 設定列 2：自訂庫存股數、成本價、市價（含淨值提示）、現金 -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
           <label class="space-y-1">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">自訂庫存股數(股)</span>
@@ -636,38 +653,82 @@
             <input id="daren-cost" type="number" min="0" step="0.01" placeholder="輸入均價算損益" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
           </label>
           <label class="space-y-1">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">目前市價(自動更新)</span>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">目前市價</span>
+              <span id="daren-nav-hint" class="text-[10px] text-slate-400 tabular-nums truncate"></span>
+            </div>
             <input id="daren-price" type="number" min="0" step="0.01" placeholder="自動抓取中…" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
           </label>
           <label class="space-y-1">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">目前現金(空白=總額扣成本)</span>
-            <input id="daren-cash" type="number" min="0" step="1000" placeholder="自動推算" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">目前現金(空白=依成本/預算推算)</span>
+            <input id="daren-cash" type="number" min="0" step="1000" placeholder="建議填實際現金" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
           </label>
         </div>
 
-        <!-- 設定列 3：上漲賣出門檻、下跌買進門檻、高點回推、名目曝險、未實現損益 -->
+        <!-- 設定列 3：門檻微調、自動高點回撤、名目曝險、總損益 -->
         <div class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
-          <label class="space-y-1">
+          <label id="daren-th-up-wrap" class="space-y-1">
             <span class="text-[11px] font-semibold text-rose-500">上漲賣出門檻(+%)</span>
             <input id="daren-th-up" type="number" min="5" max="300" step="1" value="50" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
           </label>
-          <label class="space-y-1">
+          <label id="daren-th-down-wrap" class="space-y-1">
             <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">下跌買進門檻(-%)</span>
             <input id="daren-th-down" type="number" min="5" max="95" step="1" value="50" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
           </label>
           <label class="space-y-1 col-span-2 md:col-span-1">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">距前高跌幅%(選填)</span>
-            <input id="daren-dd" type="number" min="0" max="90" step="1" placeholder="如 25" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">正2 距前高回撤%</span>
+              <span id="daren-dd-auto-hint" class="text-[10px] text-amber-600 dark:text-amber-400 tabular-nums truncate"></span>
+            </div>
+            <input id="daren-dd" type="number" min="0" max="95" step="0.1" placeholder="自動抓取 52W 高點" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
           </label>
           <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 px-2.5 py-1.5 flex flex-col justify-center">
             <span class="text-[10px] text-slate-500">目前名目曝險</span>
             <span id="daren-exposure" class="text-sm font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">-- x</span>
           </div>
           <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 px-2.5 py-1.5 flex flex-col justify-center">
-            <span class="text-[10px] text-slate-500">庫存未實現損益</span>
+            <span class="text-[10px] text-slate-500">總損益（未實現＋已實現）</span>
             <span id="daren-pnl" class="text-sm font-bold text-slate-600 dark:text-slate-300 tabular-nums">--</span>
           </div>
         </div>
+
+        <!-- 進階規則折疊列（交易單位／手續費折數／最小門檻／定期檢視日） -->
+        <details id="daren-adv-details" class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 px-3 py-2 text-xs">
+          <summary class="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 font-semibold text-slate-600 dark:text-slate-300">
+            <span>⚙️ 進階交易與定期檢視設定</span>
+            <span id="daren-adv-summary" class="text-[11px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">零股精準 · 手續費 2.8 折 · 最小門檻 10,000 元 · 定期 365 天</span>
+          </summary>
+          <div class="grid grid-cols-2 md:grid-cols-5 gap-2 pt-2.5 mt-2 border-t border-slate-200/70 dark:border-slate-700/60">
+            <label class="space-y-1">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">下單股數單位</span>
+              <select id="daren-lot-mode" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                <option value="odd">零股精準（1 股）</option>
+                <option value="board">整張下單（1,000 股）</option>
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">券商手續費折數</span>
+              <input id="daren-fee-disc" type="number" min="0" max="1" step="0.01" value="0.28" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">最小交易門檻(元)</span>
+              <input id="daren-min-trade" type="number" min="0" step="1000" value="10000" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">定期檢視週期</span>
+              <select id="daren-cal-days" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                <option value="365">年度檢視（365 天）</option>
+                <option value="180">半年檢視（180 天）</option>
+                <option value="90">季度檢視（90 天）</option>
+                <option value="0">關閉定期提醒</option>
+              </select>
+            </label>
+            <label class="space-y-1 col-span-2 md:col-span-1">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">上次再平衡日期</span>
+              <input id="daren-last-date" type="date" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 font-semibold text-slate-900 dark:text-slate-100 tabular-nums" />
+            </label>
+          </div>
+        </details>
 
         <!-- 燈號與建議卡片 -->
         <div id="daren-result-box" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-2.5">
@@ -1574,6 +1635,21 @@
       applyBriefStocks: (arr) => { if (window.__appHub._briefCloudApi) window.__appHub._briefCloudApi.setStocks(arr); },
       exportBriefCloudState: () => (window.__appHub._briefCloudApi && window.__appHub._briefCloudApi.exportState ? window.__appHub._briefCloudApi.exportState() : { stocks: [], customCalendar: [], deletedSymbols: {}, deletedCalIds: {} }),
       applyBriefCloudState: (st) => { if (window.__appHub._briefCloudApi && window.__appHub._briefCloudApi.applyState) window.__appHub._briefCloudApi.applyState(st); },
+      registerDarenCloudApi: (api) => { window.__appHub._darenCloudApi = api; },
+      exportDarenCloudState: () => (window.__appHub._darenCloudApi && window.__appHub._darenCloudApi.exportState ? window.__appHub._darenCloudApi.exportState() : null),
+      applyDarenCloudState: (st) => { if (window.__appHub._darenCloudApi && window.__appHub._darenCloudApi.applyState) window.__appHub._darenCloudApi.applyState(st); },
+      setIndexValuation: (iv) => {
+        window.__appHub._indexValuation = iv || null;
+        if (Array.isArray(window.__appHub._ivListeners)) {
+          window.__appHub._ivListeners.forEach((fn) => { try { fn(iv); } catch (_) {} });
+        }
+      },
+      getIndexValuation: () => window.__appHub._indexValuation || null,
+      onIndexValuationReady: (fn) => {
+        if (!Array.isArray(window.__appHub._ivListeners)) window.__appHub._ivListeners = [];
+        window.__appHub._ivListeners.push(fn);
+        if (window.__appHub._indexValuation) { try { fn(window.__appHub._indexValuation); } catch (_) {} }
+      },
       registerAutoCloudSync: (fn) => { window.__appHub._autoCloudSyncFn = fn; },
       triggerAutoCloudSync: (reason = 'edit') => { if (typeof window.__appHub._autoCloudSyncFn === 'function') window.__appHub._autoCloudSyncFn(reason); },
       refreshAllNow: async () => {
@@ -6940,6 +7016,7 @@
 
     function buildLocalCloudPayload() {
       const briefSt = window.__appHub ? window.__appHub.exportBriefCloudState() : { stocks: [], customCalendar: [], deletedSymbols: {}, deletedCalIds: {} };
+      const darenSt = window.__appHub && window.__appHub.exportDarenCloudState ? window.__appHub.exportDarenCloudState() : null;
       return {
         stocks: briefSt.stocks || [],
         customCalendar: briefSt.customCalendar || [],
@@ -6949,13 +7026,17 @@
         deletedEtfs: loadStorage(LS_WATCH_DEL_KEY, {}),
         etfAddedAt: loadStorage(LS_WATCH_ADD_KEY, {}),
         darkMode: window.__appHub ? window.__appHub.isDark() : false,
-        darkModeUpdatedAt: (typeof lastThemeChangedAt === 'number' && lastThemeChangedAt > 0) ? lastThemeChangedAt : 0
+        darkModeUpdatedAt: (typeof lastThemeChangedAt === 'number' && lastThemeChangedAt > 0) ? lastThemeChangedAt : 0,
+        ...(darenSt ? { darenRebalance: darenSt } : {})
       };
     }
 
     function applyMergedCloudPayload(data) {
       if (!data || typeof data !== 'object') return;
       if (window.__appHub) window.__appHub.applyBriefCloudState(data);
+      if (data.darenRebalance && window.__appHub && window.__appHub.applyDarenCloudState) {
+        window.__appHub.applyDarenCloudState(data.darenRebalance);
+      }
       if (Array.isArray(data.etfWatchlist)) {
         state.watchlist = new Set(data.etfWatchlist);
         saveStorage(LS_WATCH_KEY, [...state.watchlist]);
@@ -7040,7 +7121,7 @@
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         const bk = {
-          version: 'v19.11',
+          version: 'v19.14',
           exportedAt: new Date().toISOString(),
           cloudPayload: buildLocalCloudPayload()
         };
@@ -8647,7 +8728,10 @@
         }
 
         decorateBreakoutWithTechTrends();
-        if (d.indexValuation) renderIndexValuation(d.indexValuation);
+        if (d.indexValuation) {
+          if (window.__appHub && window.__appHub.setIndexValuation) window.__appHub.setIndexValuation(d.indexValuation);
+          renderIndexValuation(d.indexValuation);
+        }
       };
 
       // --- 三維共振｜大盤＋任意個股／ETF 短中長雙軌估值 × 技術線型 SVG 渲染（v19.11） ---
@@ -9215,7 +9299,7 @@
       loadTechTrends();
     })();
 
-    // ========== 大仁哥正2 再平衡燈號控制器（v18.94：支援每檔獨立儲存＋庫存成本價損益＋現金自動扣成本） ==========
+    // ========== 大仁哥正2 再平衡燈號控制器（v19.14：雙軌門檻＋自動52W回撤＋折溢價防呆＋交易成本流水帳＋壓力測試＋多檔合併＋雲端同步） ==========
     (function initDarenRebalance() {
       const STORAGE_KEY_V2 = "daren_rebalance_v2";
       const STORAGE_KEY_V1 = "daren_rebalance_v1";
@@ -9232,30 +9316,81 @@
         "30_30": [30, 30],
         "20_20": [20, 20]
       };
-      const DEFAULT_REC = () => ({ ratio: 50, thUp: 50, thDown: 50, budget: 1000000, shares: 0, cost: "", cash: "", dd: "", price: 0, undo: null });
+      const DEFAULT_REC = () => ({
+        ratio: 50,
+        mode: "rel",
+        thUp: 50,
+        thDown: 50,
+        bandPct: 10,
+        budget: 1000000,
+        shares: 0,
+        cost: "",
+        cash: "",
+        dd: "",
+        price: 0,
+        livePrice: 0,
+        estNav: 0,
+        premPct: null,
+        lotMode: "odd",
+        feeDiscount: 0.28,
+        minTradeAmt: 10000,
+        calIntervalDays: 365,
+        lastRebalAt: "",
+        realizedPnl: 0,
+        history: [],
+        undo: null,
+        updatedAt: 0
+      });
 
       const symEl = document.getElementById("daren-sym");
       const tabsEl = document.getElementById("daren-sym-tabs");
+      const summaryEl = document.getElementById("daren-portfolio-summary");
       const ratioEl = document.getElementById("daren-ratio");
+      const modeEl = document.getElementById("daren-mode");
       const thEl = document.getElementById("daren-threshold");
+      const thPresetWrap = document.getElementById("daren-th-preset-wrap");
+      const bandWrap = document.getElementById("daren-band-wrap");
+      const bandPctEl = document.getElementById("daren-band-pct");
+      const thUpWrap = document.getElementById("daren-th-up-wrap");
+      const thDownWrap = document.getElementById("daren-th-down-wrap");
       const thUpEl = document.getElementById("daren-th-up");
       const thDownEl = document.getElementById("daren-th-down");
       const budgetEl = document.getElementById("daren-budget");
       const sharesEl = document.getElementById("daren-shares");
       const costEl = document.getElementById("daren-cost");
       const priceEl = document.getElementById("daren-price");
+      const navHintEl = document.getElementById("daren-nav-hint");
       const cashEl = document.getElementById("daren-cash");
       const ddEl = document.getElementById("daren-dd");
+      const ddAutoHintEl = document.getElementById("daren-dd-auto-hint");
+      const lotModeEl = document.getElementById("daren-lot-mode");
+      const feeDiscEl = document.getElementById("daren-fee-disc");
+      const minTradeEl = document.getElementById("daren-min-trade");
+      const calDaysEl = document.getElementById("daren-cal-days");
+      const lastDateEl = document.getElementById("daren-last-date");
+      const advSummaryEl = document.getElementById("daren-adv-summary");
       const expEl = document.getElementById("daren-exposure");
       const pnlEl = document.getElementById("daren-pnl");
       const pillEl = document.getElementById("daren-signal-pill");
       const boxEl = document.getElementById("daren-result-box");
+      const importBtn = document.getElementById("daren-import-brief-btn");
       const refBtn = document.getElementById("daren-refresh-price-btn");
       const saveBtn = document.getElementById("daren-save-btn");
       if (!symEl || !boxEl) return;
 
-      const fmtN = (n) => Math.round(n).toLocaleString("zh-TW");
-      const fmtP = (n) => Number(n).toFixed(2);
+      const fmtN = (n) => Math.round(Number(n) || 0).toLocaleString("zh-TW");
+      const fmtP = (n) => Number(n || 0).toFixed(2);
+      const escH = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const todayTwStr = () => {
+        try {
+          const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+          const g = (t) => (parts.find((x) => x.type === t) || {}).value || "";
+          return `${g("year")}-${g("month")}-${g("day")}`;
+        } catch (_) {
+          return new Date().toISOString().slice(0, 10);
+        }
+      };
       const matchPreset = (up, dn) => {
         for (const [k, [u, d]] of Object.entries(PRESET_MAP)) {
           if (Number(up) === u && Number(dn) === d) return k;
@@ -9263,8 +9398,11 @@
         return "custom";
       };
 
-      let store = { activeSym: "00631L", bySym: {} };
+      let store = { activeSym: "00631L", updatedAt: 0, bySym: {} };
+      let highCache = {}; // { [code]: { high, label, fetchedAt } }
       let lastApplyNotice = "";
+      let stressOpen = false;
+      let histOpen = false;
 
       const loadStore = () => {
         try {
@@ -9273,6 +9411,7 @@
             const parsed = JSON.parse(raw2);
             if (parsed && typeof parsed === "object") {
               store.activeSym = parsed.activeSym || "00631L";
+              store.updatedAt = Number(parsed.updatedAt) || 0;
               store.bySym = (parsed.bySym && typeof parsed.bySym === "object") ? parsed.bySym : {};
               return;
             }
@@ -9284,6 +9423,7 @@
               const code = s1.sym || "00631L";
               const legacyTh = Number(s1.th) || 50;
               store.activeSym = code;
+              store.updatedAt = Date.now();
               store.bySym[code] = {
                 ...DEFAULT_REC(),
                 ratio: Number(s1.ratio) || 50,
@@ -9293,296 +9433,913 @@
                 shares: s1.shares != null ? Number(s1.shares) : 0,
                 cash: s1.cash != null ? s1.cash : "",
                 dd: s1.dd != null ? s1.dd : "",
-                price: Number(s1.price) || 0
+                price: Number(s1.price) || 0,
+                updatedAt: Date.now()
               };
             }
           }
         } catch (_) {}
       };
 
-      const persistStore = () => {
+      const persistStore = (syncCloud = false) => {
         try { localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(store)); } catch (_) {}
+        if (syncCloud && window.__appHub && typeof window.__appHub.triggerAutoCloudSync === "function") {
+          window.__appHub.triggerAutoCloudSync("daren_rebalance");
+        }
       };
 
       const getRec = (code) => {
         const raw = store.bySym[code] || {};
         const legacyTh = Number(raw.th) || 50;
+        const base = DEFAULT_REC();
         return {
-          ...DEFAULT_REC(),
+          ...base,
           ...raw,
-          thUp: raw.thUp != null ? Number(raw.thUp) : legacyTh,
-          thDown: raw.thDown != null ? Number(raw.thDown) : legacyTh
+          ratio: clamp(Number(raw.ratio) || 50, 10, 90),
+          mode: raw.mode === "band" ? "band" : "rel",
+          thUp: clamp(raw.thUp != null ? Number(raw.thUp) : legacyTh, 5, 300),
+          thDown: clamp(raw.thDown != null ? Number(raw.thDown) : legacyTh, 5, 95),
+          bandPct: clamp(raw.bandPct != null ? Number(raw.bandPct) : 10, 3, 30),
+          budget: raw.budget !== "" && raw.budget != null ? Math.max(0, Number(raw.budget) || 0) : 1000000,
+          shares: Math.max(0, Number(raw.shares) || 0),
+          cost: raw.cost === "" || raw.cost == null ? "" : Math.max(0, Number(raw.cost) || 0),
+          cash: raw.cash === "" || raw.cash == null ? "" : Math.max(0, Number(raw.cash) || 0),
+          dd: raw.dd === "" || raw.dd == null ? "" : clamp(Number(raw.dd) || 0, 0, 95),
+          price: Math.max(0, Number(raw.price) || 0),
+          livePrice: Math.max(0, Number(raw.livePrice) || 0),
+          estNav: Math.max(0, Number(raw.estNav) || 0),
+          premPct: (raw.premPct != null && !isNaN(Number(raw.premPct))) ? Number(raw.premPct) : null,
+          lotMode: raw.lotMode === "board" ? "board" : "odd",
+          feeDiscount: clamp(raw.feeDiscount != null && raw.feeDiscount !== "" ? Number(raw.feeDiscount) : 0.28, 0, 1),
+          minTradeAmt: Math.max(0, raw.minTradeAmt != null && raw.minTradeAmt !== "" ? Number(raw.minTradeAmt) : 10000),
+          calIntervalDays: Math.max(0, raw.calIntervalDays != null && raw.calIntervalDays !== "" ? Number(raw.calIntervalDays) : 365),
+          lastRebalAt: typeof raw.lastRebalAt === "string" ? raw.lastRebalAt : "",
+          realizedPnl: Number(raw.realizedPnl) || 0,
+          history: Array.isArray(raw.history) ? raw.history.slice(0, 40) : [],
+          undo: raw.undo || null,
+          updatedAt: Number(raw.updatedAt) || 0
         };
+      };
+
+      const getTwiiRef = () => {
+        const iv = window.__appHub && window.__appHub.getIndexValuation ? window.__appHub.getIndexValuation() : null;
+        if (!iv || !(iv.close > 0)) return null;
+        const t = iv.technicals || {};
+        let hi = Number(t.hi250) || 0;
+        let hiLabel = "52W";
+        if (!(hi > 0)) {
+          const seriesMax = Array.isArray(iv.chartSeries) && iv.chartSeries.length
+            ? Math.max(...iv.chartSeries.map((x) => Number(x.h) || 0))
+            : 0;
+          hi = Math.max(Number(t.hi60) || 0, seriesMax);
+          hiLabel = "近90日";
+        }
+        const ddPct = t.dd52wPct != null
+          ? Number(t.dd52wPct)
+          : (hi > iv.close ? +(((hi - iv.close) / hi) * 100).toFixed(2) : 0);
+        return {
+          close: iv.close,
+          stance: iv.stance || "",
+          ma240BiasPct: t.ma240BiasPct,
+          pe: iv.fundamental ? iv.fundamental.pe : null,
+          hi,
+          hiLabel,
+          ddPct
+        };
+      };
+
+      // 純計算核心：可供單檔卡片、分頁燈號與多檔合併總覽共用
+      const evaluateDaren = (rec, code, twiiRef) => {
+        const targetPct = clamp(Number(rec.ratio) || 50, 10, 90) / 100;
+        const mode = rec.mode === "band" ? "band" : "rel";
+        const thUp = clamp(Number(rec.thUp) || 50, 5, 300);
+        const thDown = clamp(Number(rec.thDown) || 50, 5, 95);
+        const bandPct = clamp(Number(rec.bandPct) || 10, 3, 30);
+        const budget = Math.max(0, Number(rec.budget) || 0);
+        const shares = Math.max(0, Number(rec.shares) || 0);
+        const cost = rec.cost === "" || rec.cost == null ? 0 : Math.max(0, Number(rec.cost) || 0);
+        const price = Math.max(0, Number(rec.price) || 0);
+        const livePrice = Math.max(0, Number(rec.livePrice) || 0);
+        const isSimulatedPrice = livePrice > 0 && price > 0 && Math.abs(price - livePrice) >= 0.05;
+        const estNav = isSimulatedPrice ? 0 : Math.max(0, Number(rec.estNav) || 0);
+        const premPct = isSimulatedPrice
+          ? null
+          : ((rec.premPct != null && !isNaN(Number(rec.premPct)))
+            ? Number(rec.premPct)
+            : ((price > 0 && estNav > 0) ? +(((price - estNav) / estNav) * 100).toFixed(2) : null));
+        const lotMode = rec.lotMode === "board" ? "board" : "odd";
+        const isBoard = lotMode === "board";
+        const unit = isBoard ? 1000 : 1;
+        const feeDiscount = clamp(rec.feeDiscount != null ? Number(rec.feeDiscount) : 0.28, 0, 1);
+        const feeRate = 0.001425 * feeDiscount;
+        const minFee = isBoard ? 20 : 1;
+        const minTradeAmt = Math.max(0, Number(rec.minTradeAmt) || 0);
+        const calIntervalDays = Math.max(0, Number(rec.calIntervalDays) || 0);
+        const realizedPnl = Number(rec.realizedPnl) || 0;
+
+        const calcCost = (gross, isSell) => {
+          if (!(gross > 0)) return { fee: 0, tax: 0, total: 0 };
+          const fee = feeDiscount > 0 ? Math.max(minFee, Math.floor(gross * feeRate)) : 0;
+          const tax = isSell ? Math.floor(gross * 0.001) : 0;
+          return { fee, tax, total: fee + tax };
+        };
+
+        const unrealPnl = (shares > 0 && cost > 0 && price > 0) ? (shares * (price - cost)) : null;
+        const unrealPct = (unrealPnl !== null && cost > 0) ? (unrealPnl / (shares * cost)) * 100 : null;
+        const totalPnl = (unrealPnl !== null ? unrealPnl : 0) + realizedPnl;
+
+        if (!(price > 0)) {
+          return { ready: false, shares, cost, price, livePrice, isSimulatedPrice, estNav, premPct, unrealPnl, unrealPct, realizedPnl, totalPnl };
+        }
+
+        const stockVal = shares * price;
+        const hasManualCash = rec.cash !== "" && rec.cash != null && !isNaN(Number(rec.cash));
+        let cashVal = 0;
+        let cashSource = "manual";
+        let cashWarning = false;
+        if (hasManualCash) {
+          cashVal = Math.max(0, Number(rec.cash));
+          cashSource = "manual";
+        } else if (shares > 0 && cost > 0) {
+          cashVal = Math.max(0, budget - shares * cost);
+          cashSource = "cost_deduct";
+        } else if (shares > 0) {
+          // 修正盲點：未填現金且未填成本時，絕不用市價去扣預算（避免漲價扣光現金、跌價憑空生現金）
+          cashVal = Math.max(0, Math.round(budget * (1 - targetPct)));
+          cashSource = "planned_fallback";
+          cashWarning = true;
+        } else {
+          cashVal = budget;
+          cashSource = "budget";
+        }
+
+        const portfolioTotal = stockVal + cashVal;
+        const targetStock = portfolioTotal * targetPct;
+        const actualStockPct = portfolioTotal > 0 ? (stockVal / portfolioTotal) * 100 : 0;
+        const actualCashPct = portfolioTotal > 0 ? (cashVal / portfolioTotal) * 100 : 0;
+        const targetPct100 = targetPct * 100;
+        const bandDiffPct = actualStockPct - targetPct100;
+        const exposureX = (actualStockPct * 2) / 100;
+
+        // 依大仁哥「50萬→75萬 (+50%)」口徑計算相對現金基準漲跌幅；現金為 0 且有持股則為 Infinity（滿倉）
+        const eqStockForCash = cashVal > 0 ? cashVal * (targetPct / (1 - targetPct)) : 0;
+        const isZeroCashFull = shares > 0 && cashVal === 0 && targetPct < 1;
+        const relPct = isZeroCashFull
+          ? Infinity
+          : (eqStockForCash > 0 ? ((stockVal - eqStockForCash) / eqStockForCash) * 100 : 0);
+
+        const rebalanceDiff = targetStock - stockVal; // >0 buy, <0 sell
+        const isSellSide = rebalanceDiff < 0;
+
+        let execShares = 0;
+        if (rebalanceDiff > 0) {
+          let maxBuySh = Math.floor((cashVal / (price * (1 + feeRate))) / unit) * unit;
+          while (maxBuySh > 0) {
+            const g = maxBuySh * price;
+            if (g + calcCost(g, false).fee <= cashVal) break;
+            maxBuySh -= unit;
+          }
+          const idealSh = isBoard
+            ? Math.round((rebalanceDiff / price) / 1000) * 1000
+            : Math.round(rebalanceDiff / price);
+          execShares = Math.max(0, Math.min(idealSh, maxBuySh));
+        } else if (rebalanceDiff < 0) {
+          const idealSh = isBoard
+            ? Math.round((Math.abs(rebalanceDiff) / price) / 1000) * 1000
+            : Math.round(Math.abs(rebalanceDiff) / price);
+          const maxSellSh = isBoard ? Math.floor(shares / 1000) * 1000 : shares;
+          execShares = Math.max(0, Math.min(idealSh, maxSellSh));
+        }
+        const grossAmt = execShares * price;
+        const tradeCost = calcCost(grossAmt, isSellSide);
+        const netTradeAmt = isSellSide ? Math.max(0, grossAmt - tradeCost.total) : (grossAmt + tradeCost.total);
+
+        // 自動高點回撤（52週／近90日）與手動覆寫
+        const hc = highCache[code];
+        const autoEtfHigh = hc && hc.high > 0 ? Math.max(hc.high, price) : 0;
+        const autoEtfDd = autoEtfHigh > price ? +(((autoEtfHigh - price) / autoEtfHigh) * 100).toFixed(1) : 0;
+        const manualDd = rec.dd !== "" && rec.dd != null ? Math.max(0, Number(rec.dd) || 0) : 0;
+        const effEtfDd = manualDd > 0 ? manualDd : autoEtfDd;
+        const twiiDdPct = twiiRef && twiiRef.ddPct > 0 ? twiiRef.ddPct : 0;
+
+        // 定期檢視天數
+        let daysSinceRebal = null;
+        if (rec.lastRebalAt && /^\d{4}-\d{2}-\d{2}$/.test(rec.lastRebalAt)) {
+          const ms = Date.parse(`${rec.lastRebalAt}T00:00:00+08:00`);
+          if (Number.isFinite(ms)) daysSinceRebal = Math.max(0, Math.floor((Date.now() - ms) / 86400000));
+        }
+
+        const upperR = Math.min(0.95, targetPct + bandPct / 100);
+        const lowerR = Math.max(0.05, targetPct - bandPct / 100);
+
+        let sigLabel = "續抱觀望";
+        let sigColor = "amber";
+        let sigKind = "HOLD";
+        let actionText = "目前部位在容許區間內，依大仁哥紀律暫不動作，維持原配置即可。";
+        let isTriggered = false;
+        let belowMinTrade = false;
+        let calendarNote = "";
+
+        const hitSell = mode === "band"
+          ? (isZeroCashFull || actualStockPct >= upperR * 100 - 1e-6)
+          : (isZeroCashFull || relPct >= thUp);
+        const hitBuy = mode === "band"
+          ? (shares > 0 && actualStockPct <= lowerR * 100 + 1e-6)
+          : (shares > 0 && relPct <= -thDown);
+
+        if (shares === 0 && targetStock > 0) {
+          isTriggered = true;
+          sigKind = "INIT";
+          sigLabel = "🟢 建議初始建倉";
+          sigColor = "emerald";
+          actionText = `尚未持有 ${code}，建議投入約 ${fmtN(targetStock)} 元（實買 ${fmtN(execShares)} 股／${(execShares / 1000).toFixed(2)} 張），保留約 ${fmtN(portfolioTotal - netTradeAmt)} 元現金緩衝。`;
+        } else if (hitSell) {
+          isTriggered = true;
+          sigKind = "SELL";
+          const reasonTag = isZeroCashFull
+            ? "現金已歸零（2.0x 滿倉無緩衝）"
+            : (mode === "band"
+              ? `正2 占比達 ${actualStockPct.toFixed(1)}%（突破上限 ${(upperR * 100).toFixed(0)}%）`
+              : `相對現金基準上漲 +${relPct.toFixed(1)}%（達 +${thUp}% 賣出門檻）`);
+          if (minTradeAmt > 0 && Math.abs(rebalanceDiff) < minTradeAmt) {
+            belowMinTrade = true;
+            sigLabel = "🟡 達賣出線・低於最小門檻";
+            sigColor = "amber";
+            actionText = `${code} ${reasonTag}，但建議調整額 ${fmtN(Math.abs(rebalanceDiff))} 元低於設定最小門檻 ${fmtN(minTradeAmt)} 元，可暫緩以節省手續費。`;
+          } else {
+            sigLabel = "🔴 賣出再平衡（賣高鎖利）";
+            sigColor = "rose";
+            actionText = `${code} ${reasonTag}，建議賣出約 ${fmtN(Math.abs(rebalanceDiff))} 元（實賣 ${fmtN(execShares)} 股／${(execShares / 1000).toFixed(2)} 張）轉回現金，將曝險拉回 ${(targetPct * 2).toFixed(2)}x。`;
+          }
+        } else if (hitBuy) {
+          isTriggered = true;
+          sigKind = "BUY";
+          const reasonTag = mode === "band"
+            ? `正2 占比降至 ${actualStockPct.toFixed(1)}%（觸及下限 ${(lowerR * 100).toFixed(0)}%）`
+            : `相對現金基準下跌 ${relPct.toFixed(1)}%（達 -${thDown}% 買進門檻）`;
+          if (minTradeAmt > 0 && rebalanceDiff < minTradeAmt) {
+            belowMinTrade = true;
+            sigLabel = "🟡 達買進線・低於最小門檻";
+            sigColor = "amber";
+            actionText = `${code} ${reasonTag}，但建議加碼額 ${fmtN(rebalanceDiff)} 元低於設定最小門檻 ${fmtN(minTradeAmt)} 元，可待累積更多偏離再出手。`;
+          } else {
+            sigLabel = "🟢 買進再平衡（買低加碼）";
+            sigColor = "emerald";
+            actionText = `${code} ${reasonTag}，建議動用現金買進約 ${fmtN(rebalanceDiff)} 元（實買 ${fmtN(execShares)} 股／${(execShares / 1000).toFixed(2)} 張）補回目標水位。`;
+          }
+        } else if (shares > 0 && rebalanceDiff > 0 && (effEtfDd >= 35 || twiiDdPct >= 20) && rebalanceDiff >= Math.max(minTradeAmt, portfolioTotal * 0.03)) {
+          isTriggered = true;
+          sigKind = "BUY_DD";
+          sigLabel = "🟢 高點回推安全邊際加碼";
+          sigColor = "emerald";
+          const ddDesc = twiiDdPct >= 20
+            ? `大盤距高點回檔 -${twiiDdPct.toFixed(1)}%（正2 回撤 -${effEtfDd.toFixed(1)}%）`
+            : `${code} 距前高回撤 -${effEtfDd.toFixed(1)}%（相當於大盤約 -${((1 - Math.sqrt(Math.max(0.01, 1 - effEtfDd / 100))) * 100).toFixed(1)}%）`;
+          actionText = `${ddDesc}，已進入大仁哥 20%～30% 大盤安全邊際區間，且目前低於目標 ${fmtN(rebalanceDiff)} 元（偏離 ${Math.abs(bandDiffPct).toFixed(1)}%），可分批買進 ${fmtN(execShares)} 股補回目標配置。`;
+        } else if (shares > 0 && calIntervalDays > 0 && daysSinceRebal !== null && daysSinceRebal >= calIntervalDays) {
+          if (Math.abs(rebalanceDiff) >= minTradeAmt && Math.abs(bandDiffPct) >= 3) {
+            isTriggered = true;
+            sigKind = rebalanceDiff >= 0 ? "CAL_BUY" : "CAL_SELL";
+            sigLabel = "🔵 定期再平衡檢視到期";
+            sigColor = "indigo";
+            actionText = `距上次再平衡（${rec.lastRebalAt}）已滿 ${daysSinceRebal} 天（設定週期 ${calIntervalDays} 天），目前比例偏離 ${bandDiffPct > 0 ? "+" : ""}${bandDiffPct.toFixed(1)}%，建議${rebalanceDiff >= 0 ? "買進" : "賣出"} ${fmtN(execShares)} 股（約 ${fmtN(Math.abs(rebalanceDiff))} 元）回歸目標配置。`;
+          } else {
+            calendarNote = `📅 已達 ${calIntervalDays} 天定期檢視日（距上次 ${daysSinceRebal} 天），但目前偏離僅 ${Math.abs(bandDiffPct).toFixed(1)}%（差額 ${fmtN(Math.abs(rebalanceDiff))} 元），可維持續抱。`;
+          }
+        }
+
+        const canApply = isTriggered && !belowMinTrade && execShares > 0;
+
+        // 下次觸發參考價（支援 rel 與 band 兩種精準數學公式）
+        let nextSellPrice = 0;
+        let nextBuyPrice = 0;
+        if (mode === "band") {
+          if (canApply) {
+            const baseOdd = targetPct / (1 - targetPct);
+            nextSellPrice = price * ((upperR / (1 - upperR)) / baseOdd);
+            nextBuyPrice = price * ((lowerR / (1 - lowerR)) / baseOdd);
+          } else if (shares > 0 && cashVal > 0) {
+            nextSellPrice = (cashVal * (upperR / (1 - upperR))) / shares;
+            nextBuyPrice = (cashVal * (lowerR / (1 - lowerR))) / shares;
+          }
+        } else {
+          if (canApply) {
+            nextSellPrice = price * (1 + thUp / 100);
+            nextBuyPrice = price * (1 - thDown / 100);
+          } else if (shares > 0 && eqStockForCash > 0) {
+            nextSellPrice = (eqStockForCash * (1 + thUp / 100)) / shares;
+            nextBuyPrice = (eqStockForCash * (1 - thDown / 100)) / shares;
+          }
+        }
+
+        // 折溢價防呆警示
+        let premAlert = null;
+        if (premPct !== null) {
+          if ((rebalanceDiff > 0 || sigKind === "INIT") && premPct >= 1.0) {
+            premAlert = { level: "warn", text: `⚠️ 目前溢價 +${premPct.toFixed(2)}% 偏高（市價 ${fmtP(price)} > 預估淨值 ${fmtP(estNav)}），買進建議等溢價收斂或掛單貼近淨值 ${fmtP(estNav)} 元，避免買貴！` };
+          } else if (rebalanceDiff < 0 && premPct <= -1.0) {
+            premAlert = { level: "warn", text: `⚠️ 目前折價 ${premPct.toFixed(2)}% 偏大（市價 ${fmtP(price)} < 預估淨值 ${fmtP(estNav)}），賣出建議改掛貼近淨值 ${fmtP(estNav)} 元，避免市價殺低！` };
+          } else if (Math.abs(premPct) >= 1.5) {
+            premAlert = { level: "info", text: `ℹ️ 目前折溢價 ${premPct > 0 ? "+" : ""}${premPct.toFixed(2)}%（預估淨值 ${fmtP(estNav)} 元），幅度偏大請留意盤中流動性。` };
+          }
+        }
+
+        // 壓力測試（大盤續跌 -10% / -20% / -30% / -40%）
+        const stressRows = [10, 20, 30, 40].map((mktDrop) => {
+          const d = mktDrop / 100;
+          const etfDrop = 1 - Math.pow(1 - d, 2); // 19%, 36%, 51%, 64%
+          const simP = price * (1 - etfDrop);
+          const simStock = shares * simP;
+          const simTotal = simStock + cashVal;
+          const simTotalDrop = portfolioTotal > 0 ? ((simTotal - portfolioTotal) / portfolioTotal) * 100 : 0;
+          const simStockPct = simTotal > 0 ? (simStock / simTotal) * 100 : 0;
+          const simExp = (simStockPct * 2) / 100;
+          const simRel = eqStockForCash > 0 ? ((simStock - eqStockForCash) / eqStockForCash) * 100 : 0;
+          const simHitBuy = shares > 0 && (mode === "band" ? (simStockPct <= lowerR * 100 + 1e-6) : (simRel <= -thDown));
+          const simBuyAmt = Math.max(0, simTotal * targetPct - simStock);
+          return { mktDrop, etfDropPct: etfDrop * 100, simP, simTotal, simTotalDrop, simStockPct, simExp, simHitBuy, simBuyAmt };
+        });
+
+        return {
+          ready: true,
+          mode,
+          targetPct,
+          thUp,
+          thDown,
+          bandPct,
+          upperR,
+          lowerR,
+          budget,
+          shares,
+          cost,
+          price,
+          livePrice,
+          isSimulatedPrice,
+          estNav,
+          premPct,
+          premAlert,
+          stockVal,
+          cashVal,
+          cashSource,
+          cashWarning,
+          portfolioTotal,
+          targetStock,
+          actualStockPct,
+          actualCashPct,
+          bandDiffPct,
+          exposureX,
+          eqStockForCash,
+          isZeroCashFull,
+          relPct,
+          rebalanceDiff,
+          isSellSide,
+          lotMode,
+          isBoard,
+          execShares,
+          grossAmt,
+          tradeCost,
+          netTradeAmt,
+          minTradeAmt,
+          belowMinTrade,
+          autoEtfHigh,
+          autoEtfHighLabel: hc ? hc.label : "",
+          autoEtfDd,
+          effEtfDd,
+          twiiDdPct,
+          daysSinceRebal,
+          calIntervalDays,
+          calendarNote,
+          unrealPnl,
+          unrealPct,
+          realizedPnl,
+          totalPnl,
+          sigLabel,
+          sigColor,
+          sigKind,
+          actionText,
+          isTriggered,
+          canApply,
+          nextSellPrice,
+          nextBuyPrice,
+          stressRows
+        };
+      };
+
+      const toggleModeInputs = (mode) => {
+        const isBand = mode === "band";
+        if (thPresetWrap) thPresetWrap.classList.toggle("hidden", isBand);
+        if (bandWrap) bandWrap.classList.toggle("hidden", !isBand);
+        if (thUpWrap) thUpWrap.classList.toggle("opacity-50", isBand);
+        if (thDownWrap) thDownWrap.classList.toggle("opacity-50", isBand);
+        if (thUpEl) thUpEl.disabled = isBand;
+        if (thDownEl) thDownEl.disabled = isBand;
+      };
+
+      const updateAdvSummary = (r) => {
+        if (!advSummaryEl) return;
+        const lotTxt = r.lotMode === "board" ? "整張 1,000 股" : "零股精準";
+        const discTxt = r.feeDiscount > 0 ? `手續費 ${(r.feeDiscount * 10).toFixed(1).replace(/\.0$/, "")} 折` : "免手續費";
+        const minTxt = r.minTradeAmt > 0 ? `最小門檻 ${fmtN(r.minTradeAmt)} 元` : "不限門檻";
+        const calTxt = r.calIntervalDays > 0 ? `定期 ${r.calIntervalDays} 天` : "關閉定期";
+        advSummaryEl.textContent = `${lotTxt} · ${discTxt} · ${minTxt} · ${calTxt}`;
       };
 
       const applyRecToInputs = (code) => {
         const r = getRec(code);
         symEl.value = code;
         ratioEl.value = String(r.ratio || 50);
-        const up = Math.max(5, Math.min(300, Number(r.thUp) || 50));
-        const dn = Math.max(5, Math.min(95, Number(r.thDown) || 50));
-        if (thUpEl) thUpEl.value = String(up);
-        if (thDownEl) thDownEl.value = String(dn);
-        if (thEl) thEl.value = matchPreset(up, dn);
-        budgetEl.value = r.budget !== "" && r.budget != null ? r.budget : 1000000;
-        sharesEl.value = r.shares !== "" && r.shares != null ? r.shares : 0;
-        costEl.value = r.cost !== "" && r.cost != null ? r.cost : "";
-        cashEl.value = r.cash !== "" && r.cash != null ? r.cash : "";
-        ddEl.value = r.dd !== "" && r.dd != null ? r.dd : "";
+        if (modeEl) modeEl.value = r.mode;
+        if (bandPctEl) bandPctEl.value = String(r.bandPct);
+        if (thUpEl) thUpEl.value = String(r.thUp);
+        if (thDownEl) thDownEl.value = String(r.thDown);
+        if (thEl) thEl.value = matchPreset(r.thUp, r.thDown);
+        budgetEl.value = r.budget;
+        sharesEl.value = r.shares;
+        costEl.value = r.cost !== "" ? r.cost : "";
+        cashEl.value = r.cash !== "" ? r.cash : "";
+        ddEl.value = r.dd !== "" ? r.dd : "";
         priceEl.value = r.price > 0 ? r.price : "";
+        if (lotModeEl) lotModeEl.value = r.lotMode;
+        if (feeDiscEl) feeDiscEl.value = String(r.feeDiscount);
+        if (minTradeEl) minTradeEl.value = String(r.minTradeAmt);
+        if (calDaysEl) calDaysEl.value = String(r.calIntervalDays);
+        if (lastDateEl) lastDateEl.value = r.lastRebalAt || "";
+        toggleModeInputs(r.mode);
+        updateAdvSummary(r);
       };
 
-      const saveCurrentInputs = (overrideUndo) => {
+      const saveCurrentInputs = (opts = {}) => {
         const code = symEl.value;
-        const prevUndo = overrideUndo !== undefined ? overrideUndo : (store.bySym[code] ? store.bySym[code].undo || null : null);
-        const up = Math.max(5, Math.min(300, Number(thUpEl ? thUpEl.value : 50) || 50));
-        const dn = Math.max(5, Math.min(95, Number(thDownEl ? thDownEl.value : 50) || 50));
-        store.activeSym = code;
-        store.bySym[code] = {
-          ratio: Number(ratioEl.value) || 50,
+        const prev = getRec(code);
+        const now = Date.now();
+        const up = clamp(Number(thUpEl ? thUpEl.value : 50) || 50, 5, 300);
+        const dn = clamp(Number(thDownEl ? thDownEl.value : 50) || 50, 5, 95);
+        const nextRec = {
+          ...prev,
+          ratio: clamp(Number(ratioEl.value) || 50, 10, 90),
+          mode: (modeEl && modeEl.value === "band") ? "band" : "rel",
           thUp: up,
           thDown: dn,
-          budget: Number(budgetEl.value) || 0,
-          shares: Number(sharesEl.value) || 0,
-          cost: costEl.value === "" ? "" : (Number(costEl.value) || 0),
-          cash: cashEl.value === "" ? "" : (Number(cashEl.value) || 0),
-          dd: ddEl.value === "" ? "" : (Number(ddEl.value) || 0),
-          price: Number(priceEl.value) || 0,
-          undo: prevUndo
+          bandPct: clamp(Number(bandPctEl ? bandPctEl.value : 10) || 10, 3, 30),
+          budget: Math.max(0, Number(budgetEl.value) || 0),
+          shares: Math.max(0, Number(sharesEl.value) || 0),
+          cost: costEl.value === "" ? "" : Math.max(0, Number(costEl.value) || 0),
+          cash: cashEl.value === "" ? "" : Math.max(0, Number(cashEl.value) || 0),
+          dd: ddEl.value === "" ? "" : clamp(Number(ddEl.value) || 0, 0, 95),
+          price: Math.max(0, Number(priceEl.value) || 0),
+          lotMode: (lotModeEl && lotModeEl.value === "board") ? "board" : "odd",
+          feeDiscount: clamp(feeDiscEl && feeDiscEl.value !== "" ? Number(feeDiscEl.value) : 0.28, 0, 1),
+          minTradeAmt: Math.max(0, minTradeEl && minTradeEl.value !== "" ? Number(minTradeEl.value) : 10000),
+          calIntervalDays: Math.max(0, calDaysEl && calDaysEl.value !== "" ? Number(calDaysEl.value) : 365),
+          lastRebalAt: lastDateEl ? String(lastDateEl.value || "") : prev.lastRebalAt,
+          realizedPnl: opts.realizedPnl !== undefined ? opts.realizedPnl : prev.realizedPnl,
+          history: opts.history !== undefined ? opts.history.slice(0, 40) : prev.history,
+          undo: opts.undo !== undefined ? opts.undo : prev.undo,
+          updatedAt: opts.silentTs ? (prev.updatedAt || now) : now
         };
-        persistStore();
+        store.activeSym = code;
+        if (!opts.silentTs) store.updatedAt = now;
+        store.bySym[code] = nextRec;
+        updateAdvSummary(nextRec);
+        persistStore(Boolean(opts.syncCloud));
         renderSymTabs();
+        renderPortfolioSummary();
+      };
+
+      const renderPortfolioSummary = () => {
+        if (!summaryEl) return;
+        const twiiRef = getTwiiRef();
+        let heldCount = 0;
+        let totStock = 0;
+        let totCash = 0;
+        let totUnreal = 0;
+        let totReal = 0;
+        let hasUnreal = false;
+        const heldCodes = [];
+
+        SYMS.forEach(({ code }) => {
+          const rec = getRec(code);
+          if (!(rec.shares > 0)) return;
+          const ev = evaluateDaren(rec, code, twiiRef);
+          if (!ev.ready) return;
+          heldCount++;
+          heldCodes.push(code);
+          totStock += ev.stockVal;
+          totCash += ev.cashVal;
+          totReal += ev.realizedPnl;
+          if (ev.unrealPnl !== null) {
+            totUnreal += ev.unrealPnl;
+            hasUnreal = true;
+          }
+        });
+
+        if (heldCount === 0) {
+          summaryEl.classList.add("hidden");
+          return;
+        }
+        const totAssets = totStock + totCash;
+        const stockPct = totAssets > 0 ? (totStock / totAssets) * 100 : 0;
+        const combExp = (stockPct * 2) / 100;
+        const combPnl = totUnreal + totReal;
+        const pnlCls = combPnl > 0 ? "text-rose-600 dark:text-rose-400" : (combPnl < 0 ? "text-emerald-600 dark:text-emerald-400" : "text-slate-600 dark:text-slate-300");
+
+        summaryEl.classList.remove("hidden");
+        summaryEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+            <div class="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-200">
+              <span>📦 全正2 合併總覽（${heldCount} 檔：${heldCodes.join(" + ")}）</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-700 dark:text-slate-200">
+              <span>正2 合計 <b>${fmtN(totStock)}</b> 元 (${stockPct.toFixed(1)}%)</span>
+              <span>現金合計 <b>${fmtN(totCash)}</b> 元</span>
+              <span>總資產 <b>${fmtN(totAssets)}</b> 元</span>
+              <span>合併曝險 <b class="text-indigo-600 dark:text-indigo-400">${combExp.toFixed(2)}x</b></span>
+              ${(hasUnreal || totReal !== 0) ? `<span>合併總損益 <b class="${pnlCls}">${combPnl > 0 ? "+" : ""}${fmtN(combPnl)} 元</b></span>` : ""}
+            </div>
+          </div>`;
       };
 
       const renderSymTabs = () => {
         if (!tabsEl) return;
         const active = symEl.value;
+        const twiiRef = getTwiiRef();
         tabsEl.innerHTML = SYMS.map(({ code, short }) => {
-          const rec = store.bySym[code];
-          const hasHold = rec && Number(rec.shares) > 0;
+          const rec = getRec(code);
+          const hasHold = rec.shares > 0;
           const isAct = code === active;
+          const ev = hasHold && rec.price > 0 ? evaluateDaren(rec, code, twiiRef) : null;
+          let dot = "";
+          if (ev && ev.ready) {
+            if (ev.sigColor === "rose") dot = "🔴 ";
+            else if (ev.sigColor === "emerald") dot = "🟢 ";
+            else if (ev.sigColor === "indigo") dot = "🔵 ";
+          }
           const cls = isAct
             ? "bg-amber-500 text-white border-amber-500"
             : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-amber-50 dark:hover:bg-slate-700";
-          const holdTxt = hasHold ? ` · ${fmtN(rec.shares)}股${rec.cost ? `@${rec.cost}` : ""}` : "";
-          return `<button type="button" data-daren-pick="${code}" class="px-2 py-1 rounded-lg border font-semibold cursor-pointer transition tabular-nums ${cls}">${code} ${short}${holdTxt}</button>`;
+          const holdTxt = hasHold ? ` · ${fmtN(rec.shares)}股${rec.cost !== "" && rec.cost > 0 ? `@${rec.cost}` : ""}` : "";
+          return `<button type="button" data-daren-pick="${code}" class="px-2 py-1 rounded-lg border font-semibold cursor-pointer transition tabular-nums ${cls}">${dot}${code} ${short}${holdTxt}</button>`;
         }).join("");
         tabsEl.querySelectorAll("[data-daren-pick]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const nextCode = btn.getAttribute("data-daren-pick");
             if (!nextCode || nextCode === symEl.value) return;
-            saveCurrentInputs();
+            saveCurrentInputs({ silentTs: true });
             lastApplyNotice = "";
             store.activeSym = nextCode;
-            persistStore();
+            persistStore(false);
             applyRecToInputs(nextCode);
             renderSymTabs();
             render();
-            fetchPrice();
+            fetchPrice(false);
           });
         });
       };
 
       const render = () => {
         const sym = symEl.value;
-        const targetPct = Math.max(10, Math.min(90, Number(ratioEl.value) || 50)) / 100;
-        const thUp = Math.max(5, Math.min(300, Number(thUpEl ? thUpEl.value : 50) || 50));
-        const thDown = Math.max(5, Math.min(95, Number(thDownEl ? thDownEl.value : 50) || 50));
-        const budget = Math.max(0, Number(budgetEl.value) || 0);
-        const shares = Math.max(0, Number(sharesEl.value) || 0);
-        const cost = costEl.value === "" ? 0 : Math.max(0, Number(costEl.value) || 0);
-        const price = Math.max(0, Number(priceEl.value) || 0);
-        const ddVal = ddEl.value === "" ? 0 : Math.max(0, Number(ddEl.value) || 0);
-        const curRec = store.bySym[sym] || {};
-        const hasUndo = Boolean(curRec.undo);
+        const rec = getRec(sym);
+        const twiiRef = getTwiiRef();
+        const ev = evaluateDaren(rec, sym, twiiRef);
 
-        // 未實現損益顯示
-        if (pnlEl) {
-          if (shares > 0 && cost > 0 && price > 0) {
-            const costTot = shares * cost;
-            const pnl = shares * price - costTot;
-            const pnlPct = (pnl / costTot) * 100;
-            const cls = pnl > 0 ? "text-rose-500" : (pnl < 0 ? "text-emerald-500" : "text-slate-500");
-            pnlEl.className = `text-sm font-bold tabular-nums ${cls}`;
-            pnlEl.textContent = `${pnl > 0 ? "+" : ""}${fmtN(pnl)} 元 (${pnlPct > 0 ? "+" : ""}${pnlPct.toFixed(1)}%)`;
+        // 淨值與自動回撤小標籤
+        if (navHintEl) {
+          if (ev.isSimulatedPrice && ev.livePrice > 0) {
+            navHintEl.className = "text-[10px] text-amber-600 dark:text-amber-400 font-semibold tabular-nums truncate";
+            navHintEl.textContent = `試算價（即時 ${fmtP(ev.livePrice)}）`;
+          } else if (ev.estNav > 0 && ev.premPct !== null) {
+            const pCol = Math.abs(ev.premPct) >= 1.0 ? "text-rose-500 font-bold" : "text-slate-400";
+            navHintEl.className = `text-[10px] tabular-nums truncate ${pCol}`;
+            navHintEl.textContent = `淨值 ${fmtP(ev.estNav)} (${ev.premPct >= 0 ? "+" : ""}${ev.premPct.toFixed(2)}%)`;
           } else {
-            pnlEl.className = "text-sm font-bold text-slate-400 tabular-nums";
-            pnlEl.textContent = shares > 0 ? "請填成本價" : "--";
+            navHintEl.className = "text-[10px] text-slate-400 tabular-nums truncate";
+            navHintEl.textContent = "";
+          }
+        }
+        if (ddAutoHintEl) {
+          if (ev.ready && ev.autoEtfHigh > 0) {
+            ddAutoHintEl.textContent = `${ev.autoEtfHighLabel || "高點"} ${fmtP(ev.autoEtfHigh)} (-${ev.autoEtfDd.toFixed(1)}%)`;
+          } else {
+            ddAutoHintEl.textContent = "";
           }
         }
 
-        if (!(price > 0)) {
-          boxEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-2">尚無 ${sym} 價格，請點右上角「更新即時價」或手動輸入目前市價。</div>`;
+        // 總損益 KPI（未實現＋已實現）
+        if (pnlEl) {
+          if (ev.unrealPnl !== null || ev.realizedPnl !== 0) {
+            const cls = ev.totalPnl > 0 ? "text-rose-500" : (ev.totalPnl < 0 ? "text-emerald-500" : "text-slate-500");
+            pnlEl.className = `text-sm font-bold tabular-nums ${cls}`;
+            const pctPart = ev.unrealPct !== null ? ` (${ev.unrealPct > 0 ? "+" : ""}${ev.unrealPct.toFixed(1)}%)` : "";
+            pnlEl.textContent = `${ev.totalPnl > 0 ? "+" : ""}${fmtN(ev.totalPnl)} 元${pctPart}`;
+            pnlEl.title = `未實現：${ev.unrealPnl !== null ? fmtN(ev.unrealPnl) + " 元" : "--"}｜已實現：${fmtN(ev.realizedPnl)} 元`;
+          } else {
+            pnlEl.className = "text-sm font-bold text-slate-400 tabular-nums";
+            pnlEl.textContent = rec.shares > 0 ? "請填成本價" : "--";
+          }
+        }
+
+        renderPortfolioSummary();
+
+        if (!ev.ready) {
+          boxEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-2">尚無 ${escH(sym)} 價格，請點右上角「更新即時價」或手動輸入目前市價。</div>`;
           if (expEl) expEl.textContent = "-- x";
           return;
         }
 
-        const stockVal = shares * price;
-        const spentCost = (shares > 0 && cost > 0) ? (shares * cost) : stockVal;
-        const hasManualCash = cashEl.value !== "" && !isNaN(Number(cashEl.value));
-        const cashVal = hasManualCash ? Math.max(0, Number(cashEl.value)) : Math.max(0, budget - spentCost);
-        const portfolioTotal = stockVal + cashVal;
-        const targetStock = portfolioTotal * targetPct;
-        const actualStockPct = portfolioTotal > 0 ? (stockVal / portfolioTotal) * 100 : 0;
-        const actualCashPct = portfolioTotal > 0 ? (cashVal / portfolioTotal) * 100 : 0;
-        const exposureX = (actualStockPct * 2) / 100;
+        if (expEl) expEl.textContent = `${ev.exposureX.toFixed(2)} x`;
 
-        // 依大仁哥「50萬→75萬 (+50%)」口徑計算相對基準漲跌幅
-        const eqStockForCash = cashVal > 0 ? cashVal * (targetPct / (1 - targetPct)) : 0;
-        const relPct = eqStockForCash > 0 ? ((stockVal - eqStockForCash) / eqStockForCash) * 100 : (stockVal > 0 ? 100 : 0);
-        const rebalanceDiff = targetStock - stockVal; // >0 buy, <0 sell
-        const rawTradeShares = Math.round(Math.abs(rebalanceDiff) / price);
-        const execShares = rebalanceDiff > 0
-          ? Math.min(rawTradeShares, Math.floor(cashVal / price))
-          : Math.min(rawTradeShares, shares);
-
-        if (expEl) expEl.textContent = `${exposureX.toFixed(2)} x`;
-
-        let sigLabel = "續抱觀望";
-        let sigColor = "amber";
-        let actionText = "目前部位在容許區間內，依大仁哥紀律暫不動作，維持原配置即可。";
-        let isTriggered = false;
-
-        if (shares === 0 && targetStock > 0) {
-          isTriggered = true;
-          sigLabel = "🟢 建議初始建倉";
-          sigColor = "emerald";
-          actionText = `尚未持有 ${sym}，建議投入 ${fmtN(targetStock)} 元（約 ${fmtN(execShares)} 股／${(execShares / 1000).toFixed(2)} 張），保留 ${fmtN(portfolioTotal - targetStock)} 元現金緩衝。`;
-        } else if (relPct >= thUp) {
-          isTriggered = true;
-          sigLabel = "🔴 賣出再平衡（賣高鎖利）";
-          sigColor = "rose";
-          actionText = `${sym} 相對現金基準已上漲 +${relPct.toFixed(1)}%（達 +${thUp}% 賣出門檻），建議賣出 ${fmtN(Math.abs(rebalanceDiff))} 元（約 ${fmtN(execShares)} 股／${(execShares / 1000).toFixed(2)} 張）轉回現金。`;
-        } else if (relPct <= -thDown) {
-          isTriggered = true;
-          sigLabel = "🟢 買進再平衡（買低加碼）";
-          sigColor = "emerald";
-          actionText = `${sym} 相對現金基準已下跌 ${relPct.toFixed(1)}%（達 -${thDown}% 買進門檻），建議動用現金買進 ${fmtN(rebalanceDiff)} 元（約 ${fmtN(execShares)} 股／${(execShares / 1000).toFixed(2)} 張）補回目標水位。`;
-        } else if (ddVal >= 20 && rebalanceDiff > 0) {
-          isTriggered = true;
-          sigLabel = "🟢 高點回推加碼區";
-          sigColor = "emerald";
-          actionText = `距前高已下跌 ${ddVal}%（達大仁哥 20%–30% 安全邊際區間），目前低於目標 ${fmtN(rebalanceDiff)} 元（約 ${fmtN(execShares)} 股），可評估分批買進。`;
-        }
-
-        const canApply = isTriggered && execShares > 0;
-
-        // 若目前已在觸發狀態，依「完成本次再平衡回到目標比例」後推算下次觸發價
-        const nextSellPrice = isTriggered
-          ? (price * (1 + thUp / 100))
-          : ((shares > 0 && eqStockForCash > 0) ? (eqStockForCash * (1 + thUp / 100)) / shares : 0);
-        const nextBuyPrice = isTriggered
-          ? (price * (1 - thDown / 100))
-          : ((shares > 0 && eqStockForCash > 0) ? (eqStockForCash * (1 - thDown / 100)) / shares : 0);
-        const triggerPrefix = isTriggered ? "再平衡後下次觸發" : "下次觸發";
-        const thSummary = thUp === thDown ? `±${thUp}%` : `+${thUp}% / -${thDown}%`;
-
+        const pillMap = {
+          emerald: "bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300",
+          rose: "bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300",
+          indigo: "bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300",
+          amber: "bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300"
+        };
         if (pillEl) {
-          pillEl.textContent = sigLabel;
-          pillEl.className = sigColor === "emerald"
-            ? "px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300"
-            : (sigColor === "rose"
-              ? "px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300"
-              : "px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300");
+          pillEl.textContent = ev.sigLabel;
+          pillEl.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${pillMap[ev.sigColor] || pillMap.amber}`;
         }
 
-        const barCls = sigColor === "emerald" ? "bg-emerald-500" : (sigColor === "rose" ? "bg-rose-500" : "bg-amber-500");
-        const boxBorder = sigColor === "emerald"
+        const barCls = ev.sigColor === "emerald" ? "bg-emerald-500" : (ev.sigColor === "rose" ? "bg-rose-500" : (ev.sigColor === "indigo" ? "bg-indigo-500" : "bg-amber-500"));
+        const boxBorder = ev.sigColor === "emerald"
           ? "border-emerald-200 dark:border-emerald-900/60"
-          : (sigColor === "rose" ? "border-rose-200 dark:border-rose-900/60" : "border-slate-200 dark:border-slate-700");
-        const applyBtnCls = rebalanceDiff >= 0
+          : (ev.sigColor === "rose"
+            ? "border-rose-200 dark:border-rose-900/60"
+            : (ev.sigColor === "indigo" ? "border-indigo-200 dark:border-indigo-900/60" : "border-slate-200 dark:border-slate-700"));
+        const applyBtnCls = ev.rebalanceDiff >= 0
           ? "bg-emerald-600 hover:bg-emerald-700 text-white"
           : "bg-rose-600 hover:bg-rose-700 text-white";
-        const applyBtnTxt = rebalanceDiff >= 0
-          ? `✅ 一鍵套用買進（+${fmtN(execShares)} 股）`
-          : `✅ 一鍵套用賣出（-${fmtN(execShares)} 股）`;
+        const applyBtnTxt = ev.rebalanceDiff >= 0
+          ? `✅ 一鍵套用買進（+${fmtN(ev.execShares)} 股）`
+          : `✅ 一鍵套用賣出（-${fmtN(ev.execShares)} 股）`;
+
+        const cashSrcLabel = ev.cashSource === "manual"
+          ? "實際現金"
+          : (ev.cashSource === "cost_deduct"
+            ? "總額扣成本"
+            : (ev.cashSource === "planned_fallback" ? "⚠️ 預算緩衝推算" : "初始預算"));
+
+        const relDisplay = ev.isZeroCashFull
+          ? "滿倉無現金"
+          : `${ev.relPct > 0 ? "+" : ""}${ev.relPct.toFixed(1)}%`;
+        const thSummary = ev.mode === "band"
+          ? `比例帶 ${(ev.lowerR * 100).toFixed(0)}%～${(ev.upperR * 100).toFixed(0)}%`
+          : (ev.thUp === ev.thDown ? `±${ev.thUp}%` : `+${ev.thUp}% / -${ev.thDown}%`);
+
+        const triggerPrefix = ev.canApply ? "再平衡後下次觸發" : "下次觸發";
+        const toSellPct = ev.nextSellPrice > 0 ? ((ev.nextSellPrice - ev.price) / ev.price) * 100 : 0;
+        const toBuyPct = ev.nextBuyPrice > 0 ? ((ev.nextBuyPrice - ev.price) / ev.price) * 100 : 0;
+
+        // 距離觸發視覺位置（0% = 買進線, 100% = 賣出線）
+        let gaugePos = 50;
+        if (ev.nextSellPrice > ev.nextBuyPrice && ev.nextBuyPrice > 0) {
+          gaugePos = clamp(((ev.price - ev.nextBuyPrice) / (ev.nextSellPrice - ev.nextBuyPrice)) * 100, 0, 100);
+        }
+
+        const hasUndo = (Array.isArray(rec.history) && rec.history.length > 0) || Boolean(rec.undo);
+        const boardZeroHint = (ev.isBoard && ev.isTriggered && !ev.belowMinTrade && ev.execShares === 0 && Math.abs(ev.rebalanceDiff) >= ev.price)
+          ? `<div class="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">ℹ️ 目前為「整張下單」模式，差額未滿半張或現金／庫存不足 1 張；可於「⚙️ 進階交易設定」改為「零股精準」。</div>`
+          : "";
+        const tradeCostHint = (ev.isTriggered && ev.execShares > 0)
+          ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">預估成交額 <b>${fmtN(ev.grossAmt)}</b> 元｜手續費 ${fmtN(ev.tradeCost.fee)} 元${ev.isSellSide ? `＋ETF 證交稅 ${fmtN(ev.tradeCost.tax)} 元` : ""}｜實${ev.isSellSide ? "拿回現金" : "扣現金"} <b class="text-slate-800 dark:text-slate-100">${fmtN(ev.netTradeAmt)} 元</b></div>`
+          : "";
+
+        const premBannerHtml = ev.premAlert
+          ? `<div class="rounded-lg px-3 py-2 text-[11px] font-semibold ${ev.premAlert.level === "warn" ? "bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300" : "bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-700 dark:text-amber-300"}">${ev.premAlert.text}</div>`
+          : (ev.estNav > 0 && ev.premPct !== null
+            ? `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[11px] bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-300 tabular-nums"><span>✅ 即時淨值防呆正常：預估淨值 <b>${fmtP(ev.estNav)}</b> 元（折溢價 <b>${ev.premPct >= 0 ? "+" : ""}${ev.premPct.toFixed(2)}%</b>）</span><span>市價 ${fmtP(ev.price)} 元</span></div>`
+            : "");
+
+        const cashWarnHtml = ev.cashWarning
+          ? `<div class="rounded-lg px-3 py-1.5 text-[11px] bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-700 dark:text-amber-300">⚠️ 你已輸入持股但未填「目前現金」與「成本價」，系統已暫改用預算緩衝（${fmtN(ev.cashVal)} 元）避免市價波動扭曲現金；建議補填實際現金以達 100% 精準。</div>`
+          : "";
+
+        const ddInfoHtml = (!ev.isTriggered && ev.effEtfDd >= 20 && ev.effEtfDd < 35)
+          ? `<div class="text-[11px] text-slate-500 dark:text-slate-400">ℹ️ ${escH(sym)} 距高點回撤 -${ev.effEtfDd.toFixed(1)}%（約當大盤 -${((1 - Math.sqrt(Math.max(0.01, 1 - ev.effEtfDd / 100))) * 100).toFixed(1)}%），尚屬常態震盪；大盤回檔 ≥20%（正2 ≥35%）方進入高點回推加碼區。</div>`
+          : "";
+
+        const twiiStripHtml = twiiRef
+          ? `<div class="rounded-lg bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-1.5 text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-1.5 tabular-nums">
+              <span>🌐 大盤位階參考：加權 <b>${fmtN(twiiRef.close)}</b>｜${escH(twiiRef.stance)}${twiiRef.ma240BiasPct != null ? `｜年線乖離 ${twiiRef.ma240BiasPct > 0 ? "+" : ""}${twiiRef.ma240BiasPct}%` : ""}${twiiRef.pe ? `｜PE ${twiiRef.pe}x` : ""}${twiiRef.ddPct > 0 ? `｜距${twiiRef.hiLabel}高點 -${twiiRef.ddPct.toFixed(1)}%` : ""}</span>
+              <span class="text-[10px] text-slate-400">僅供環境判讀，操作仍以再平衡紀律為主</span>
+            </div>`
+          : "";
+
+        const stressHtml = `
+          <details id="daren-stress-details" ${stressOpen ? "open" : ""} class="rounded-lg border border-slate-200/80 dark:border-slate-700/70 bg-white/70 dark:bg-slate-900/50 px-3 py-2 text-[11px]">
+            <summary class="cursor-pointer select-none font-bold text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2">
+              <span>📊 抗跌壓力測試（大盤續跌 -10% ～ -40% 試算）</span>
+              <span class="text-[10px] font-normal text-slate-400">正2 採複利 1-(1-d)² 估算</span>
+            </summary>
+            <div class="overflow-x-auto mt-2">
+              <table class="w-full text-left border-collapse tabular-nums">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-slate-700 text-[10px] text-slate-500">
+                    <th class="py-1 pr-2">假設大盤下跌</th>
+                    <th class="py-1 px-2 text-right">預估 ${escH(sym)}</th>
+                    <th class="py-1 px-2 text-right">總資產剩餘 (回檔)</th>
+                    <th class="py-1 px-2 text-right">曝險自動降至</th>
+                    <th class="py-1 pl-2 text-right">買進再平衡狀態</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${ev.stressRows.map((row) => `
+                    <tr class="border-b border-slate-100 dark:border-slate-800/80 last:border-0">
+                      <td class="py-1.5 pr-2 font-semibold text-slate-700 dark:text-slate-200">大盤 -${row.mktDrop}% <span class="text-slate-400 font-normal">(正2 -${row.etfDropPct.toFixed(0)}%)</span></td>
+                      <td class="py-1.5 px-2 text-right">${fmtP(row.simP)} 元</td>
+                      <td class="py-1.5 px-2 text-right">${fmtN(row.simTotal)} <span class="text-emerald-600 dark:text-emerald-400">(${row.simTotalDrop.toFixed(1)}%)</span></td>
+                      <td class="py-1.5 px-2 text-right font-semibold text-indigo-600 dark:text-indigo-400">${row.simExp.toFixed(2)}x <span class="text-slate-400 font-normal">(${row.simStockPct.toFixed(0)}%)</span></td>
+                      <td class="py-1.5 pl-2 text-right">${row.simHitBuy ? `<span class="text-emerald-600 dark:text-emerald-400 font-bold">🟢 觸發加碼 ${fmtN(row.simBuyAmt)}</span>` : `<span class="text-slate-400">續抱觀望</span>`}</td>
+                    </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </details>`;
+
+        const histList = Array.isArray(rec.history) ? rec.history : [];
+        const histHtml = `
+          <details id="daren-hist-details" ${histOpen ? "open" : ""} class="rounded-lg border border-slate-200/80 dark:border-slate-700/70 bg-white/70 dark:bg-slate-900/50 px-3 py-2 text-[11px]">
+            <summary class="cursor-pointer select-none font-bold text-slate-700 dark:text-slate-200 flex flex-wrap items-center justify-between gap-2 tabular-nums">
+              <span>🧾 再平衡執行流水帳（${histList.length} 筆${rec.lastRebalAt ? `｜上次 ${escH(rec.lastRebalAt)}${ev.daysSinceRebal !== null ? `，已過 ${ev.daysSinceRebal} 天` : ""}` : ""}）</span>
+              <span class="font-semibold ${ev.realizedPnl > 0 ? "text-rose-500" : (ev.realizedPnl < 0 ? "text-emerald-500" : "text-slate-400")}">累計已實現 ${ev.realizedPnl > 0 ? "+" : ""}${fmtN(ev.realizedPnl)} 元</span>
+            </summary>
+            <div class="mt-2 space-y-1.5">
+              ${histList.length ? `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse tabular-nums">
+                  <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-700 text-[10px] text-slate-500">
+                      <th class="py-1 pr-2">日期</th>
+                      <th class="py-1 px-1.5">動作</th>
+                      <th class="py-1 px-1.5 text-right">股數 / 價格</th>
+                      <th class="py-1 px-1.5 text-right">稅費</th>
+                      <th class="py-1 pl-1.5 text-right">已實現損益</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${histList.slice(0, 12).map((h) => {
+                      const isSellH = h.action === "SELL";
+                      const actBadge = isSellH
+                        ? `<span class="text-rose-600 dark:text-rose-400 font-bold">賣出</span>`
+                        : `<span class="text-emerald-600 dark:text-emerald-400 font-bold">${h.action === "INIT" ? "建倉" : "買進"}</span>`;
+                      const rp = Number(h.realizedPnl) || 0;
+                      const rpTxt = isSellH ? `<span class="${rp > 0 ? "text-rose-500" : (rp < 0 ? "text-emerald-500" : "text-slate-400")} font-semibold">${rp > 0 ? "+" : ""}${fmtN(rp)}</span>` : `<span class="text-slate-400">--</span>`;
+                      return `<tr class="border-b border-slate-100 dark:border-slate-800/80 last:border-0">
+                        <td class="py-1 pr-2 text-slate-600 dark:text-slate-300">${escH(h.date || "")}</td>
+                        <td class="py-1 px-1.5">${actBadge}</td>
+                        <td class="py-1 px-1.5 text-right">${isSellH ? "-" : "+"}${fmtN(h.shares)} 股 @ ${fmtP(h.price)}</td>
+                        <td class="py-1 px-1.5 text-right text-slate-400">${fmtN((Number(h.fee) || 0) + (Number(h.tax) || 0))}</td>
+                        <td class="py-1 pl-1.5 text-right">${rpTxt}</td>
+                      </tr>`;
+                    }).join("")}
+                  </tbody>
+                </table>
+              </div>
+              <div class="flex items-center justify-end gap-2 pt-1">
+                <button id="daren-clear-hist-btn" type="button" class="text-[10px] text-slate-400 hover:text-rose-500 cursor-pointer underline">清空流水帳（不影響目前庫存）</button>
+              </div>` : `<div class="text-slate-400 text-center py-1.5">尚無套用紀錄；按下「一鍵套用」後將自動記帳並累計已實現損益。</div>`}
+            </div>
+          </details>`;
 
         boxEl.className = `rounded-xl border ${boxBorder} bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-2.5`;
         boxEl.innerHTML = `
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs tabular-nums">
             <div>
-              <div class="text-[10px] text-slate-500">${sym} 市值</div>
-              <div class="font-bold text-slate-900 dark:text-white text-sm">${fmtN(stockVal)} 元</div>
-              <div class="text-[10px] text-slate-500">${actualStockPct.toFixed(1)}%（目標 ${Math.round(targetPct * 100)}%）</div>
+              <div class="text-[10px] text-slate-500">${escH(sym)} 市值</div>
+              <div class="font-bold text-slate-900 dark:text-white text-sm">${fmtN(ev.stockVal)} 元</div>
+              <div class="text-[10px] text-slate-500">${ev.actualStockPct.toFixed(1)}%（目標 ${Math.round(ev.targetPct * 100)}%，偏離 ${ev.bandDiffPct > 0 ? "+" : ""}${ev.bandDiffPct.toFixed(1)}%）</div>
             </div>
             <div>
               <div class="text-[10px] text-slate-500">現金部位</div>
-              <div class="font-bold text-slate-900 dark:text-white text-sm">${fmtN(cashVal)} 元</div>
-              <div class="text-[10px] text-slate-500">${actualCashPct.toFixed(1)}%${hasManualCash ? "（實際現金）" : (cost > 0 ? "（總額扣成本）" : "（自動推算）")}</div>
+              <div class="font-bold text-slate-900 dark:text-white text-sm">${fmtN(ev.cashVal)} 元</div>
+              <div class="text-[10px] ${ev.cashWarning ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-slate-500"}">${ev.actualCashPct.toFixed(1)}%（${cashSrcLabel}）</div>
             </div>
             <div>
               <div class="text-[10px] text-slate-500">總資產估算</div>
-              <div class="font-bold text-slate-900 dark:text-white text-sm">${fmtN(portfolioTotal)} 元</div>
-              <div class="text-[10px] text-slate-500">目標正2：${fmtN(targetStock)}</div>
+              <div class="font-bold text-slate-900 dark:text-white text-sm">${fmtN(ev.portfolioTotal)} 元</div>
+              <div class="text-[10px] text-slate-500">目標正2：${fmtN(ev.targetStock)} 元</div>
             </div>
             <div>
-              <div class="text-[10px] text-slate-500">相對基準漲跌</div>
-              <div class="font-bold text-sm ${relPct >= thUp ? "text-rose-500" : (relPct <= -thDown ? "text-emerald-500" : "text-amber-500")}">${relPct > 0 ? "+" : ""}${relPct.toFixed(1)}%</div>
-              <div class="text-[10px] text-slate-500">門檻 ${thSummary}</div>
+              <div class="text-[10px] text-slate-500">${ev.mode === "band" ? "比例偏離度" : "相對基準漲跌"}</div>
+              <div class="font-bold text-sm ${ev.sigColor === "rose" ? "text-rose-500" : (ev.sigColor === "emerald" ? "text-emerald-500" : (ev.sigColor === "indigo" ? "text-indigo-500" : "text-amber-500"))}">${ev.mode === "band" ? `${ev.bandDiffPct > 0 ? "+" : ""}${ev.bandDiffPct.toFixed(1)}%` : relDisplay}</div>
+              <div class="text-[10px] text-slate-500">${thSummary}</div>
             </div>
           </div>
+
+          ${cashWarnHtml}
+          ${premBannerHtml}
 
           <div class="space-y-1">
             <div class="relative h-2.5 w-full rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex">
-              <div class="${barCls} h-full transition-all" style="width:${Math.min(100, Math.max(0, actualStockPct)).toFixed(1)}%"></div>
-              <div class="absolute top-0 bottom-0 w-0.5 bg-slate-900 dark:bg-white/90" style="left:${(targetPct * 100).toFixed(1)}%" title="目標比例"></div>
+              <div class="${barCls} h-full transition-all" style="width:${clamp(ev.actualStockPct, 0, 100).toFixed(1)}%"></div>
+              <div class="absolute top-0 bottom-0 w-0.5 bg-slate-900 dark:bg-white/90" style="left:${(ev.targetPct * 100).toFixed(1)}%" title="目標比例"></div>
+              ${ev.mode === "band" ? `
+                <div class="absolute top-0 bottom-0 w-0.5 bg-emerald-600/70" style="left:${(ev.lowerR * 100).toFixed(1)}%" title="買進下限"></div>
+                <div class="absolute top-0 bottom-0 w-0.5 bg-rose-600/70" style="left:${(ev.upperR * 100).toFixed(1)}%" title="賣出上限"></div>
+              ` : ""}
             </div>
             <div class="flex justify-between text-[10px] text-slate-500 tabular-nums">
-              <span>正2 ${actualStockPct.toFixed(1)}%</span>
-              <span>目標線 ${Math.round(targetPct * 100)}%</span>
-              <span>現金 ${actualCashPct.toFixed(1)}%</span>
+              <span>正2 ${ev.actualStockPct.toFixed(1)}%</span>
+              <span>目標線 ${Math.round(ev.targetPct * 100)}%</span>
+              <span>現金 ${ev.actualCashPct.toFixed(1)}%</span>
             </div>
           </div>
 
-          <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/60 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 leading-relaxed space-y-2">
-            <div><b class="mr-1">${sigLabel}：</b>${actionText}</div>
-            ${(canApply || hasUndo || lastApplyNotice) ? `
+          ${ev.nextSellPrice > 0 && ev.nextBuyPrice > 0 ? `
+          <div class="rounded-lg bg-white/60 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2 space-y-1.5 text-[11px] tabular-nums">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+              <span>${triggerPrefix}<b class="text-emerald-600 dark:text-emerald-400">買進</b>：<b class="text-slate-900 dark:text-white">${fmtP(ev.nextBuyPrice)} 元</b> <span class="text-[10px] text-slate-400">(${toBuyPct > 0 ? "+" : ""}${toBuyPct.toFixed(1)}%)</span></span>
+              <span>${triggerPrefix}<b class="text-rose-500">賣出</b>：<b class="text-slate-900 dark:text-white">${fmtP(ev.nextSellPrice)} 元</b> <span class="text-[10px] text-slate-400">(${toSellPct > 0 ? "+" : ""}${toSellPct.toFixed(1)}%)</span></span>
+            </div>
+            <div class="relative h-1.5 w-full rounded-full bg-gradient-to-r from-emerald-400/60 via-amber-300/60 to-rose-400/60">
+              <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 dark:bg-white border-2 border-amber-400 shadow" style="left:${gaugePos.toFixed(1)}%" title="目前市價位置 ${fmtP(ev.price)} 元"></div>
+            </div>
+          </div>` : ""}
+
+          <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/60 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 leading-relaxed space-y-1.5">
+            <div><b class="mr-1">${ev.sigLabel}：</b>${ev.actionText}</div>
+            ${tradeCostHint}
+            ${boardZeroHint}
+            ${ev.calendarNote ? `<div class="text-[11px] text-indigo-600 dark:text-indigo-400">${ev.calendarNote}</div>` : ""}
+            ${ddInfoHtml}
+            ${(ev.canApply || hasUndo || lastApplyNotice) ? `
             <div class="flex flex-wrap items-center gap-2 pt-0.5">
-              ${canApply ? `<button id="daren-apply-btn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${applyBtnCls}">${applyBtnTxt}</button>` : ""}
-              ${hasUndo ? `<button id="daren-undo-btn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition">↩ 還原套用前</button>` : ""}
-              ${lastApplyNotice ? `<span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">${lastApplyNotice}</span>` : ""}
+              ${ev.canApply ? `<button id="daren-apply-btn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${applyBtnCls}">${applyBtnTxt}</button>` : ""}
+              ${hasUndo ? `<button id="daren-undo-btn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition">↩ 撤銷最新一筆</button>` : ""}
+              ${lastApplyNotice ? `<span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">${escH(lastApplyNotice)}</span>` : ""}
             </div>` : ""}
           </div>
 
-          ${nextSellPrice > 0 && nextBuyPrice > 0 ? `
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-            <span>${triggerPrefix}<b class="text-rose-500">賣出</b>參考價（+${thUp}%）：<b class="text-slate-800 dark:text-slate-100">${fmtP(nextSellPrice)} 元</b></span>
-            <span>${triggerPrefix}<b class="text-emerald-500">買進</b>參考價（-${thDown}%）：<b class="text-slate-800 dark:text-slate-100">${fmtP(nextBuyPrice)} 元</b></span>
-          </div>` : ""}
+          ${twiiStripHtml}
+          ${stressHtml}
+          ${histHtml}
         `;
+
+        const stDet = document.getElementById("daren-stress-details");
+        if (stDet) stDet.addEventListener("toggle", () => { stressOpen = stDet.open; });
+        const hiDet = document.getElementById("daren-hist-details");
+        if (hiDet) hiDet.addEventListener("toggle", () => { histOpen = hiDet.open; });
 
         const applyBtn = document.getElementById("daren-apply-btn");
         if (applyBtn) {
           applyBtn.addEventListener("click", () => {
-            const snapshot = {
-              shares: Number(sharesEl.value) || 0,
-              cost: costEl.value === "" ? "" : (Number(costEl.value) || 0),
-              cash: cashEl.value === "" ? "" : (Number(cashEl.value) || 0),
-              dd: ddEl.value === "" ? "" : (Number(ddEl.value) || 0)
+            const beforeSnap = {
+              shares: rec.shares,
+              cost: rec.cost,
+              cash: rec.cash,
+              dd: rec.dd,
+              realizedPnl: rec.realizedPnl,
+              lastRebalAt: rec.lastRebalAt
             };
-            const tradeAmt = execShares * price;
-            let newShares = shares;
-            let newCost = cost > 0 ? cost : "";
-            let newCash = cashVal;
+            const today = todayTwStr();
+            let newShares = ev.shares;
+            let newCost = ev.cost > 0 ? ev.cost : "";
+            let newCash = ev.cashVal;
+            let tradeRealized = 0;
+            let actType = ev.shares === 0 ? "INIT" : (ev.rebalanceDiff >= 0 ? "BUY" : "SELL");
 
-            if (rebalanceDiff > 0) {
-              newShares = shares + execShares;
-              newCash = Math.max(0, Math.round(cashVal - tradeAmt));
-              const prevCostAmt = shares > 0 ? (shares * (cost > 0 ? cost : price)) : 0;
-              newCost = newShares > 0 ? Number(((prevCostAmt + tradeAmt) / newShares).toFixed(2)) : "";
-              lastApplyNotice = `已套用買進 ${fmtN(execShares)} 股 @ ${fmtP(price)} 元（新均價 ${newCost} 元）`;
+            if (ev.rebalanceDiff >= 0) {
+              newShares = ev.shares + ev.execShares;
+              newCash = Math.max(0, Math.round(ev.cashVal - ev.netTradeAmt));
+              const prevCostAmt = ev.shares > 0 ? (ev.shares * (ev.cost > 0 ? ev.cost : ev.price)) : 0;
+              newCost = newShares > 0 ? Number(((prevCostAmt + ev.netTradeAmt) / newShares).toFixed(2)) : "";
+              lastApplyNotice = `已套用買進 ${fmtN(ev.execShares)} 股 @ ${fmtP(ev.price)}（含費 ${fmtN(ev.tradeCost.fee)} 元，新均價 ${newCost} 元）`;
             } else {
-              newShares = Math.max(0, shares - execShares);
-              newCash = Math.round(cashVal + tradeAmt);
-              newCost = newShares > 0 ? (cost > 0 ? cost : "") : "";
-              lastApplyNotice = `已套用賣出 ${fmtN(execShares)} 股 @ ${fmtP(price)} 元（現金增至 ${fmtN(newCash)} 元）`;
+              newShares = Math.max(0, ev.shares - ev.execShares);
+              newCash = Math.round(ev.cashVal + ev.netTradeAmt);
+              tradeRealized = ev.cost > 0 ? Math.round((ev.price - ev.cost) * ev.execShares - ev.tradeCost.total) : 0;
+              newCost = newShares > 0 ? (ev.cost > 0 ? ev.cost : "") : "";
+              lastApplyNotice = `已套用賣出 ${fmtN(ev.execShares)} 股 @ ${fmtP(ev.price)}（稅費 ${fmtN(ev.tradeCost.total)} 元${ev.cost > 0 ? `，已實現 ${tradeRealized >= 0 ? "+" : ""}${fmtN(tradeRealized)} 元` : ""}）`;
             }
+
+            const newHist = [
+              {
+                id: Date.now(),
+                date: today,
+                action: actType,
+                shares: ev.execShares,
+                price: ev.price,
+                grossAmt: Math.round(ev.grossAmt),
+                fee: ev.tradeCost.fee,
+                tax: ev.tradeCost.tax,
+                netAmt: Math.round(ev.netTradeAmt),
+                realizedPnl: tradeRealized,
+                reason: ev.sigLabel,
+                before: beforeSnap
+              },
+              ...(Array.isArray(rec.history) ? rec.history : [])
+            ].slice(0, 40);
 
             sharesEl.value = String(newShares);
             costEl.value = newCost === "" ? "" : String(newCost);
             cashEl.value = String(newCash);
             ddEl.value = "";
-            saveCurrentInputs(snapshot);
+            if (lastDateEl) lastDateEl.value = today;
+            saveCurrentInputs({
+              realizedPnl: rec.realizedPnl + tradeRealized,
+              history: newHist,
+              undo: beforeSnap,
+              syncCloud: true
+            });
             render();
           });
         }
@@ -9590,31 +10347,100 @@
         const undoBtn = document.getElementById("daren-undo-btn");
         if (undoBtn) {
           undoBtn.addEventListener("click", () => {
-            const snap = store.bySym[sym] && store.bySym[sym].undo;
+            const curH = Array.isArray(rec.history) ? rec.history : [];
+            let snap = null;
+            let nextH = curH;
+            if (curH.length > 0 && curH[0] && curH[0].before) {
+              snap = curH[0].before;
+              nextH = curH.slice(1);
+            } else if (rec.undo) {
+              snap = rec.undo;
+            }
             if (!snap) return;
             sharesEl.value = String(snap.shares != null ? snap.shares : 0);
             costEl.value = snap.cost !== "" && snap.cost != null ? String(snap.cost) : "";
             cashEl.value = snap.cash !== "" && snap.cash != null ? String(snap.cash) : "";
             ddEl.value = snap.dd !== "" && snap.dd != null ? String(snap.dd) : "";
-            lastApplyNotice = "已還原套用前庫存與現金";
-            saveCurrentInputs(null);
+            if (lastDateEl) lastDateEl.value = snap.lastRebalAt || "";
+            lastApplyNotice = "已撤銷最新一筆再平衡並還原庫存與現金";
+            saveCurrentInputs({
+              realizedPnl: snap.realizedPnl != null ? Number(snap.realizedPnl) : rec.realizedPnl,
+              history: nextH,
+              undo: null,
+              syncCloud: true
+            });
+            render();
+          });
+        }
+
+        const clearHistBtn = document.getElementById("daren-clear-hist-btn");
+        if (clearHistBtn) {
+          clearHistBtn.addEventListener("click", () => {
+            lastApplyNotice = "已清空再平衡流水帳";
+            saveCurrentInputs({ realizedPnl: 0, history: [], undo: null, syncCloud: true });
             render();
           });
         }
       };
 
-      const fetchPrice = async () => {
+      const fetchHighInfo = async (sym, force = false) => {
+        const cached = highCache[sym];
+        if (!force && cached && (Date.now() - cached.fetchedAt < 600000)) return;
+        const base = (typeof getApiBase === "function") ? getApiBase() : "https://my-stock-api.cch1007.workers.dev/";
+        const sep = base.includes("?") ? "&" : "?";
+        try {
+          const url = `${base}${sep}mode=valuation&sym=${encodeURIComponent(sym)}`;
+          const data = await (typeof fetchJsonWithTimeout === "function" ? fetchJsonWithTimeout(url, 10000) : fetch(url).then((r) => r.json()));
+          if (data && data.ok && data.technicals) {
+            const t = data.technicals;
+            let hi = Number(t.hi250) || 0;
+            let label = "52W高";
+            if (!(hi > 0)) {
+              const sMax = Array.isArray(data.chartSeries) && data.chartSeries.length
+                ? Math.max(...data.chartSeries.map((x) => Number(x.h) || 0))
+                : 0;
+              hi = Math.max(Number(t.hi60) || 0, sMax);
+              label = "90日高";
+            }
+            if (hi > 0) {
+              highCache[sym] = { high: hi, label, fetchedAt: Date.now() };
+            }
+          }
+        } catch (_) {}
+      };
+
+      const fetchPrice = async (forceHigh = false) => {
         const sym = symEl.value;
         const base = (typeof getApiBase === "function") ? getApiBase() : "https://my-stock-api.cch1007.workers.dev/";
         const sep = base.includes("?") ? "&" : "?";
+        const allCodes = SYMS.map((s) => s.code).join(",");
         if (refBtn) { refBtn.disabled = true; refBtn.textContent = "抓取中…"; }
         try {
-          const url = `${base}${sep}lane=watchlist&tw=${encodeURIComponent(sym)}`;
-          const data = await (typeof fetchJsonWithTimeout === "function" ? fetchJsonWithTimeout(url, 8000) : fetch(url).then((r) => r.json()));
-          const q = data && data.quotes && data.quotes[sym];
-          if (q && typeof q.price === "number" && q.price > 0 && symEl.value === sym) {
-            priceEl.value = q.price.toFixed(2);
-            saveCurrentInputs();
+          const quoteUrl = `${base}${sep}lane=watchlist&tw=${encodeURIComponent(allCodes)}`;
+          const [qRes] = await Promise.allSettled([
+            typeof fetchJsonWithTimeout === "function" ? fetchJsonWithTimeout(quoteUrl, 8500) : fetch(quoteUrl).then((r) => r.json()),
+            fetchHighInfo(sym, forceHigh)
+          ]);
+          const data = qRes.status === "fulfilled" ? qRes.value : null;
+          const quotes = data && data.quotes ? data.quotes : null;
+          if (quotes) {
+            SYMS.forEach(({ code }) => {
+              const q = quotes[code];
+              if (q && typeof q.price === "number" && q.price > 0) {
+                const cur = getRec(code);
+                const estNav = (typeof q.estNav === "number" && q.estNav > 0) ? q.estNav : cur.estNav;
+                const premPct = (typeof q.premPct === "number" && !isNaN(q.premPct))
+                  ? q.premPct
+                  : (estNav > 0 ? +(((q.price - estNav) / estNav) * 100).toFixed(2) : cur.premPct);
+                const liveP = Number(q.price.toFixed(2));
+                store.bySym[code] = { ...cur, price: liveP, livePrice: liveP, estNav, premPct };
+                if (code === symEl.value) {
+                  priceEl.value = q.price.toFixed(2);
+                }
+              }
+            });
+            persistStore(false);
+            renderSymTabs();
           }
         } catch (_) {}
         finally {
@@ -9623,11 +10449,62 @@
         }
       };
 
+      // 註冊跨裝置雲端雙向同步與大盤估值監聽
+      if (window.__appHub && typeof window.__appHub.registerDarenCloudApi === "function") {
+        window.__appHub.registerDarenCloudApi({
+          exportState: () => ({
+            activeSym: store.activeSym || symEl.value || "00631L",
+            updatedAt: Number(store.updatedAt) || 0,
+            bySym: store.bySym || {}
+          }),
+          applyState: (incoming) => {
+            if (!incoming || typeof incoming !== "object") return;
+            const incBySym = (incoming.bySym && typeof incoming.bySym === "object") ? incoming.bySym : {};
+            let changed = false;
+            Object.entries(incBySym).forEach(([code, incRec]) => {
+              if (!incRec || typeof incRec !== "object") return;
+              const localRec = store.bySym[code];
+              const localTs = Number(localRec && localRec.updatedAt) || 0;
+              const incTs = Number(incRec.updatedAt) || 0;
+              if (!localRec || incTs > localTs) {
+                // 保留本機較新的即時市價/淨值（避免雲端舊價格蓋掉剛抓的即時價）
+                const keepPrice = (localRec && localRec.price > 0 && !(incRec.price > 0)) ? localRec.price : incRec.price;
+                store.bySym[code] = { ...DEFAULT_REC(), ...incRec, price: keepPrice };
+                changed = true;
+              }
+            });
+            if (Number(incoming.updatedAt) > (Number(store.updatedAt) || 0) && incoming.activeSym) {
+              store.activeSym = incoming.activeSym;
+              store.updatedAt = Number(incoming.updatedAt);
+              changed = true;
+            }
+            if (changed) {
+              persistStore(false);
+              applyRecToInputs(store.activeSym || symEl.value);
+              renderSymTabs();
+              render();
+            }
+          }
+        });
+      }
+      if (window.__appHub && typeof window.__appHub.onIndexValuationReady === "function") {
+        window.__appHub.onIndexValuationReady(() => { render(); });
+      }
+
       loadStore();
       applyRecToInputs(store.activeSym || "00631L");
       renderSymTabs();
       render();
-      setTimeout(fetchPrice, 1200);
+      setTimeout(() => fetchPrice(false), 1200);
+
+      if (modeEl) {
+        modeEl.addEventListener("change", () => {
+          toggleModeInputs(modeEl.value);
+          lastApplyNotice = "";
+          saveCurrentInputs({ syncCloud: true });
+          render();
+        });
+      }
 
       if (thEl) {
         thEl.addEventListener("change", () => {
@@ -9637,7 +10514,7 @@
             if (thDownEl) thDownEl.value = String(pair[1]);
           }
           lastApplyNotice = "";
-          saveCurrentInputs();
+          saveCurrentInputs({ syncCloud: true });
           render();
         });
       }
@@ -9647,39 +10524,76 @@
         const onThInput = () => {
           if (thEl) thEl.value = matchPreset(thUpEl ? thUpEl.value : 50, thDownEl ? thDownEl.value : 50);
           lastApplyNotice = "";
-          saveCurrentInputs();
+          saveCurrentInputs({ syncCloud: true });
           render();
         };
         el.addEventListener("input", onThInput);
         el.addEventListener("change", onThInput);
       });
 
-      [ratioEl, budgetEl, sharesEl, costEl, priceEl, cashEl, ddEl].forEach((el) => {
+      [ratioEl, bandPctEl, budgetEl, sharesEl, costEl, priceEl, cashEl, ddEl, lotModeEl, feeDiscEl, minTradeEl, calDaysEl, lastDateEl].forEach((el) => {
         if (!el) return;
-        el.addEventListener("input", () => { lastApplyNotice = ""; saveCurrentInputs(); render(); });
-        el.addEventListener("change", () => { lastApplyNotice = ""; saveCurrentInputs(); render(); });
+        el.addEventListener("input", () => { lastApplyNotice = ""; saveCurrentInputs({ syncCloud: false }); render(); });
+        el.addEventListener("change", () => { lastApplyNotice = ""; saveCurrentInputs({ syncCloud: true }); render(); });
       });
 
       symEl.addEventListener("change", () => {
         const nextCode = symEl.value;
         lastApplyNotice = "";
         store.activeSym = nextCode;
-        persistStore();
+        persistStore(false);
         applyRecToInputs(nextCode);
         renderSymTabs();
         render();
-        fetchPrice();
+        fetchPrice(false);
       });
+
+      if (importBtn) {
+        importBtn.addEventListener("click", () => {
+          const briefStocks = (window.__appHub && typeof window.__appHub.exportBriefStocks === "function")
+            ? window.__appHub.exportBriefStocks()
+            : [];
+          const imported = [];
+          const now = Date.now();
+          SYMS.forEach(({ code }) => {
+            const match = (briefStocks || []).find((s) => String(s && s.symbol || "").toUpperCase() === code);
+            if (match && Number(match.shares) > 0) {
+              const cur = getRec(code);
+              store.bySym[code] = {
+                ...cur,
+                shares: Number(match.shares),
+                cost: Number(match.avgCost) > 0 ? Number(match.avgCost) : cur.cost,
+                price: (Number(match.price) > 0 && !(cur.price > 0)) ? Number(match.price) : cur.price,
+                updatedAt: now
+              };
+              imported.push(`${code}(${fmtN(match.shares)}股)`);
+            }
+          });
+          if (imported.length) {
+            store.updatedAt = now;
+            persistStore(true);
+            applyRecToInputs(symEl.value);
+            renderSymTabs();
+            lastApplyNotice = `已從自選股匯入：${imported.join("、")}`;
+            render();
+            if (typeof showToast === "function") showToast(`已從自選股帶入 ${imported.length} 檔正2 庫存`, "success");
+          } else {
+            lastApplyNotice = "自選股清單中目前沒有已填入股數（>0）的正2 標的";
+            render();
+            if (typeof showToast === "function") showToast("自選股內尚無正2 持股股數可帶入", "warn");
+          }
+        });
+      }
 
       if (saveBtn) {
         saveBtn.addEventListener("click", () => {
-          saveCurrentInputs();
+          saveCurrentInputs({ syncCloud: true });
           const orig = saveBtn.textContent;
-          saveBtn.textContent = "已儲存 ✓";
+          saveBtn.textContent = "已儲存同步 ✓";
           setTimeout(() => { saveBtn.textContent = orig; }, 1400);
         });
       }
-      if (refBtn) refBtn.addEventListener("click", fetchPrice);
+      if (refBtn) refBtn.addEventListener("click", () => fetchPrice(true));
     })();
   </script>
 </body>

@@ -1,12 +1,12 @@
 {
   "ok": true,
   "version": "tech-trends-v1.0",
-  "updatedDate": "2027-01-01",
-  "updatedTime": "23:16",
-  "updated": "2027-01-01T23:16:20.069+08:00",
+  "updatedDate": "2027-01-02",
+  "updatedTime": "11:15",
+  "updated": "2027-01-02T11:15:22.961+08:00",
   "engine": "gemini-flash-lite-latest",
   "trackedGiantsCount": 15,
-  "executiveSummary": "微軟指出運算缺口仍被低估且四大雲端巨頭CapEx持續擴張，加上特斯拉Optimus Gen 3全自主化展現，強固AI算力與機器人動能。台股供應鏈如台積電、廣達與奇鋐等相關先進製程及液冷伺服器廠將直接受惠。",
+  "executiveSummary": "今日美股科技巨頭聚焦AI資料中心資本支出與次世代運算晶片競爭，雲端客戶尋求多元化方案帶動AMD與博通等替代選擇崛起。台股相關供應鏈如台積電、廣達、緯創與記憶體族群有望受惠於訂單分散與高階規格升級。",
   "macro": {
     "soxPrice": 9339.92,
     "soxRet5d": -5,
@@ -255,109 +255,103 @@
     {
       "company": "NVDA",
       "companyZh": "輝達 NVIDIA",
-      "speaker": "微軟 AI CEO / 相關產業分析",
-      "headlineZh": "微軟指AI運算缺口嚴重低估 輝達後市續看俏",
-      "sentiment": "bullish",
-      "sentimentLabel": "🔴 明確利多",
-      "twImpact": "運算需求維持強勁，帶動台積電先進製程與CoWoS封裝需求，同時推升廣達、緯創與奇鋐等AI伺服器與液冷散熱供應鏈出貨動能。",
+      "speaker": "Chris Miglino／Axe Compute CEO",
+      "headlineZh": "AI客戶尋求輝達替代方案，AMD等晶片廠迎來轉單商機",
+      "sentiment": "neutral",
+      "sentimentLabel": "🟡 中性觀察",
+      "twImpact": "部分雲端客戶開始探詢輝達GPU的替代方案，有助於超微等競爭對手市占擴張，連帶牽動台積電與相關伺服器代工廠的出貨配置。",
       "twStocks": [
         "2330 台積電",
         "2382 廣達",
-        "3231 緯創",
-        "3017 奇鋐"
+        "3231 緯創"
       ],
       "date": "2027-01-01",
-      "url": "https://news.google.com/rss/articles/CBMimgFBVV95cUxNRE8ycUwyRXFhSWRRRV9SNW92TE5qbk1SWWYxVUtRVnNmNkFmWDQzRlpKSXh4R2pXWlg5RklOY0RQQTJvRDBKNE9qbzNNOU94Q1FKMHFEUUFpa2ppQXk3eEl5cHpvZV9OM0NiZGJLNDZiWnBoLS0zUldHVC1rRURaYmpuMHJnOGdBVWFBQ24wYzQxWGVMdldpVEdn?oc=5",
+      "url": "https://finance.yahoo.com/technology/ai/articles/exclusive-nvidia-ai-customers-starting-190008788.html?.tsrc=rss",
       "source": "Yahoo Finance"
-    },
-    {
-      "company": "TSLA",
-      "companyZh": "特斯拉 Tesla",
-      "speaker": "特斯拉官方",
-      "headlineZh": "特斯拉Optimus Gen 3全自主運行 機器人動能加速",
-      "sentiment": "bullish",
-      "sentimentLabel": "🔴 明確利多",
-      "twImpact": "人形機器人邁向全面自主化，帶動台達電電源管理、和大減速箱、上銀傳動元件及所羅門AI視覺系統等機器人概念股商機。",
-      "twStocks": [
-        "2308 台達電",
-        "1536 和大",
-        "2049 上銀",
-        "2359 所羅門"
-      ],
-      "date": "2026-12-31",
-      "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxNSTg3RW5hSnZ1bmc3a01CRWJDMW1qbzNaZlIzRTU0SEtMTWU3bXBwSkxCTV9uZUVnVEg3Qjc2d2hXNk5rYmNUOTE2UDhHRllIQmdiUF85UEUzQ2lqQjdLZTJzWHQ2YlI4YUxTbHkxeHp0RzJtajh5Z1dCd2lsaWFCckZyaFYxRVdraTlSSGxCWWo2MXpDNjFLd2h6NHRhSUtMUk1wYUFmMGhBSEx0cTZTN0Z5YTZpQQ?oc=5",
-      "source": "news.lavx.hu"
-    },
-    {
-      "company": "AMD",
-      "companyZh": "超微 AMD",
-      "speaker": "SemiAnalysis Sagar Kumathe",
-      "headlineZh": "超微Venice處理器備受期待 AI代理推升伺服器CPU需求",
-      "sentiment": "bullish",
-      "sentimentLabel": "🔴 明確利多",
-      "twImpact": "AI代理興起帶動伺服器CPU需求強勁，直接挹注緯創、英業達等代工廠，並帶動健策等散熱與機構件供應鏈出貨。",
-      "twStocks": [
-        "2330 台積電",
-        "3231 緯創",
-        "2356 英業達",
-        "3653 健策"
-      ],
-      "date": "2026-12-30",
-      "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE5QWUZDQk5SSnJJSDJuTjFUMWNJcnRudVE4X3hHQ1NBWVRsSU9wVVlXZ2J3aGIwYjhhYnFYa1hhTXJxV3NXaFpNNS1BaDV3SjhJUXNfdGptaVVJRjc1emR3MEdDZjFUTFJRcUlremhScVlQNUdlcWc?oc=5",
-      "source": "BigGo Finance"
     },
     {
       "company": "MU",
       "companyZh": "美光 Micron",
-      "speaker": "美光執行長 Sanjay Mehrotra",
-      "headlineZh": "美光強調DRAM四代領先優勢 HBM測試與產能備受關注",
+      "speaker": "Sanjay Mehrotra／美光執行長",
+      "headlineZh": "美光砸250億美元擴產美國，高頻寬記憶體競爭持續白熱化",
       "sentiment": "bullish",
       "sentimentLabel": "🔴 明確利多",
-      "twImpact": "高頻寬記憶體（HBM）與DRAM需求殷切，有助於南亞科、群聯及威剛等記憶體及模組廠營運表現，並連動日月光投控先進封測。",
+      "twImpact": "美光持續擴大美國投資並強調DRAM領導地位，儘管SK海力士在HBM領先，記憶體價格變動仍將直接牽動台灣相關記憶體與封測廠的獲利表現。",
       "twStocks": [
         "2408 南亞科",
         "8299 群聯",
-        "3260 威剛",
         "3711 日月光投控"
       ],
       "date": "2027-01-01",
-      "url": "https://247wallst.com/investing/2027/01/01/snowflake-vs-microsoft-45-data-growth-vs-a-457b-capex-hangover-the-safe-giant-might-crack-first/?.tsrc=rss",
+      "url": "https://www.tikr.com/blog/opinion-broadcom-micron-and-nvidia-should-do-very-well-next-year-per-bryn-talkington-the-markets-earnings-growth-lives-there?ref=yahoofinance&tlnk=yf-270101-64jr3rxq&.tsrc=rss",
       "source": "Yahoo Finance"
+    },
+    {
+      "company": "AMD",
+      "companyZh": "超微 AMD",
+      "speaker": "Sagar Kumathe／SemiAnalysis 分析師",
+      "headlineZh": "AI代理推升伺服器CPU需求，AMD Venice備受市場高度期待",
+      "sentiment": "bullish",
+      "sentimentLabel": "🔴 明確利多",
+      "twImpact": "隨著AI代理技術帶動CPU需求暴增，AMD新品展現強勁爆發力，將直接挹注台積電先進製程產能利用率及台灣伺服器代工夥伴動能。",
+      "twStocks": [
+        "2330 台積電",
+        "3231 緯創",
+        "2356 英業達"
+      ],
+      "date": "2027-01-02",
+      "url": "https://news.google.com/rss/articles/CBMi-gFBVV95cUxOWXgybm1HVjJVMk40TFJrTDUtUUIwemJNVzY0NHl1Tk5WQWF5MFRqeV9HYmZTcExDSl9tUHVCNjZNQ3VhU3pfZy1ZMWV0VUJSWHJlREpyWjhnckdsYTNoLV96bXhUb2VuRzFDTzlzRjVhNXctdDF2MTd0a0owYlYxdnBCSUtBY2pmdXI5VDFBNnduUWxtQkhDbU05UmtZQVpGV0pQeVg2WUZMQ1RrOGdUMW9uTzVEMGFyQ1BpdGNpc0NiTldCZXJEY21xSXozRmJwcHJ2QmhfeVYxMy0tendRNVkwRkJTVV94TV9lUTZtWUhpYUpnNTItTXJn?oc=5",
+      "source": "Channel 3000"
     },
     {
       "company": "MSFT",
       "companyZh": "微軟 Microsoft",
-      "speaker": "市場分析與Snowflake合作案",
-      "headlineZh": "微軟擴大Azure合作案 Data Center資本支出維持高檔",
+      "speaker": "Market Analysts／市場分析師",
+      "headlineZh": "微軟積極資料中心資本支出引發關注，2027基礎設施面臨極限",
       "sentiment": "neutral",
       "sentimentLabel": "🟡 中性觀察",
-      "twImpact": "雲端巨頭持續投入資料中心建置與多雲整合，有助於廣達、緯穎等伺服器廠及智邦、台達電等網通與電源供應鏈出貨穩定。",
+      "twImpact": "微軟與四大雲端巨頭持續擴建AI資料中心，雖然面臨會計與資本支出檢視，但對高效能液冷伺服器與網通設備的實質需求依然強勁。",
       "twStocks": [
         "2382 廣達",
         "6669 緯穎",
-        "2345 智邦",
-        "2308 台達電"
+        "2345 智邦"
       ],
       "date": "2027-01-01",
-      "url": "https://www.tikr.com/blog/trump-warns-the-chip-law-could-make-a-chinese-invasion-of-taiwan-inevitable-tsmc-holders-cant-shrug-that-off?ref=yahoofinance&tlnk=yf-270101-g6xf3wm6&.tsrc=rss",
+      "url": "https://finance.yahoo.com/markets/stocks/articles/meta-meta-stock-looks-bargain-210755065.html?.tsrc=rss",
       "source": "Yahoo Finance"
     },
     {
-      "company": "TSM",
-      "companyZh": "台積電 ADR",
-      "speaker": "市場地緣政治評論",
-      "headlineZh": "晶片法案與地緣政治干擾 台積電ADR持盈保泰面臨檢視",
-      "sentiment": "neutral",
-      "sentimentLabel": "🟡 中性觀察",
-      "twImpact": "雖有政治雜音，但先進製程2nm與N3需求強韌，弘塑、辛耘與日月光投控等CoWoS與設備供應鏈在地緣擴產下保持穩健。",
+      "company": "ASML",
+      "companyZh": "艾司摩爾 ASML",
+      "speaker": "Intel CEO／英特爾執行長",
+      "headlineZh": "先進晶片製程成本持續攀升，曝光機設備資本支出動能不減",
+      "sentiment": "bullish",
+      "sentimentLabel": "🔴 明確利多",
+      "twImpact": "高階晶片製造難度與成本大增，凸顯EUV與先進半導體設備的重要性，對台積電資本支出及台灣在地設備供應鏈形成穩定支撐。",
       "twStocks": [
         "2330 台積電",
-        "3131 弘塑",
-        "3711 日月光投控",
-        "3583 辛耘"
+        "3680 家登",
+        "6196 帆宣"
       ],
       "date": "2027-01-01",
-      "url": "https://www.tikr.com/blog/tesla-says-everything-you-see-is-autonomous-in-optimus-gen-3-at-181x-forward-earnings-it-had-better-be?ref=yahoofinance&tlnk=yf-270101-77x8f24g&.tsrc=rss",
+      "url": "https://news.google.com/rss/articles/CBMi1AFBVV95cUxNQ2piMzNxWlJhN0NNVWV2TjFIUldXeFFnMlVZaklqZUtOTnVvMGhCZDJJd0t4elM2S0hGcFN5Y2x5ZlFUMFhRZnZ1bHBvS0VnZ3RmMldocGY5OXdQUjdwSlJ6b0FsOHNjTG9NVGtnT0xYN3lpdjYwdmJtakozMU5UUnhoYS12NWdKMzJ0bHI3MUtqSk5Xdm16WEQxTElSbTFjd04zcU1UOWZFNkdiYUx0c3preFZBeVB2bnlXSVNEdzBFem9LeXRGSHJ5Q01IZng1RkN6UQ?oc=5",
+      "source": "TIKR.com"
+    },
+    {
+      "company": "AMZN",
+      "companyZh": "亞馬遜 Amazon",
+      "speaker": "Dan Ives／Wedbush 分析師",
+      "headlineZh": "資料中心容量將成科技業最大戰場，亞馬遜持續擴充雲端AI",
+      "sentiment": "bullish",
+      "sentimentLabel": "🔴 明確利多",
+      "twImpact": "雲端巨頭爭奪資料中心容量將引爆新一輪硬體軍備競賽，直接推升AWS自研晶片與AI伺服器供應鏈的出貨動能與訂單規模。",
+      "twStocks": [
+        "6669 緯穎",
+        "3661 世芯-KY",
+        "2345 智邦"
+      ],
+      "date": "2027-01-01",
+      "url": "https://www.tikr.com/blog/microns-250-billion-us-build-will-create-90000-plus-jobs-says-its-ceo-washington-has-reason-to-protect-its-margins?ref=yahoofinance&tlnk=yf-270101-7r5wp9g2&.tsrc=rss",
       "source": "Yahoo Finance"
     }
   ],
@@ -584,7 +578,7 @@
       "sym": "TSM",
       "nameZh": "台積電 ADR",
       "date": "2027-01-21",
-      "daysLeft": 20,
+      "daysLeft": 19,
       "session": "待公布",
       "epsForecast": "$5.17",
       "twStocks": [
@@ -597,7 +591,7 @@
       "sym": "MSFT",
       "nameZh": "微軟 Microsoft",
       "date": "2027-01-27",
-      "daysLeft": 26,
+      "daysLeft": 25,
       "session": "待公布",
       "epsForecast": "$4.86",
       "twStocks": [
@@ -610,7 +604,7 @@
       "sym": "META",
       "nameZh": "Meta",
       "date": "2027-01-27",
-      "daysLeft": 26,
+      "daysLeft": 25,
       "session": "待公布",
       "epsForecast": "$8.12",
       "twStocks": [
@@ -623,7 +617,7 @@
       "sym": "TSLA",
       "nameZh": "特斯拉 Tesla",
       "date": "2027-01-27",
-      "daysLeft": 26,
+      "daysLeft": 25,
       "session": "待公布",
       "epsForecast": "$0.25",
       "twStocks": [
@@ -636,7 +630,7 @@
       "sym": "ASML",
       "nameZh": "艾司摩爾 ASML",
       "date": "2027-01-27",
-      "daysLeft": 26,
+      "daysLeft": 25,
       "session": "盤前",
       "epsForecast": "$16.98",
       "twStocks": [
@@ -649,7 +643,7 @@
       "sym": "AMD",
       "nameZh": "超微 AMD",
       "date": "2027-02-02",
-      "daysLeft": 32,
+      "daysLeft": 31,
       "session": "待公布",
       "epsForecast": "$2.57",
       "twStocks": [
@@ -662,7 +656,7 @@
       "sym": "SMCI",
       "nameZh": "美超微 Supermicro",
       "date": "2027-02-02",
-      "daysLeft": 32,
+      "daysLeft": 31,
       "session": "待公布",
       "epsForecast": "$1.66",
       "twStocks": [
@@ -675,7 +669,7 @@
       "sym": "GOOGL",
       "nameZh": "Alphabet (Google)",
       "date": "2027-02-03",
-      "daysLeft": 33,
+      "daysLeft": 32,
       "session": "待公布",
       "epsForecast": "$3.11",
       "twStocks": [
@@ -688,7 +682,7 @@
       "sym": "AAPL",
       "nameZh": "蘋果 Apple",
       "date": "2027-02-04",
-      "daysLeft": 34,
+      "daysLeft": 33,
       "session": "待公布",
       "epsForecast": "$2.94",
       "twStocks": [
@@ -701,7 +695,7 @@
       "sym": "AMZN",
       "nameZh": "亞馬遜 Amazon",
       "date": "2027-02-04",
-      "daysLeft": 34,
+      "daysLeft": 33,
       "session": "待公布",
       "epsForecast": "$2.47",
       "twStocks": [
@@ -712,13 +706,6 @@
     }
   ],
   "twStockSignals": {
-    "1536": {
-      "sectorName": "TSLA",
-      "sectorStatus": "🔴 明確利多",
-      "sectorScore": 60,
-      "catalyst": "TSLA 利多",
-      "sentiment": "bullish"
-    },
     "1590": {
       "sectorName": "機器人",
       "sectorStatus": "🌱 剛轉強",
@@ -729,15 +716,13 @@
       "sectorName": "機器人",
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 67,
-      "catalyst": "TSLA 利多",
-      "sentiment": "bullish"
+      "catalyst": null
     },
     "2308": {
       "sectorName": "AI伺服器",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 23,
-      "catalyst": "TSLA 利多",
-      "sentiment": "bullish"
+      "catalyst": null
     },
     "2313": {
       "sectorName": "低軌衛星",
@@ -755,8 +740,8 @@
       "sectorName": "AI算力",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 31,
-      "catalyst": "NVDA 利多",
-      "sentiment": "bullish"
+      "catalyst": "NVDA 關注",
+      "sentiment": "neutral"
     },
     "2345": {
       "sectorName": "雲端巨頭",
@@ -776,15 +761,14 @@
       "sectorName": "機器人",
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 67,
-      "catalyst": "TSLA 利多",
-      "sentiment": "bullish"
+      "catalyst": null
     },
     "2382": {
       "sectorName": "雲端巨頭",
       "sectorStatus": "🌱 剛轉強",
       "sectorScore": 57,
-      "catalyst": "NVDA 利多",
-      "sentiment": "bullish"
+      "catalyst": "NVDA 關注",
+      "sentiment": "neutral"
     },
     "2408": {
       "sectorName": "記憶體",
@@ -809,15 +793,13 @@
       "sectorName": "AI伺服器",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 23,
-      "catalyst": "NVDA 利多",
-      "sentiment": "bullish"
+      "catalyst": null
     },
     "3131": {
       "sectorName": "AI算力",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 31,
-      "catalyst": "TSM 關注",
-      "sentiment": "neutral"
+      "catalyst": null
     },
     "3163": {
       "sectorName": "矽光子CPO",
@@ -829,15 +811,14 @@
       "sectorName": "AI伺服器",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 23,
-      "catalyst": "NVDA 利多",
-      "sentiment": "bullish"
+      "catalyst": "NVDA 關注",
+      "sentiment": "neutral"
     },
     "3260": {
       "sectorName": "記憶體",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 34,
-      "catalyst": "MU 利多",
-      "sentiment": "bullish"
+      "catalyst": null
     },
     "3491": {
       "sectorName": "低軌衛星",
@@ -845,31 +826,32 @@
       "sectorScore": 5,
       "catalyst": null
     },
-    "3583": {
-      "sectorName": "TSM",
-      "sectorStatus": "🟡 中性觀察",
-      "sectorScore": 60,
-      "catalyst": "TSM 關注",
-      "sentiment": "neutral"
-    },
-    "3653": {
-      "sectorName": "AMD",
-      "sectorStatus": "🔴 明確利多",
-      "sectorScore": 60,
-      "catalyst": "AMD 利多",
-      "sentiment": "bullish"
-    },
     "3661": {
       "sectorName": "AI算力",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 31,
-      "catalyst": null
+      "catalyst": "AMZN 利多",
+      "sentiment": "bullish"
+    },
+    "3680": {
+      "sectorName": "ASML",
+      "sectorStatus": "🔴 明確利多",
+      "sectorScore": 60,
+      "catalyst": "ASML 利多",
+      "sentiment": "bullish"
     },
     "3711": {
       "sectorName": "AI算力",
       "sectorStatus": "❄️ 資金流出",
       "sectorScore": 31,
       "catalyst": "MU 利多",
+      "sentiment": "bullish"
+    },
+    "6196": {
+      "sectorName": "ASML",
+      "sectorStatus": "🔴 明確利多",
+      "sectorScore": 60,
+      "catalyst": "ASML 利多",
       "sentiment": "bullish"
     },
     "6285": {
@@ -914,53 +896,65 @@
       "bbUpper": 41194,
       "bbLower": 35802,
       "hi60": 49969,
-      "lo60": 34848
+      "lo60": 34848,
+      "logRegSlopePct": 26
     },
     "fundamental": {
       "date": "2026-12-31",
       "matchedStocks": 1076,
+      "profitableStocks": 863,
+      "lossStocks": 213,
       "pe": 18.38,
       "pb": 3.21,
       "divYieldPct": 1.95,
+      "mktRevYoyPct": 52.09,
       "impliedEps": 2112.89,
       "impliedBvps": 12098.13,
+      "impliedRoePct": 17.46,
+      "earningsYieldPct": 5.44,
+      "us10yYieldPct": 5.2,
+      "erpPct": 0.24,
+      "fwdEpsGrowthPct": 18,
       "peBands": {
         "pe15": 31693,
         "pe18": 38032,
         "pe20": 42258,
         "pe22": 46484,
-        "fwd12mMid": 42216,
-        "fwd12mBull": 50202,
-        "fwd12mBear": 31693
+        "fwd12mBear": 31693,
+        "fwd12mMid": 46124,
+        "fwd12mBull": 54851
       },
       "pbBands": {
         "pb20": 24196,
         "pb25": 30245,
         "pb30": 36294,
-        "pb35": 42343
+        "pb35": 42343,
+        "fwd12mBear": 30629,
+        "fwd12mMid": 41444,
+        "fwd12mBull": 49503
       }
     },
     "horizons": {
       "short": {
         "label": "短線 (1～2 週)",
-        "bear": 35802,
-        "mid": 38498,
-        "bull": 41878,
-        "method": "箱型 × 布林 ±2σ × ATR(14)"
+        "bear": 34642,
+        "mid": 38717,
+        "bull": 42792,
+        "method": "均值回歸 × 波動率錐 × 布林/ATR"
       },
       "medium": {
         "label": "中線 (1～3 月)",
-        "bear": 34848,
-        "mid": 39846,
-        "bull": 42988,
-        "method": "威科夫 × 費波那契修復 × 官方 PE 錨"
+        "bear": 30848,
+        "mid": 40026,
+        "bull": 44339,
+        "method": "平滑季線動能 × 費波那契 × PE 錨"
       },
       "long": {
         "label": "長線 (6～12 月)",
-        "bear": 33134,
-        "mid": 43277,
-        "bull": 50728,
-        "method": "道氏年線複利軸 × 官方 PE/PB 雙軌"
+        "bear": 39592,
+        "mid": 50754,
+        "bull": 59583,
+        "method": "2年對數回歸 × 動態 PE/PB 真雙軌 (+18%)"
       }
     },
     "brokerConsensus": {

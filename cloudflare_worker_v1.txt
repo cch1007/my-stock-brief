@@ -2798,7 +2798,7 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         ["stNvda", { url: "https://api.stocktwits.com/api/2/streams/symbol/NVDA.json", opts: { headers: BASE_HEADERS } }],
         ["stTsm", { url: "https://api.stocktwits.com/api/2/streams/symbol/TSM.json", opts: { headers: BASE_HEADERS } }],
         ["apeReddit", { url: "https://apewisdom.io/api/v1.0/filter/all-stocks/page/1", opts: { headers: BASE_HEADERS } }],
-        ["tvCal", { url: "https://economic-calendar.tradingview.com/events?from=" + encodeURIComponent(new Date(Date.now() - 7 * 86400000).toISOString()) + "&to=" + encodeURIComponent(new Date(Date.now() + 14 * 86400000).toISOString()) + "&countries=US", opts: { headers: { ...BASE_HEADERS, Origin: "https://www.tradingview.com", Referer: "https://www.tradingview.com/" } } }],
+        ["tvCal", { url: "https://economic-calendar.tradingview.com/events?from=" + encodeURIComponent(new Date(Date.now() - 35 * 86400000).toISOString()) + "&to=" + encodeURIComponent(new Date(Date.now() + 35 * 86400000).toISOString()) + "&countries=US", opts: { headers: { ...BASE_HEADERS, Origin: "https://www.tradingview.com", Referer: "https://www.tradingview.com/" } } }],
         ["ffCalThis", { url: "https://nfs.faireconomy.media/ff_calendar_thisweek.json", opts: { headers: BASE_HEADERS } }],
         ["ffCalNext", { url: "https://nfs.faireconomy.media/ff_calendar_nextweek.json", opts: { headers: BASE_HEADERS } }]
       ];
@@ -4020,7 +4020,7 @@ async function _handleGet(request, env, ctx) {
   if (!mode && !params.get("lane") && !params.get("tw") && !params.get("us")) {
     return _jsonResponse({
       ok: true,
-      service: "每日股市&ETF Cloudflare Worker v5.01",
+      service: "每日股市&ETF Cloudflare Worker v5.02",
       status: "ready",
       taipeiDate: _fmtYmdUtc(new Date(Date.now() + 8 * 3600000)),
       kvBound: !!(env && env.STOCK_KV),
@@ -5895,7 +5895,7 @@ async function _handleGet(request, env, ctx) {
 
 // ==================== POST 路由：跨裝置雲端儲存 ＆ 推播設定 ====================
 
-// v4.23：自動解析 Forex Factory 公開經濟行事曆 JSON（僅篩選美國高影響力重要數據並轉為台灣時間與中文分項）
+// v5.02：強化 TradingView + Forex Factory 經濟行事曆解析（全覆蓋 PCE/GDP/ADP/時薪/ISM/消費信心/耐用品，並附高於/低於預期偏鷹偏鴿判讀）
 function _normalizeTradingViewCalendar(tvArr) {
   if (!Array.isArray(tvArr)) return [];
   const fmtVal = (v, unit, scale) => {
@@ -5903,71 +5903,110 @@ function _normalizeTradingViewCalendar(tvArr) {
     const n = Number(v);
     if (!Number.isFinite(n)) return String(v).trim();
     const u = String(unit || "").trim();
-    const sc = String(scale || "").trim();
-    if (u === "%") return `${n}%`;
-    if (sc === "K" || sc === "M" || sc === "B") return `${n}${sc}`;
-    return u ? `${n}${u}` : String(n);
+    const sc = String(scale || "").trim().toUpperCase();
+    const rounded = Math.abs(n) >= 100 ? +n.toFixed(1) : +n.toFixed(2);
+    if (u === "%") return `${rounded}%`;
+    if (sc === "K" || sc === "M" || sc === "B" || sc === "T") return `${rounded}${sc}`;
+    return u ? `${rounded}${u}` : String(rounded);
   };
   return tvArr.map((it) => {
     if (!it || typeof it !== "object") return null;
     const impNum = Number(it.importance);
     const impact = impNum >= 1 ? "High" : impNum === 0 ? "Medium" : "Low";
+    const ctry = String(it.country || "US").toUpperCase();
     return {
-      country: "USD",
+      country: ctry === "US" ? "USD" : ctry,
       impact,
-      title: String(it.title || "").trim(),
+      title: String(it.title || it.indicator || "").trim(),
       date: it.date,
       actual: fmtVal(it.actual, it.unit, it.scale),
       forecast: fmtVal(it.forecast, it.unit, it.scale),
-      previous: fmtVal(it.previous, it.unit, it.scale)
+      previous: fmtVal(it.previous, it.unit, it.scale),
+      _src: "TradingView"
     };
   }).filter((x) => x && x.title && x.date);
+}
+
+function _evalEconSurprise(family, label, actualStr, forecastStr) {
+  const parseE = (s) => {
+    const str = String(s || "").trim();
+    if (!str) return null;
+    const m = str.match(/(-?\d+(?:\.\d+)?)\s*([KMBT%])?/i);
+    if (!m) return null;
+    let v = parseFloat(m[1]);
+    const u = (m[2] || "").toUpperCase();
+    if (u === "K") v *= 1e3;
+    else if (u === "M") v *= 1e6;
+    else if (u === "B") v *= 1e9;
+    return Number.isFinite(v) ? v : null;
+  };
+  const a = parseE(actualStr), f = parseE(forecastStr);
+  if (a === null || f === null) return null;
+  const diff = a - f;
+  const tol = Math.max(Math.abs(f) * 0.005, 0.01);
+  if (Math.abs(diff) <= tol) return { dir: "inline", tag: "符合預期", tone: "neutral" };
+  const isInflation = /^(cpi|ppi|pce|fomc)$/.test(family) || /時薪|inflation|price/i.test(label || "");
+  const isInverseLabor = /^claims$/.test(family) || /失業率|unemployment/i.test(label || "");
+  if (diff > 0) {
+    if (isInflation) return { dir: "above", tag: "高於預期・偏鷹", tone: "hawkish" };
+    if (isInverseLabor) return { dir: "above", tag: "高於預期・勞動轉弱", tone: "dovish" };
+    return { dir: "above", tag: "優於預期・景氣強韌", tone: "bull" };
+  }
+  if (isInflation) return { dir: "below", tag: "低於預期・偏鴿利多", tone: "dovish" };
+  if (isInverseLabor) return { dir: "below", tag: "低於預期・就業偏緊", tone: "hawkish" };
+  return { dir: "below", tag: "低於預期・動能降溫", tone: "cool" };
 }
 
 function _parseEconomicCalendar(rawArr) {
   if (!Array.isArray(rawArr) || !rawArr.length) return [];
   const FAMILY_RULES = [
-    { match: /core cpi m\/m/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "核心 CPI 月增", imp: "極重要", ord: 4 },
-    { match: /core cpi y\/y/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "核心 CPI 年增", imp: "極重要", ord: 3 },
-    { match: /^cpi y\/y/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "整體 CPI 年增", imp: "極重要", ord: 1 },
-    { match: /^cpi m\/m/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "整體 CPI 月增", imp: "極重要", ord: 2 },
-    { match: /core ppi m\/m/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "核心 PPI 月增", imp: "極重要", ord: 4 },
-    { match: /core ppi y\/y/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "核心 PPI 年增", imp: "極重要", ord: 3 },
-    { match: /^ppi y\/y/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "整體 PPI 年增", imp: "極重要", ord: 1 },
-    { match: /^ppi m\/m/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "整體 PPI 月增", imp: "極重要", ord: 2 },
-    { match: /core pce price index m\/m/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "核心 PCE 月增", imp: "極重要", ord: 2 },
-    { match: /core pce price index y\/y/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "核心 PCE 年增", imp: "極重要", ord: 1 },
-    { match: /pce price index y\/y/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "整體 PCE 年增", imp: "極重要", ord: 3 },
-    { match: /pce price index m\/m/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "整體 PCE 月增", imp: "極重要", ord: 4 },
-    { match: /non-farm employment change/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "非農新增就業", imp: "極重要", ord: 1 },
+    // CPI
+    { match: /core (?:cpi|inflation rate) (?:m\/m|mom)/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "核心 CPI 月增", imp: "極重要", ord: 4 },
+    { match: /core (?:cpi|inflation rate) (?:y\/y|yoy)/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "核心 CPI 年增", imp: "極重要", ord: 3 },
+    { match: /^(?:cpi|inflation rate) (?:y\/y|yoy)/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "整體 CPI 年增", imp: "極重要", ord: 1 },
+    { match: /^(?:cpi|inflation rate) (?:m\/m|mom)/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "整體 CPI 月增", imp: "極重要", ord: 2 },
+    // PPI
+    { match: /core ppi (?:m\/m|mom)/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "核心 PPI 月增", imp: "極重要", ord: 4 },
+    { match: /core ppi (?:y\/y|yoy)/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "核心 PPI 年增", imp: "極重要", ord: 3 },
+    { match: /^ppi (?:y\/y|yoy)/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "整體 PPI 年增", imp: "極重要", ord: 1 },
+    { match: /^ppi (?:m\/m|mom)/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "整體 PPI 月增", imp: "極重要", ord: 2 },
+    // PCE（同時支援斜線 m/m 與無斜線 MoM）
+    { match: /core pce price index (?:y\/y|yoy)/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "核心 PCE 年增", imp: "極重要", ord: 1 },
+    { match: /core pce price index (?:m\/m|mom)/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "核心 PCE 月增", imp: "極重要", ord: 2 },
+    { match: /(?:^|\b)pce price index (?:y\/y|yoy)/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "整體 PCE 年增", imp: "極重要", ord: 3 },
+    { match: /(?:^|\b)pce price index (?:m\/m|mom)/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "整體 PCE 月增", imp: "極重要", ord: 4 },
+    // NFP 非農與就業
+    { match: /(?:non[- ]?farm (?:payrolls?|employment change))/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "非農新增就業", imp: "極重要", ord: 1 },
     { match: /^unemployment rate$/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "失業率", imp: "極重要", ord: 2 },
-    { match: /average hourly earnings m\/m/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "平均時薪月增", imp: "極重要", ord: 3 },
-    { match: /federal funds rate/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "聯邦基準利率", imp: "極重要", ord: 1 },
+    { match: /average hourly earnings (?:m\/m|mom)/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "平均時薪月增", imp: "極重要", ord: 3 },
+    { match: /average hourly earnings (?:y\/y|yoy)/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "平均時薪年增", imp: "極重要", ord: 4 },
+    // FOMC
+    { match: /(?:federal funds rate|fed interest rate decision)/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "聯邦基準利率", imp: "極重要", ord: 1 },
     { match: /fomc economic projections/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "經濟預測與點陣圖", imp: "極重要", ord: 2 },
     { match: /fomc statement/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "利率決議聲明", imp: "極重要", ord: 3 },
     { match: /fomc press conference/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "主席會後記者會", imp: "極重要", ord: 4 },
-    { match: /fomc meeting minutes/i, family: "fomc_min", title: "聯準會 FOMC 會議紀要", label: "會議紀要公布", imp: "重要", ord: 1 },
-    { match: /(advance|prelim|final) gdp q\/q/i, family: "gdp", title: "美國 GDP 季增年率", label: "實質 GDP 季增年率", imp: "極重要", ord: 1 },
-    { match: /(core retail sales m\/m|retail sales ex autos mom)/i, family: "retail", title: "美國零售銷售數據", label: "核心零售銷售月增", imp: "極重要", ord: 2 },
-    { match: /^(retail sales m\/m|retail sales mom)/i, family: "retail", title: "美國零售銷售數據", label: "整體零售銷售月增", imp: "極重要", ord: 1 },
-    { match: /core inflation rate mom/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "核心 CPI 月增", imp: "極重要", ord: 4 },
-    { match: /core inflation rate yoy/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "核心 CPI 年增", imp: "極重要", ord: 3 },
-    { match: /^inflation rate yoy/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "整體 CPI 年增", imp: "極重要", ord: 1 },
-    { match: /^inflation rate mom/i, family: "cpi", title: "美國 CPI 消費者物價指數", label: "整體 CPI 月增", imp: "極重要", ord: 2 },
-    { match: /core ppi mom/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "核心 PPI 月增", imp: "極重要", ord: 4 },
-    { match: /core ppi yoy/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "核心 PPI 年增", imp: "極重要", ord: 3 },
-    { match: /^ppi yoy/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "整體 PPI 年增", imp: "極重要", ord: 1 },
-    { match: /^ppi mom/i, family: "ppi", title: "美國 PPI 生產者物價指數", label: "整體 PPI 月增", imp: "極重要", ord: 2 },
-    { match: /core pce price index mom/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "核心 PCE 月增", imp: "極重要", ord: 2 },
-    { match: /core pce price index yoy/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "核心 PCE 年增", imp: "極重要", ord: 1 },
-    { match: /non farm payrolls/i, family: "nfp", title: "美國非農就業報告＆失業率", label: "非農新增就業", imp: "極重要", ord: 1 },
-    { match: /fed interest rate decision/i, family: "fomc", title: "美國聯準會 FOMC 利率決議", label: "聯邦基準利率", imp: "極重要", ord: 1 },
-    { match: /initial jobless claims/i, family: "claims", title: "美國初領失業金人數", label: "初領失業金人數", imp: "重要", ord: 1 },
+    { match: /fomc (?:meeting )?minutes/i, family: "fomc_min", title: "聯準會 FOMC 會議紀要", label: "會議紀要公布", imp: "重要", ord: 1 },
+    // GDP（支援 TradingView GDP Growth Rate QoQ Adv/2nd/3rd/Final 與 FF Advance/Prelim/Final GDP）
+    { match: /(?:(?:advance|prelim|final)\s+gdp\s+q\/q|gdp growth rate qoq(?:\s+(?:adv|2nd|3rd|prelim|final))?)/i, family: "gdp", title: "美國 GDP 季增年率", label: "實質 GDP 季增年率", imp: "極重要", ord: 1 },
+    { match: /gdp price index/i, family: "gdp", title: "美國 GDP 季增年率", label: "GDP 物價平減指數", imp: "極重要", ord: 2 },
+    // 零售銷售
+    { match: /retail sales control group/i, family: "retail", title: "美國零售銷售數據", label: "控制組零售月增", imp: "極重要", ord: 3 },
+    { match: /(?:core retail sales (?:m\/m|mom)|retail sales ex autos (?:m\/m|mom))/i, family: "retail", title: "美國零售銷售數據", label: "核心零售銷售月增", imp: "極重要", ord: 2 },
+    { match: /^retail sales (?:m\/m|mom)/i, family: "retail", title: "美國零售銷售數據", label: "整體零售銷售月增", imp: "極重要", ord: 1 },
+    // PMI / ISM
     { match: /ism manufacturing pmi/i, family: "ism_mfg", title: "美國 ISM 製造業 PMI", label: "ISM 製造業 PMI", imp: "極重要", ord: 1 },
-    { match: /ism services pmi/i, family: "ism_svc", title: "美國 ISM 服務業 PMI", label: "ISM 服務業 PMI", imp: "極重要", ord: 1 },
-    { match: /adp non-farm employment/i, family: "adp", title: "美國 ADP 小非農就業", label: "ADP 就業變動", imp: "重要", ord: 1 },
-    { match: /unemployment claims/i, family: "claims", title: "美國初領失業金人數", label: "初領失業金人數", imp: "重要", ord: 1 },
+    { match: /ism (?:services|non-manufacturing) pmi/i, family: "ism_svc", title: "美國 ISM 服務業 PMI", label: "ISM 服務業 PMI", imp: "極重要", ord: 1 },
+    { match: /s&p global (?:us )?manufacturing pmi/i, family: "sp_pmi", title: "美國 S&P Global PMI", label: "製造業 PMI", imp: "重要", ord: 1 },
+    { match: /s&p global (?:us )?services pmi/i, family: "sp_pmi", title: "美國 S&P Global PMI", label: "服務業 PMI", imp: "重要", ord: 2 },
+    // ADP / 失業金 / JOLTS
+    { match: /adp (?:non-farm )?employment/i, family: "adp", title: "美國 ADP 小非農就業", label: "ADP 就業變動", imp: "重要", ord: 1 },
+    { match: /(?:initial jobless claims|unemployment claims)/i, family: "claims", title: "美國初領失業金人數", label: "初領失業金人數", imp: "重要", ord: 1 },
+    { match: /continuing jobless claims/i, family: "claims", title: "美國初領失業金人數", label: "續領失業金人數", imp: "重要", ord: 2 },
     { match: /jolts job openings/i, family: "jolts", title: "美國 JOLTS 職位空缺數", label: "JOLTS 職位空缺", imp: "重要", ord: 1 },
+    // 消費信心 / 耐用品 / 聯準會主席
+    { match: /michigan consumer sentiment/i, family: "umich", title: "美國密大消費者信心指數", label: "密大消費信心", imp: "重要", ord: 1 },
+    { match: /cb consumer confidence/i, family: "cb_conf", title: "美國 CB 諮商會消費信心", label: "CB 消費信心", imp: "重要", ord: 1 },
+    { match: /durable goods orders (?:m\/m|mom)/i, family: "durable", title: "美國耐用品訂單月增", label: "耐用品訂單月增", imp: "重要", ord: 1 },
     { match: /fed chair powell speaks/i, family: "powell", title: "聯準會主席鮑爾公開談話", label: "主席談話", imp: "極重要", ord: 1 }
   ];
 
@@ -5997,7 +6036,17 @@ function _parseEconomicCalendar(rawArr) {
     const timeStr = `${hh}:${mi}`;
 
     const fam = rule ? rule.family : ("usd_" + rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 24));
-    const gKey = `${dateStr}::${fam}`;
+    let gKey = `${dateStr}::${fam}`;
+    // 跨來源時差保護：同 family 若相差 <= 1 天自動併入同一張卡片
+    if (rule && !groups.has(gKey)) {
+      const curDayMs = Date.parse(`${dateStr}T00:00:00Z`);
+      for (const [ek, eg] of groups.entries()) {
+        if (eg.family === fam && Math.abs(Date.parse(`${eg.date}T00:00:00Z`) - curDayMs) <= 86400000) {
+          gKey = ek;
+          break;
+        }
+      }
+    }
     if (!groups.has(gKey)) {
       groups.set(gKey, {
         id: `ff-${fam}-${dateStr}`,
@@ -6007,7 +6056,7 @@ function _parseEconomicCalendar(rawArr) {
         importance: rule ? rule.imp : "重要",
         title: rule ? rule.title : `美國 ${rawTitle}`,
         metrics: [],
-        autoSource: "ForexFactory",
+        autoSource: item._src || "ForexFactory",
         note: "自動同步自全球財經行事曆（台灣時間）"
       });
     }
@@ -6016,6 +6065,7 @@ function _parseEconomicCalendar(rawArr) {
     const act = String(item.actual || "").trim();
     const fc = String(item.forecast || "").trim();
     const pv = String(item.previous || "").trim();
+    if (act && item._src === "TradingView") g.autoSource = "TradingView";
     const lbl = rule ? rule.label : rawTitle;
     const existingM = g.metrics.find((m) => m.label === lbl);
     if (!existingM) {
@@ -6033,7 +6083,10 @@ function _parseEconomicCalendar(rawArr) {
     const cleanMetrics = g.metrics.map(({ label, actual, forecast, prev }) => ({ label, actual, forecast, prev }));
     const hasAnyActual = cleanMetrics.some((m) => m.actual);
     const hasAnyValue = cleanMetrics.some((m) => m.actual || m.forecast || m.prev);
-    const primary = cleanMetrics[0] || {};
+    const primary = cleanMetrics.find((m) => m.actual && m.forecast) || cleanMetrics[0] || {};
+    const surprise = primary.actual && primary.forecast
+      ? _evalEconSurprise(g.family, primary.label, primary.actual, primary.forecast)
+      : null;
     const actualSummary = hasAnyActual
       ? cleanMetrics.filter((m) => m.actual).slice(0, 2).map((m) => `${m.label} ${m.actual}`).join("｜")
       : "";
@@ -6049,6 +6102,7 @@ function _parseEconomicCalendar(rawArr) {
       actual: actualSummary,
       forecast: forecastSummary || primary.forecast || "",
       prev: prevSummary || primary.prev || "",
+      surprise: surprise || undefined,
       metrics: hasAnyValue ? cleanMetrics : undefined,
       autoSource: g.autoSource,
       note: g.note

@@ -120,7 +120,7 @@
                 <h1 class="text-base md:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
                   台股＆ETF 看盤工作台
                 </h1>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700 tabular-nums shrink-0" title="清爽分頁工作區 v19.16 · 全市場 376 檔官方日數據倉">v19.16</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700 tabular-nums shrink-0" title="專業情緒引擎 v19.17 · 綜合情緒溫度計＋市場廣度＋60日情緒走勢">v19.17</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -968,6 +968,10 @@
           <button type="button" data-chart-metric="vixValue" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">VIX</button>
           <button type="button" data-chart-metric="usdTwd" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">台幣匯率</button>
           <button type="button" data-chart-metric="us10y" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">美債10Y</button>
+          <button type="button" data-chart-metric="sentimentComposite" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">綜合情緒</button>
+          <button type="button" data-chart-metric="retailRatio" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">小台散戶</button>
+          <button type="button" data-chart-metric="pcRatio" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">P/C Ratio</button>
+          <button type="button" data-chart-metric="cnnScore" class="chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">CNN情緒</button>
         </div>
         <div class="relative h-56 w-full"><canvas id="trend-chart"></canvas></div>
       </div>
@@ -2641,6 +2645,99 @@
     window.renderMacroSignalCard = renderMacroSignalCard;
     window.sendTestMacroSignalPush = sendTestMacroSignalPush;
 
+    let _sentimentDailyData = null;
+
+    function computeClientCompositeSentiment(st, chips) {
+      if (!st || typeof st !== "object") return null;
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const factors = [];
+      const addF = (key, name, score, weight, raw) => {
+        if (typeof score !== "number" || isNaN(score)) return;
+        factors.push({ key, name, score: Math.round(clamp(score, 0, 100)), weight, raw });
+      };
+      const hasMtx = typeof st.retailRatio === "number" && !isNaN(st.retailRatio);
+      const hasTmf = typeof st.microRetailRatio === "number" && !isNaN(st.microRetailRatio);
+      const retailAvg = hasMtx && hasTmf ? (st.retailRatio + st.microRetailRatio) / 2 : (hasMtx ? st.retailRatio : (hasTmf ? st.microRetailRatio : null));
+      if (retailAvg !== null) addF("retail", "小台/微台散戶(反)", 50 + retailAvg * 1.8, 22, `${retailAvg > 0 ? "+" : ""}${retailAvg.toFixed(1)}%`);
+      if (typeof st.pcRatio === "number" && !isNaN(st.pcRatio)) addF("pcRatio", "選擇權 P/C", 50 + (st.pcRatio - 100) * 1.0, 18, `${st.pcRatio.toFixed(1)}%`);
+      if (st.breadth && typeof st.breadth.adrPct === "number") addF("breadth", "市場廣度(漲跌比)", st.breadth.adrPct, 16, `${st.breadth.adrPct.toFixed(0)}%`);
+      const maint = (chips && typeof chips.maintRatio === "number" && chips.maintRatio > 0) ? chips.maintRatio : (typeof st.maintRatio === "number" && st.maintRatio > 0 ? st.maintRatio : null);
+      if (maint !== null) addF("maintRatio", "融資維持率", 50 + (maint - 160) * 1.75, 14, `${maint.toFixed(1)}%`);
+      if (typeof st.cnnScore === "number" && !isNaN(st.cnnScore)) addF("cnn", "CNN 恐懼貪婪", st.cnnScore, 12, `${Math.round(st.cnnScore)}`);
+      const vix = (chips && typeof chips.vixValue === "number" && chips.vixValue > 0) ? chips.vixValue : (typeof st.vix === "number" && st.vix > 0 ? st.vix : null);
+      if (vix !== null) addF("vix", "VIX 恐慌指數", 50 + (20 - vix) * 3.0, 10, `${vix.toFixed(2)}`);
+      if (typeof st.bullPct === "number" && !isNaN(st.bullPct) && (st.sampleCount || 0) > 0) {
+        addF("ptt", "PTT/社群聲量", st.bullPct, (st.matchedCount || 0) >= 3 ? 8 : 3, `${st.bullPct}%`);
+      }
+      if (factors.length < 4 && typeof st.cryptoScore === "number" && !isNaN(st.cryptoScore)) addF("crypto", "Crypto 24H", st.cryptoScore, 8, `${Math.round(st.cryptoScore)}`);
+      if (!factors.length) return null;
+
+      const totalW = factors.reduce((a, f) => a + f.weight, 0);
+      const score = Math.round(factors.reduce((a, f) => a + f.score * f.weight, 0) / totalW);
+      let level = "neutral", label = "情緒中性", tone = "amber", hint = "多空拉鋸・順勢區間觀察";
+      if (score <= 20) { level = "extreme_fear"; label = "極度恐慌"; tone = "emerald"; hint = "情緒冰點・逆勢分批佈局區"; }
+      else if (score <= 39) { level = "fear"; label = "情緒偏冷"; tone = "teal"; hint = "籌碼沉澱・伺機逢低承接"; }
+      else if (score <= 60) { level = "neutral"; label = "情緒中性"; tone = "amber"; hint = "多空拉鋸・順勢區間觀察"; }
+      else if (score <= 79) { level = "greed"; label = "情緒偏熱"; tone = "orange"; hint = "市場偏樂觀・嚴守移動停利"; }
+      else { level = "extreme_greed"; label = "極度過熱"; tone = "red"; hint = "追價過熱・警戒反轉與降槓桿"; }
+
+      const alerts = [];
+      const oiChg = chips && typeof chips.foreignOiChange === "number" ? chips.foreignOiChange : null;
+      const twiiIx = (Array.isArray(marketIndices) ? marketIndices.find((ix) => ix && ix.symbol === "^TWII") : null);
+      const twiiPct = twiiIx && typeof twiiIx.pct === "number" ? twiiIx.pct : null;
+      const retailHot = (retailAvg !== null && retailAvg >= 10) || ((st.matchedCount || 0) >= 4 && st.bullPct >= 68);
+      const instWeak = (typeof st.pcRatio === "number" && st.pcRatio < 95) || (st.breadth && st.breadth.adrPct < 42) || (oiChg !== null && oiChg <= -3000);
+      if (retailHot && instWeak) {
+        alerts.push({ type: "overheat_divergence", severity: "warn", title: "高檔誘多／散戶接刀警戒", detail: "散戶或網路聲量明顯偏多，但選擇權／廣度／外資期貨偏弱，慎防拉高震盪。" });
+      }
+      const retailShort = retailAvg !== null && retailAvg <= -10;
+      const marketSupport = (typeof st.pcRatio === "number" && st.pcRatio >= 102) || (st.breadth && st.breadth.adrPct >= 52) || (oiChg !== null && oiChg >= 2000);
+      if (retailShort && marketSupport) {
+        alerts.push({ type: "squeeze_opportunity", severity: "bull", title: "散戶偏空／軋空燃料充沛", detail: "散戶期貨明顯偏空且大盤籌碼／廣度有撐，具備軋空推升動能。" });
+      }
+      if (twiiPct !== null && twiiPct >= 0.35 && st.breadth && st.breadth.adrPct < 38) {
+        alerts.push({ type: "weighted_pull", severity: "info", title: "權值撐盤・中小偏弱", detail: `大盤漲 ${twiiPct.toFixed(2)}% 但上市上漲家數僅佔 ${st.breadth.adrPct.toFixed(0)}%，屬權值拉抬格局，追中小宜謹慎。` });
+      }
+      return { score, level, label, tone, hint, factorCount: factors.length, factors, alerts };
+    }
+
+    async function loadSentimentDailySnapshot() {
+      try {
+        const res = await fetch(`./data/sentiment_daily.json?v=${Math.floor(Date.now() / 600000)}`);
+        if (!res.ok) return;
+        const doc = await res.json();
+        if (!doc || typeof doc !== "object") return;
+        _sentimentDailyData = doc;
+        window._sentimentDailyData = doc;
+        const snap = doc.latest;
+        if (snap && typeof snap === "object") {
+          const dayRec = getCurrentDay();
+          const curS = { ...(dayRec.sentiment || {}) };
+          const hasLiveWorker = typeof curS.updatedAt === "string" && curS.updatedAt.startsWith("同步 ") && typeof curS.matchedCount === "number";
+          const fillField = (k, preferSnap = false) => {
+            if (snap[k] === undefined || snap[k] === null) return;
+            if (preferSnap || curS[k] === undefined || curS[k] === null || !hasLiveWorker) curS[k] = snap[k];
+          };
+          [
+            "bullPct", "bearPct", "rawBullPct", "sampleCount", "matchedCount", "bullPosts", "bearPosts", "neutralCount",
+            "sourceLabel", "hotTopics", "hotTopicStats",
+            "retailRatio", "retailChange", "retailDate", "retailSource",
+            "microRetailRatio", "microRetailChange",
+            "pcRatio", "pcRatioChange", "pcDate", "pcSource",
+            "breadth",
+            "cnnScore", "cnnLabel", "cnnPrevClose", "cnnPrev1w", "cnnPrev1m", "cnnDelta1d", "cnnDelta1w",
+            "cryptoScore", "cryptoLabel", "cryptoDelta1d", "cryptoDelta7d",
+            "stocktwits", "redditTop", "vix", "maintRatio", "composite"
+          ].forEach((k) => fillField(k, k === "breadth" || k === "hotTopicStats" || k === "cryptoScore" || k === "cryptoLabel" || k === "cnnDelta1d" || k === "cnnDelta1w"));
+          if (!hasLiveWorker && doc.updatedAt) curS.updatedAt = `快照 ${doc.updatedAt.slice(5)}`;
+          dayRec.sentiment = curS;
+          renderChips();
+          renderTrendChart();
+          refreshIcons(document.getElementById("chips-cards-grid"));
+        }
+      } catch (_) {}
+    }
+
     function renderChips() {
       const c = getCurrentDay().chips;
       const hasTodayInst = typeof c.instForeign === "number" || typeof c.instTrust === "number" || typeof c.instDealer === "number";
@@ -2717,59 +2814,223 @@
         </div>
         ${(() => {
           const st = getCurrentDay().sentiment || { bullPct: null, bearPct: null, sampleCount: 0, hotTopics: [], cnnScore: 24, cnnLabel: "恐懼", retailRatio: -9.94, microRetailRatio: null, pcRatio: 55.75, stocktwits: [], redditTop: [], updatedAt: "12/11–12/12 基準" };
-          const hasBuzz = typeof st.bullPct === "number" && typeof st.bearPct === "number";
-          const cnnCls = st.cnnScore <= 25 ? "text-emerald-600 dark:text-emerald-400" : st.cnnScore >= 75 ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400";
-          const retailCls = typeof st.retailRatio === "number" ? dirColor(st.retailRatio) : "text-slate-500";
-          const microCls = typeof st.microRetailRatio === "number" ? dirColor(st.microRetailRatio) : "text-slate-400";
-          const pcCls = typeof st.pcRatio === "number" ? (st.pcRatio >= 100 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400") : "text-slate-500";
+          const comp = (st.composite && typeof st.composite.score === "number") ? st.composite : computeClientCompositeSentiment(st, c);
+          const hasBuzz = typeof st.bullPct === "number" && typeof st.bearPct === "number" && (st.sampleCount || 0) > 0;
+          const fmtDelta = (v, unit = "", digits = 1) => {
+            if (typeof v !== "number" || isNaN(v) || Math.abs(v) < 0.01) return "";
+            const s = v > 0 ? "+" : "";
+            const cls = v > 0 ? "text-red-500 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400";
+            return `<span class="text-[10px] font-bold ${cls}">${s}${digits === 0 ? Math.round(v) : v.toFixed(digits)}${unit}</span>`;
+          };
+          const fmtShortDate = (d) => d ? String(d).slice(5).replace("-", "/") : "";
+
+          // 小台/微台反指標語意化：散戶看空(-) = 軋空偏多(紅)；散戶追多(+) = 過熱警戒(綠)
+          const retailMeta = (val) => {
+            if (typeof val !== "number" || isNaN(val)) return { cls: "text-slate-400", tag: "尚無資料", tagCls: "text-slate-400" };
+            if (val <= -12) return { cls: "text-red-600 dark:text-red-400", tag: "散戶大空・軋空燃料", tagCls: "text-red-600 dark:text-red-400" };
+            if (val <= -5) return { cls: "text-red-500 dark:text-red-400", tag: "散戶偏空・偏多看待", tagCls: "text-red-500 dark:text-red-400" };
+            if (val >= 12) return { cls: "text-emerald-600 dark:text-emerald-400", tag: "散戶大追多・警戒回檔", tagCls: "text-emerald-600 dark:text-emerald-400" };
+            if (val >= 5) return { cls: "text-emerald-600 dark:text-emerald-400", tag: "散戶偏多・提防震盪", tagCls: "text-emerald-600 dark:text-emerald-400" };
+            return { cls: "text-slate-700 dark:text-slate-200", tag: "散戶觀望・中性", tagCls: "text-slate-500 dark:text-slate-400" };
+          };
+          const mtxM = retailMeta(st.retailRatio);
+          const tmfM = retailMeta(st.microRetailRatio);
+
+          const pcMeta = (val) => {
+            if (typeof val !== "number" || isNaN(val)) return { cls: "text-slate-400", tag: "尚無資料" };
+            if (val >= 120) return { cls: "text-red-600 dark:text-red-400", tag: "強多支撐" };
+            if (val >= 100) return { cls: "text-red-500 dark:text-red-400", tag: "偏多有撐" };
+            if (val >= 80) return { cls: "text-emerald-600 dark:text-emerald-400", tag: "偏空防禦" };
+            return { cls: "text-emerald-600 dark:text-emerald-400", tag: "恐慌避險" };
+          };
+          const pcM = pcMeta(st.pcRatio);
+
+          const cnnCls = typeof st.cnnScore === "number"
+            ? (st.cnnScore <= 25 ? "text-emerald-600 dark:text-emerald-400" : st.cnnScore >= 75 ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")
+            : "text-slate-400";
+          const cnnHint = typeof st.cnnScore === "number"
+            ? (st.cnnScore <= 25 ? "極度恐慌・逆勢觀察" : st.cnnScore >= 75 ? "貪婪區・留意獲利賣壓" : "區間震盪")
+            : "";
+
+          const cryptoCls = typeof st.cryptoScore === "number"
+            ? (st.cryptoScore <= 25 ? "text-emerald-600 dark:text-emerald-400" : st.cryptoScore >= 75 ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")
+            : "text-slate-400";
+
+          const br = st.breadth && typeof st.breadth.adrPct === "number" ? st.breadth : null;
+          const brTag = br
+            ? (br.adrPct >= 65 ? "全面普漲" : br.adrPct >= 52 ? "偏多擴散" : br.adrPct <= 35 ? "普跌修正" : "多空分歧")
+            : "待盤後更新";
+          const brCls = br
+            ? (br.adrPct >= 55 ? "text-red-600 dark:text-red-400" : br.adrPct <= 42 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")
+            : "text-slate-400";
+
+          const compToneMap = {
+            emerald: "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+            teal: "bg-teal-100 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800",
+            amber: "bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+            orange: "bg-orange-100 dark:bg-orange-950/70 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800",
+            red: "bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800"
+          };
+
+          const compHtml = comp ? `
+            <div class="mt-2.5 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-800 px-3 py-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs font-bold text-slate-700 dark:text-slate-200">台股綜合情緒溫度計</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold border tabular-nums ${compToneMap[comp.tone] || compToneMap.amber}">${comp.score} 分 · ${escapeHtml(comp.label)}</span>
+                </div>
+                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(comp.hint)}</span>
+              </div>
+              <div class="relative w-full h-2.5 rounded-full overflow-visible" style="background:linear-gradient(90deg,#10b981 0%,#14b8a6 25%,#f59e0b 50%,#f97316 75%,#ef4444 100%);">
+                <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-950 border-2 border-slate-900 dark:border-white shadow" style="left:${Math.max(2, Math.min(98, comp.score))}%;" title="綜合情緒 ${comp.score} / 100"></div>
+              </div>
+              <div class="flex justify-between text-[10px] text-slate-400 mt-1 tabular-nums">
+                <span>0 極度恐慌(佈局)</span><span>50 中性</span><span>100 極度過熱(警戒)</span>
+              </div>
+              ${Array.isArray(comp.factors) && comp.factors.length ? `
+              <details class="mt-1.5">
+                <summary class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 cursor-pointer select-none">檢視 ${comp.factors.length} 項情緒構成因子明細</summary>
+                <div class="mt-1.5 flex flex-wrap gap-1.5 text-[11px] tabular-nums">
+                  ${comp.factors.map((f) => `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700">${escapeHtml(f.name)} <b>${escapeHtml(f.raw)}</b> <span class="text-slate-400">(${f.score}分)</span></span>`).join("")}
+                </div>
+              </details>` : ""}
+            </div>` : "";
+
+          const alertsHtml = (comp && Array.isArray(comp.alerts) && comp.alerts.length)
+            ? `<div class="mt-2 space-y-1.5">${comp.alerts.map((al) => {
+                const cls = al.severity === "warn"
+                  ? "bg-amber-50 dark:bg-amber-950/50 border-amber-300/80 dark:border-amber-800 text-amber-900 dark:text-amber-200"
+                  : al.severity === "bull"
+                    ? "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200"
+                    : "bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-900 text-sky-900 dark:text-sky-200";
+                const icon = al.severity === "warn" ? "⚠️" : al.severity === "bull" ? "🔥" : "📊";
+                return `<div class="rounded-lg border px-2.5 py-1.5 text-[11px] ${cls}"><span class="font-extrabold">${icon} ${escapeHtml(al.title)}：</span><span class="opacity-90">${escapeHtml(al.detail)}</span></div>`;
+              }).join("")}</div>`
+            : "";
+
+          const topicChips = (Array.isArray(st.hotTopicStats) && st.hotTopicStats.length)
+            ? st.hotTopicStats.slice(0, 6).map((t) => `<button type="button" data-sent-topic="${escapeHtml(t.tag)}" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 border border-slate-200/80 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition" title="點此篩選相關財經新聞">#${escapeHtml(t.tag)} <span class="text-slate-400 font-normal">${t.count}</span></button>`).join("")
+            : (Array.isArray(st.hotTopics) && st.hotTopics.length
+              ? st.hotTopics.slice(0, 6).map((t) => `<button type="button" data-sent-topic="${escapeHtml(t)}" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/70 border border-slate-200/80 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition">#${escapeHtml(t)}</button>`).join("")
+              : "");
+
+          const sampleLine = typeof st.matchedCount === "number"
+            ? `${escapeHtml(st.sourceLabel || "PTT股版＋財經社群")} · 情緒命中 ${st.matchedCount}/${st.sampleCount} 篇（中性 ${st.neutralCount ?? Math.max(0, st.sampleCount - st.matchedCount)}）`
+            : `${escapeHtml(st.sourceLabel || "PTT＋社群熱議")} ${st.sampleCount} 篇`;
+
           const buzzBar = hasBuzz
-            ? `<div class="mt-1.5">
-                <div class="flex flex-wrap justify-between gap-1 text-xs font-bold tabular-nums mb-1.5">
-                  <span class="text-red-600 dark:text-red-400">網路偏多 ${st.bullPct}%</span>
-                  <span class="text-slate-500 dark:text-slate-400 font-medium">${escapeHtml(st.sourceLabel || "PTT＋社群熱議")} ${st.sampleCount} 篇</span>
+            ? `<div class="mt-2.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-3 py-2.5">
+                <div class="flex flex-wrap justify-between items-center gap-1 text-xs font-bold tabular-nums mb-1.5">
+                  <span class="text-red-600 dark:text-red-400" title="採否定反轉＋噓爆權重＋貝氏平滑防極端值">社群偏多 ${st.bullPct}%</span>
+                  <span class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">${sampleLine}</span>
                   <span class="text-emerald-600 dark:text-emerald-400">偏空 ${st.bearPct}%</span>
                 </div>
                 <div class="w-full h-2 rounded-full bg-emerald-500/80 overflow-hidden flex">
                   <div class="h-full bg-red-500 transition-all" style="width:${Math.max(0, Math.min(100, st.bullPct))}%"></div>
                 </div>
-                ${Array.isArray(st.hotTopics) && st.hotTopics.length ? `<div class="mt-1.5 flex flex-wrap gap-1">${st.hotTopics.slice(0, 5).map(t => `<span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-[10px] font-semibold text-slate-700 dark:text-slate-200">#${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+                ${topicChips ? `<div class="mt-2 flex flex-wrap items-center gap-1.5"><span class="text-[10px] font-semibold text-slate-400">熱議關鍵字</span>${topicChips}</div>` : ""}
               </div>`
-            : `<div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-900/60 rounded-lg px-2.5 py-1.5">PTT 股版聲量多空比：連線後端 API 後將於 06/15/18/22 點或點「全部更新」自動分析</div>`;
+            : `<div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-900/60 rounded-lg px-2.5 py-1.5">PTT 股版聲量多空比：連線後端 API 或載入每日快照後自動分析</div>`;
+
           const stList = Array.isArray(st.stocktwits) ? st.stocktwits : [];
           const rdList = Array.isArray(st.redditTop) ? st.redditTop : [];
           const usRetailHtml = (stList.length || rdList.length)
             ? `<div class="mt-2.5 pt-2.5 border-t border-indigo-200/60 dark:border-indigo-900/40 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs tabular-nums">
-                ${stList.length ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500 font-semibold">Stocktwits 散戶多空</span>${stList.map((s) => `<span class="px-1.5 py-0.5 rounded font-bold ${s.bullPct >= 55 ? "bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300" : s.bullPct <= 45 ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300" : "bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300"}">${escapeHtml(s.sym)} 偏多 ${s.bullPct}%</span>`).join("")}</div>` : ""}
+                ${stList.length ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500 font-semibold">Stocktwits 散戶</span>${stList.map((s) => `<span class="px-1.5 py-0.5 rounded font-bold ${s.bullPct >= 55 ? "bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300" : s.bullPct <= 45 ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300" : "bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300"}">${escapeHtml(s.sym)} 偏多 ${s.bullPct}%</span>`).join("")}</div>` : ""}
                 ${rdList.length ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500 font-semibold">Reddit 熱議</span>${rdList.slice(0, 5).map((r) => `<span class="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200">#${r.rank} ${escapeHtml(r.ticker)}<span class="text-slate-400 font-normal ml-0.5">(${r.mentions})</span></span>`).join("")}</div>` : ""}
               </div>`
             : "";
+
+          const retailMetaFoot = [fmtShortDate(st.retailDate), st.retailSource || ""].filter(Boolean).join(" ");
+          const pcMetaFoot = [fmtShortDate(st.pcDate), st.pcSource || ""].filter(Boolean).join(" ");
+
           return `
         <div class="sm:col-span-2 rounded-xl border border-indigo-200/70 dark:border-indigo-900/50 bg-indigo-50/30 dark:bg-indigo-950/15 p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
             <span class="inline-flex items-center gap-1.5"><i data-lucide="flame" class="w-3.5 h-3.5 text-orange-500"></i> 網路聲量 ＆ 市場多空情緒指標</span>
             <span class="text-[10px] text-slate-400 tabular-nums">${escapeHtml(st.updatedAt || "06/15/18/22 點同步")}</span>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 mt-2 items-center">
-            <div class="md:col-span-5">${buzzBar}</div>
-            <div class="md:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center tabular-nums">
-              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-2">
-                <div class="text-xs text-slate-500">小台散戶多空比</div>
-                <div class="text-base font-extrabold ${retailCls}">${typeof st.retailRatio === "number" ? (st.retailRatio > 0 ? "+" : "") + st.retailRatio.toFixed(2) + "%" : "--"}</div>
+          ${compHtml}
+          ${alertsHtml}
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2.5 tabular-nums">
+            <div class="rounded-lg bg-white/85 dark:bg-slate-900/75 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2">
+              <div class="flex items-center justify-between gap-1 text-[11px] text-slate-500">
+                <span>小台散戶多空比</span>
+                <span class="px-1 py-0.2 rounded bg-amber-100/80 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 text-[9px] font-bold" title="散戶期貨為反指標：負值偏多看軋空，正值過高防回檔">反指標</span>
               </div>
-              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-2">
-                <div class="text-xs text-slate-500">微台散戶多空比</div>
-                <div class="text-base font-extrabold ${microCls}">${typeof st.microRetailRatio === "number" ? (st.microRetailRatio > 0 ? "+" : "") + st.microRetailRatio.toFixed(2) + "%" : "--"}</div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span class="text-base font-extrabold ${mtxM.cls}">${typeof st.retailRatio === "number" ? (st.retailRatio > 0 ? "+" : "") + st.retailRatio.toFixed(2) + "%" : "--"}</span>
+                ${fmtDelta(st.retailChange, "%", 1)}
               </div>
-              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-2">
-                <div class="text-xs text-slate-500">選擇權 P/C Ratio</div>
-                <div class="text-base font-extrabold ${pcCls}">${typeof st.pcRatio === "number" ? st.pcRatio.toFixed(2) + "%" : "--"}</div>
+              <div class="flex items-center justify-between gap-1 text-[10px] mt-0.5">
+                <span class="font-semibold ${mtxM.tagCls}">${mtxM.tag}</span>
+                ${retailMetaFoot ? `<span class="text-slate-400 truncate">${escapeHtml(retailMetaFoot)}</span>` : ""}
               </div>
-              <div class="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-2 py-2">
-                <div class="text-xs text-slate-500">CNN 恐懼貪婪</div>
-                <div class="text-base font-extrabold ${cnnCls}">${typeof st.cnnScore === "number" ? Math.round(st.cnnScore) + " " + escapeHtml(st.cnnLabel || "") : "--"}</div>
+            </div>
+            <div class="rounded-lg bg-white/85 dark:bg-slate-900/75 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2">
+              <div class="flex items-center justify-between gap-1 text-[11px] text-slate-500">
+                <span>微台散戶多空比</span>
+                <span class="px-1 py-0.2 rounded bg-amber-100/80 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 text-[9px] font-bold">反指標</span>
+              </div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span class="text-base font-extrabold ${tmfM.cls}">${typeof st.microRetailRatio === "number" ? (st.microRetailRatio > 0 ? "+" : "") + st.microRetailRatio.toFixed(2) + "%" : "--"}</span>
+                ${fmtDelta(st.microRetailChange, "%", 1)}
+              </div>
+              <div class="text-[10px] font-semibold mt-0.5 ${tmfM.tagCls}">${tmfM.tag}</div>
+            </div>
+            <div class="rounded-lg bg-white/85 dark:bg-slate-900/75 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2">
+              <div class="flex items-center justify-between gap-1 text-[11px] text-slate-500">
+                <span>選擇權 P/C Ratio</span>
+                ${pcMetaFoot ? `<span class="text-[9px] text-slate-400 truncate">${escapeHtml(fmtShortDate(st.pcDate))}</span>` : ""}
+              </div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span class="text-base font-extrabold ${pcM.cls}">${typeof st.pcRatio === "number" ? st.pcRatio.toFixed(2) + "%" : "--"}</span>
+                ${fmtDelta(st.pcRatioChange, "%", 1)}
+              </div>
+              <div class="text-[10px] font-semibold mt-0.5 ${pcM.cls}">${pcM.tag}</div>
+            </div>
+            <div class="rounded-lg bg-white/85 dark:bg-slate-900/75 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2">
+              <div class="flex items-center justify-between gap-1 text-[11px] text-slate-500">
+                <span>台股市場廣度</span>
+                ${br && br.date ? `<span class="text-[9px] text-slate-400">${escapeHtml(fmtShortDate(br.date))}</span>` : ""}
+              </div>
+              ${br ? `
+                <div class="flex items-baseline gap-1.5 mt-0.5">
+                  <span class="text-base font-extrabold ${brCls}">漲 ${br.adrPct.toFixed(0)}%</span>
+                  <span class="text-[10px] text-slate-500">${br.up}漲 / ${br.down}跌</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-emerald-500/75 overflow-hidden flex my-1"><div class="h-full bg-red-500" style="width:${Math.max(0, Math.min(100, br.adrPct))}%"></div></div>
+                <div class="flex items-center justify-between text-[10px]">
+                  <span class="font-semibold ${brCls}">${brTag}</span>
+                  <span class="text-slate-400">漲停${br.limitUp}・跌停${br.limitDown}</span>
+                </div>
+              ` : `<div class="text-base font-extrabold text-slate-400 mt-0.5">--</div><div class="text-[10px] text-slate-400 mt-0.5">${brTag}</div>`}
+            </div>
+            <div class="rounded-lg bg-white/85 dark:bg-slate-900/75 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2">
+              <div class="text-[11px] text-slate-500">CNN 恐懼貪婪</div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span class="text-base font-extrabold ${cnnCls}">${typeof st.cnnScore === "number" ? Math.round(st.cnnScore) + " " + escapeHtml(st.cnnLabel || "") : "--"}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-2 text-[10px] text-slate-400 mt-0.5">
+                ${typeof st.cnnDelta1d === "number" ? `<span>昨 ${fmtDelta(st.cnnDelta1d, "", 0) || "0"}</span>` : ""}
+                ${typeof st.cnnDelta1w === "number" ? `<span>週 ${fmtDelta(st.cnnDelta1w, "", 0) || "0"}</span>` : ""}
+                ${typeof st.cnnDelta1d !== "number" && cnnHint ? `<span>${cnnHint}</span>` : ""}
+              </div>
+            </div>
+            <div class="rounded-lg bg-white/85 dark:bg-slate-900/75 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2">
+              <div class="flex items-center justify-between gap-1 text-[11px] text-slate-500">
+                <span>Crypto 風險情緒</span>
+                <span class="text-[9px] text-slate-400">24H</span>
+              </div>
+              <div class="text-base font-extrabold mt-0.5 ${cryptoCls}">${typeof st.cryptoScore === "number" ? Math.round(st.cryptoScore) + " " + escapeHtml(st.cryptoLabel || "") : "--"}</div>
+              <div class="flex items-center gap-x-2 text-[10px] text-slate-400 mt-0.5">
+                ${typeof st.cryptoDelta1d === "number" ? `<span>日 ${fmtDelta(st.cryptoDelta1d, "", 0) || "0"}</span>` : ""}
+                ${typeof st.cryptoDelta7d === "number" ? `<span>週 ${fmtDelta(st.cryptoDelta7d, "", 0) || "0"}</span>` : ""}
+                ${typeof st.cryptoScore !== "number" ? `<span>全球投機風向</span>` : ""}
               </div>
             </div>
           </div>
+          ${buzzBar}
           ${usRetailHtml}
         </div>`;
         })()}
@@ -2781,37 +3042,104 @@
         const active = btn.getAttribute("data-chart-metric") === activeChartMetric;
         btn.className = `chart-tab-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${active ? "bg-indigo-600 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}`;
       });
-      const dates = Object.keys(archive).sort((a, b) => a.localeCompare(b)).slice(-10);
-      const vals = dates.map((d) => {
-        const ch = archive[d].chips;
-        if (activeChartMetric === "instTotal") {
-          const hasI = typeof ch.instForeign === "number" || typeof ch.instTrust === "number" || typeof ch.instDealer === "number";
-          if (!hasI) return null;
-          return Number(((ch.instForeign || 0) + (ch.instTrust || 0) + (ch.instDealer || 0)).toFixed(2));
-        }
-        return Number(ch[activeChartMetric] || 0);
-      });
+      const sentimentMetrics = {
+        sentimentComposite: { label: "綜合情緒分數", unit: " 分", refVal: 50, snapKey: "compositeScore", min: 0, max: 100 },
+        retailRatio: { label: "小台散戶多空比(反指標)", unit: "%", refVal: 0, snapKey: "retailRatio" },
+        pcRatio: { label: "選擇權 P/C Ratio", unit: "%", refVal: 100, snapKey: "pcRatio" },
+        cnnScore: { label: "CNN 恐懼貪婪", unit: " 分", refVal: 50, snapKey: "cnnScore", min: 0, max: 100 }
+      };
+      const sCfg = sentimentMetrics[activeChartMetric] || null;
+      let dates = [], vals = [];
+
+      if (sCfg) {
+        const byDate = new Map();
+        const snapHist = (_sentimentDailyData && Array.isArray(_sentimentDailyData.history)) ? _sentimentDailyData.history : [];
+        snapHist.forEach((row) => {
+          if (!row || !row.date) return;
+          const v = row[sCfg.snapKey];
+          if (typeof v === "number" && !isNaN(v)) byDate.set(row.date, v);
+        });
+        Object.keys(archive).sort((a, b) => a.localeCompare(b)).forEach((d) => {
+          const rec = archive[d];
+          const st = rec && rec.sentiment;
+          if (!st) return;
+          let v = null;
+          if (activeChartMetric === "sentimentComposite") {
+            const comp = (st.composite && typeof st.composite.score === "number") ? st.composite : computeClientCompositeSentiment(st, rec.chips);
+            if (comp && typeof comp.score === "number") v = comp.score;
+          } else if (typeof st[activeChartMetric] === "number" && !isNaN(st[activeChartMetric])) {
+            v = st[activeChartMetric];
+          }
+          if (v !== null) byDate.set(d, v);
+        });
+        dates = [...byDate.keys()].sort((a, b) => a.localeCompare(b)).slice(-30);
+        vals = dates.map((d) => byDate.get(d));
+      } else {
+        dates = Object.keys(archive).sort((a, b) => a.localeCompare(b)).slice(-10);
+        vals = dates.map((d) => {
+          const ch = archive[d].chips;
+          if (activeChartMetric === "instTotal") {
+            const hasI = typeof ch.instForeign === "number" || typeof ch.instTrust === "number" || typeof ch.instDealer === "number";
+            if (!hasI) return null;
+            return Number(((ch.instForeign || 0) + (ch.instTrust || 0) + (ch.instDealer || 0)).toFixed(2));
+          }
+          return Number(ch[activeChartMetric] || 0);
+        });
+      }
+
       const ctx = document.getElementById("trend-chart").getContext("2d");
       if (trendChartInstance) trendChartInstance.destroy();
       const gridColor = isDarkMode ? "rgba(148,163,184,0.15)" : "rgba(148,163,184,0.25)";
       const tickColor = isDarkMode ? "#94a3b8" : "#64748b";
+      const isBar = activeChartMetric === "instTotal" || activeChartMetric === "retailRatio";
+      const datasets = [{
+        label: sCfg ? sCfg.label : activeChartMetric,
+        data: vals,
+        borderColor: activeChartMetric === "retailRatio" ? "#f59e0b" : "#4f46e5",
+        backgroundColor: activeChartMetric === "instTotal"
+          ? vals.map((v) => v == null ? "transparent" : (v >= 0 ? "rgba(220,38,38,0.75)" : "rgba(5,150,105,0.75)"))
+          : activeChartMetric === "retailRatio"
+            ? vals.map((v) => v == null ? "transparent" : (v <= 0 ? "rgba(220,38,38,0.72)" : "rgba(5,150,105,0.72)"))
+            : "rgba(79,70,229,0.15)",
+        fill: !isBar,
+        tension: 0.3,
+        borderRadius: 6,
+        pointRadius: sCfg ? 3.5 : 3
+      }];
+      if (sCfg && typeof sCfg.refVal === "number" && dates.length > 0) {
+        datasets.push({
+          label: `基準線 (${sCfg.refVal}${sCfg.unit})`,
+          data: dates.map(() => sCfg.refVal),
+          type: "line",
+          borderColor: isDarkMode ? "rgba(148,163,184,0.5)" : "rgba(100,116,139,0.45)",
+          borderDash: [5, 5],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        });
+      }
       trendChartInstance = new Chart(ctx, {
-        type: activeChartMetric === "instTotal" ? "bar" : "line",
-        data: {
-          labels: dates.map((d) => d.slice(5)),
-          datasets: [{
-            data: vals,
-            borderColor: "#4f46e5",
-            backgroundColor: activeChartMetric === "instTotal" ? vals.map((v) => v == null ? "transparent" : (v >= 0 ? "rgba(220,38,38,0.75)" : "rgba(5,150,105,0.75)")) : "rgba(79,70,229,0.15)",
-            fill: activeChartMetric !== "instTotal",
-            tension: 0.3,
-            borderRadius: 6
-          }]
-        },
+        type: isBar ? "bar" : "line",
+        data: { labels: dates.map((d) => d.slice(5)), datasets },
         options: {
           responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { x: { ticks: { color: tickColor }, grid: { display: false } }, y: { ticks: { color: tickColor }, grid: { color: gridColor } } }
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (c2) => `${c2.dataset.label}: ${c2.parsed.y}${sCfg ? sCfg.unit : ""}`
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: tickColor }, grid: { display: false } },
+            y: {
+              ticks: { color: tickColor },
+              grid: { color: gridColor },
+              suggestedMin: sCfg && typeof sCfg.min === "number" ? sCfg.min : undefined,
+              suggestedMax: sCfg && typeof sCfg.max === "number" ? sCfg.max : undefined
+            }
+          }
         }
       });
     }
@@ -3940,17 +4268,45 @@
             const ps = payload.sentiment;
             if (typeof ps.bullPct === "number") curS.bullPct = ps.bullPct;
             if (typeof ps.bearPct === "number") curS.bearPct = ps.bearPct;
+            if (typeof ps.rawBullPct === "number") curS.rawBullPct = ps.rawBullPct;
             if (typeof ps.sampleCount === "number" && ps.sampleCount > 0) curS.sampleCount = ps.sampleCount;
+            if (typeof ps.matchedCount === "number") curS.matchedCount = ps.matchedCount;
+            if (typeof ps.bullPosts === "number") curS.bullPosts = ps.bullPosts;
+            if (typeof ps.bearPosts === "number") curS.bearPosts = ps.bearPosts;
+            if (typeof ps.neutralCount === "number") curS.neutralCount = ps.neutralCount;
+            if (ps.sourceLabel) curS.sourceLabel = ps.sourceLabel;
             if (Array.isArray(ps.hotTopics) && ps.hotTopics.length) curS.hotTopics = ps.hotTopics;
+            if (Array.isArray(ps.hotTopicStats) && ps.hotTopicStats.length) curS.hotTopicStats = ps.hotTopicStats;
             if (typeof ps.retailRatio === "number" && !isNaN(ps.retailRatio)) curS.retailRatio = ps.retailRatio;
+            if (typeof ps.retailChange === "number" && !isNaN(ps.retailChange)) curS.retailChange = ps.retailChange;
+            if (ps.retailDate) curS.retailDate = ps.retailDate;
+            if (ps.retailSource) curS.retailSource = ps.retailSource;
             if (typeof ps.microRetailRatio === "number" && !isNaN(ps.microRetailRatio)) curS.microRetailRatio = ps.microRetailRatio;
+            if (typeof ps.microRetailChange === "number" && !isNaN(ps.microRetailChange)) curS.microRetailChange = ps.microRetailChange;
             if (typeof ps.pcRatio === "number" && !isNaN(ps.pcRatio)) curS.pcRatio = ps.pcRatio;
+            if (typeof ps.pcRatioChange === "number" && !isNaN(ps.pcRatioChange)) curS.pcRatioChange = ps.pcRatioChange;
+            if (ps.pcDate) curS.pcDate = ps.pcDate;
+            if (ps.pcSource) curS.pcSource = ps.pcSource;
+            if (ps.breadth && typeof ps.breadth.adrPct === "number") curS.breadth = ps.breadth;
             if (Array.isArray(ps.stocktwits) && ps.stocktwits.length) curS.stocktwits = ps.stocktwits;
             if (Array.isArray(ps.redditTop) && ps.redditTop.length) curS.redditTop = ps.redditTop;
             if (typeof ps.cnnScore === "number" && !isNaN(ps.cnnScore)) {
               curS.cnnScore = ps.cnnScore;
               if (ps.cnnLabel) curS.cnnLabel = ps.cnnLabel;
+              if (typeof ps.cnnPrevClose === "number") curS.cnnPrevClose = ps.cnnPrevClose;
+              if (typeof ps.cnnPrev1w === "number") curS.cnnPrev1w = ps.cnnPrev1w;
+              if (typeof ps.cnnPrev1m === "number") curS.cnnPrev1m = ps.cnnPrev1m;
+              if (typeof ps.cnnDelta1d === "number") curS.cnnDelta1d = ps.cnnDelta1d;
+              if (typeof ps.cnnDelta1w === "number") curS.cnnDelta1w = ps.cnnDelta1w;
             }
+            if (typeof ps.cryptoScore === "number" && !isNaN(ps.cryptoScore)) {
+              curS.cryptoScore = ps.cryptoScore;
+              if (ps.cryptoLabel) curS.cryptoLabel = ps.cryptoLabel;
+              if (typeof ps.cryptoDelta1d === "number") curS.cryptoDelta1d = ps.cryptoDelta1d;
+              if (typeof ps.cryptoDelta7d === "number") curS.cryptoDelta7d = ps.cryptoDelta7d;
+            }
+            if (ps.composite && typeof ps.composite.score === "number") curS.composite = ps.composite;
+            else curS.composite = computeClientCompositeSentiment(curS, dayRec.chips);
             curS.updatedAt = `同步 ${timeStamp}`;
             dayRec.sentiment = curS;
           }
@@ -4537,6 +4893,18 @@
       const b = e.target.closest("[data-chart-metric]");
       if (b) { activeChartMetric = b.getAttribute("data-chart-metric"); renderTrendChart(); }
     });
+    document.getElementById("chips-cards-grid").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-sent-topic]");
+      if (!chip) return;
+      const tag = chip.getAttribute("data-sent-topic") || "";
+      if (!tag) return;
+      searchKeyword = tag;
+      const inp = document.getElementById("news-search-input");
+      if (inp) inp.value = tag;
+      renderNews();
+      if (typeof window.__jumpToSection === "function") window.__jumpToSection("sec-news");
+      showToast(`已篩選「#${tag}」相關快訊`);
+    });
 
     document.getElementById("toggle-cal-form-btn").addEventListener("click", () => document.getElementById("cal-form").classList.toggle("hidden"));
     document.getElementById("cal-filter-all-btn")?.addEventListener("click", () => { calOnlyMajor = false; renderCalendar(); refreshIcons(document.getElementById("calendar-list")); });
@@ -4811,6 +5179,7 @@
     setInterval(updateClock, 1000);
     applyTheme(window.__appHub ? window.__appHub.isDark() : false, true);
     renderAll();
+    loadSentimentDailySnapshot();
 
     if (gasBridgeUrl.trim()) {
       setAutoRefresh(true, true);

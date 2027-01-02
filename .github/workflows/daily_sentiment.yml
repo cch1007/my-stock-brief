@@ -1,0 +1,48 @@
+name: Daily Taiwan Market Sentiment & Social Buzz Snapshot
+
+on:
+  schedule:
+    # Mon-Fri 15:55 TW (07:55 UTC) after TWSE/TAIFEX close settlement
+    - cron: "55 7 * * 1-5"
+    # Mon-Fri 21:30 TW (13:30 UTC) US market open & evening social buzz update
+    - cron: "30 13 * * 1-5"
+    # Sat 09:45 TW (01:45 UTC) weekend CNN/Crypto/PTT snapshot
+    - cron: "45 1 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sentiment-daily:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run full 16-check regression test suite (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        run: node regression_test.mjs
+
+      - name: Fetch daily market sentiment & social buzz snapshot
+        run: node scripts/fetch_sentiment_daily.mjs
+
+      - name: Commit and push updated sentiment snapshot
+        env:
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+        run: |
+          if git diff --quiet data/sentiment_daily.json 2>/dev/null && [ -z "$(git status --porcelain data/sentiment_daily.json)" ]; then
+            echo "No sentiment snapshot changes"
+            exit 0
+          fi
+          git add data/sentiment_daily.json
+          git commit -m "chore(sentiment): update market sentiment & social buzz snapshot ($(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M'))"
+          git push

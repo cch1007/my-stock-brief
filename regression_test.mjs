@@ -101,6 +101,7 @@ await runTest("1. 部署檔案同步、wrangler 入口與全語法檢查", async
   execFileSync("node", ["--check", tmpWorker]);
   execFileSync("node", ["--check", SW_FILE]);
   execFileSync("node", ["--check", path.join(BASE_DIR, "scripts", "scan_all_breakout.mjs")]);
+  execFileSync("node", ["--check", path.join(BASE_DIR, "scripts", "fetch_sentiment_daily.mjs")]);
 
   const scripts = [...indexSrc.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
   scripts.forEach((m, idx) => {
@@ -322,6 +323,67 @@ globalThis.fetch = async (url, opts) => {
     if (sym === "AAPL") {
       return new Response(JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: 102.1, chartPreviousClose: 100, regularMarketTime: Math.floor(fakeNow / 1000) } }] } }), { status: 200 });
     }
+  }
+  if (u.includes("openapi.taifex.com.tw/v1/PutCallRatio")) {
+    return new Response(JSON.stringify([
+      { Date: "20261216", PutCallRatio: "96.40" },
+      { Date: "20261217", PutCallRatio: "88.50" }
+    ]), { status: 200 });
+  }
+  if (u.includes("openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate")) {
+    return new Response(JSON.stringify([
+      { Date: "20261217", ContractCode: "小型臺指", Item: "外資", OpenInterestLongLot: "10000", OpenInterestShortLot: "18000", OpenInterestNetLot: "-8000" },
+      { Date: "20261217", ContractCode: "微型臺指", Item: "外資", OpenInterestLongLot: "5000", OpenInterestShortLot: "11000", OpenInterestNetLot: "-6000" }
+    ]), { status: 200 });
+  }
+  if (u.includes("openapi.taifex.com.tw/v1/DailyMarketReportFut")) {
+    return new Response(JSON.stringify([
+      { Contract: "MTX", ContractMonth: "202701", TradingSession: "一般", OpenInterest: "50000" },
+      { Contract: "TMF", ContractMonth: "202701", TradingSession: "一般", OpenInterest: "40000" }
+    ]), { status: 200 });
+  }
+  if (u.includes("openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL")) {
+    const arr = [];
+    for (let i = 0; i < 260; i++) {
+      const code = String(1101 + i);
+      const isUp = i < 80;
+      const diff = i === 0 ? "10.00" : (i === 259 ? "-10.00" : (isUp ? "1.50" : "-1.50"));
+      arr.push({ Date: "1151217", Code: code, ClosingPrice: "100.00", Change: diff });
+    }
+    return new Response(JSON.stringify(arr), { status: 200 });
+  }
+  if (u.includes("www.ptt.cc/bbs/Stock/index.html")) {
+    return new Response([
+      '<div class="r-ent"><div class="nrec"><span class="hl f1">爆</span></div><div class="title"><a href="/a">[心得] 不要抄底2330！反彈逃命啦</a></div></div>',
+      '<div class="r-ent"><div class="nrec"><span class="hl f2">20</span></div><div class="title"><a href="/b">[新聞] 台積電與NVDA強勢噴出創高</a></div></div>',
+      '<div class="r-ent"><div class="nrec"><span class="hl f3">XX</span></div><div class="title"><a href="/c">[標的] 輝達大漲利多歐印</a></div></div>',
+      '<div class="r-ent"><div class="nrec"><span class="hl f2">15</span></div><div class="title"><a href="/d">[請益] 00981A 明天怎麼看？</a></div></div>',
+      '<div class="r-ent"><div class="nrec"><span class="hl f2">10</span></div><div class="title"><a href="/e">[心得] 跌停打開空單回補不崩了</a></div></div>'
+    ].join("\n"), { status: 200 });
+  }
+  if (u.includes("news.google.com/rss/search") && u.includes("Threads")) {
+    return new Response(
+      '<rss><channel><item><title>Threads熱議！Dcard網友喊2330台積電與記憶體拉尾翻紅 - 財經網</title></item></channel></rss>',
+      { status: 200 }
+    );
+  }
+  if (u.includes("production.dataviz.cnn.io/index/fearandgreed/graphdata")) {
+    return new Response(JSON.stringify({
+      fear_and_greed: { score: 42.4, rating: "fear", previous_close: 38.0, previous_1_week: 50.0, previous_1_month: 61.0 }
+    }), { status: 200 });
+  }
+  if (u.includes("api.alternative.me/fng/")) {
+    return new Response(JSON.stringify({
+      data: [
+        { value: "58", value_classification: "Greed" },
+        { value: "52", value_classification: "Neutral" },
+        { value: "50", value_classification: "Neutral" },
+        { value: "48", value_classification: "Neutral" },
+        { value: "47", value_classification: "Neutral" },
+        { value: "46", value_classification: "Neutral" },
+        { value: "45", value_classification: "Fear" }
+      ]
+    }), { status: 200 });
   }
   return new Response(JSON.stringify({}), { status: 200 });
 };
@@ -837,6 +899,58 @@ await runTest("15. 起漲點推薦雷達 v4.98（Stage 2＋60日新高＋月營�
   assert.ok(s2609.score < 50 && s2330.score - s2609.score >= 45, `基本面衰退＋空頭反彈分數應遠低於真起漲股（2330=${s2330.score}, 2609=${s2609.score}）`);
 });
 
+// =========================================================================
+// CHECK 16: 網路聲量 ＆ 市場多空情緒引擎 v5.01（否定反轉＋噓爆＋貝氏平滑＋淨化話題＋官方PC＋廣度＋綜合溫度計）
+// =========================================================================
+await runTest("16. 網路聲量＆市場多空情緒引擎 v5.01（否定反轉／貝氏平滑／官方P/C／市場廣度／綜合溫度計／背離警戒）", async () => {
+  const r = await workerMod.fetch(new Request("https://example.com/?mode=full&nocache=1"), envBase, ctxBase);
+  const j = await r.json();
+  const st = j.sentiment;
+  assert.ok(st && typeof st === "object", "應回傳 sentiment 物件");
+
+  // 1) PTT＋社群：過濾 #THREADS/#DCARD、歸併 2330->台積電 / NVDA->輝達、抓取 00981A 與記憶體、貝氏平滑無極端 0%/100%
+  assert.ok(!st.hotTopics.includes("THREADS") && !st.hotTopics.includes("DCARD"), "熱門話題不得包含 THREADS/DCARD 雜詞");
+  assert.ok(st.hotTopics.includes("台積電"), "2330 與台積電應歸併為台積電");
+  assert.ok(st.hotTopics.includes("輝達"), "NVDA 與輝達應歸併為輝達");
+  assert.ok(st.hotTopics.includes("00981A") || st.hotTopics.includes("記憶體"), "應能動態捕捉 00981A 或記憶體等新主題");
+  assert.equal(st.sampleCount, 6, "應統計 5 篇 PTT + 1 篇社群 RSS = 6 篇");
+  assert.ok(st.matchedCount >= 4 && st.neutralCount >= 1, `應正確拆出命中(${st.matchedCount})與中性(${st.neutralCount})篇數`);
+  assert.ok(st.bullPct > 10 && st.bullPct < 90, `貝氏平滑＋否定反轉＋噓爆後不應落入極端 0/100（實際=${st.bullPct}%）`);
+
+  // 2) 期交所官方 OpenAPI P/C Ratio（含日增減與日期）
+  assert.equal(st.pcRatio, 88.5);
+  assert.equal(st.pcRatioChange, -7.9);
+  assert.equal(st.pcDate, "2026-12-17");
+  assert.equal(st.pcSource, "期交所OpenAPI");
+
+  // 3) 小台/微台散戶多空比（含日期與來源）
+  assert.equal(st.retailRatio, 16);
+  assert.equal(st.microRetailRatio, 15);
+  assert.equal(st.retailSource, "期交所OpenAPI");
+
+  // 4) 台股市場廣度（0 額外請求）
+  assert.ok(st.breadth && st.breadth.up === 80 && st.breadth.down === 180, "市場廣度應正確統計 80 漲 / 180 跌");
+  assert.equal(st.breadth.limitUp, 1);
+  assert.equal(st.breadth.limitDown, 1);
+
+  // 5) CNN 歷史變化＋Crypto 24H
+  assert.equal(st.cnnScore, 42);
+  assert.equal(st.cnnPrevClose, 38);
+  assert.equal(st.cnnDelta1d, 4.4);
+  assert.equal(st.cnnDelta1w, -7.6);
+  assert.equal(st.cryptoScore, 58);
+  assert.equal(st.cryptoDelta1d, 6);
+  assert.equal(st.cryptoDelta7d, 13);
+
+  // 6) 綜合情緒溫度計＋高檔誘多背離警戒（散戶 +15.5% 追多但 P/C 88.5% 且廣度 30.8% 偏弱）
+  assert.ok(st.composite && typeof st.composite.score === "number" && st.composite.factors.length >= 5, "應產出 5+ 因子綜合情緒溫度計");
+  assert.ok(st.composite.alerts.some((a) => a.type === "overheat_divergence"), "散戶大追多但 P/C 與廣度偏弱時應觸發高檔誘多背離警戒");
+
+  // 7) 前端應含反指標徽章、綜合溫度計、4 顆情緒歷史圖頁籤與每日快照載入器
+  assert.ok(indexSrc.includes("反指標") && indexSrc.includes("台股綜合情緒溫度計") && indexSrc.includes("loadSentimentDailySnapshot"), "index.html 須包含新版情緒 UI 與快照載入器");
+  assert.ok(indexSrc.includes('data-chart-metric="sentimentComposite"') && indexSrc.includes('data-chart-metric="pcRatio"'), "趨勢圖須新增情緒歷史頁籤");
+});
+
 Date.now = origNow;
 globalThis.fetch = origFetch;
-console.log(`\n🎉 回歸測試全數通過（${passed}/15 項）！可安心打包部署。`);
+console.log(`\n🎉 回歸測試全數通過（${passed}/16 項）！可安心打包部署。`);

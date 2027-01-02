@@ -3619,14 +3619,14 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
         }
       } catch (_) {}
 
-      // (D) 選擇權 P/C Ratio（優先期交所官方 OpenAPI PutCallRatio，失敗才回退 HTML）
+      // (D) 選擇權 P/C Ratio（優先期交所 OpenAPI -> FinMind TXO 每日未平倉精算 -> 期交所 HTML）
       try {
         const pcArr = JSON.parse((fMap.taifexPcOa && fMap.taifexPcOa.ok && fMap.taifexPcOa.text) || "[]");
         if (Array.isArray(pcArr) && pcArr.length) {
           const parsedPc = pcArr.map((r) => {
-            const rawD = String(r.Date || r["日期"] || "").trim();
+            const rawD = String(r.Date || r.trade_date || r["日期"] || "").trim();
             const ymd = _toYmdNum(rawD);
-            const val = _num(r.PutCallRatio ?? r["買賣權未平倉量比率%"] ?? r.PutCallOIRatio);
+            const val = _num(r.PutCallRatio ?? r.PutCallOIRatio ?? r.put_call_oi_ratio ?? r["買賣權未平倉量比率%"]);
             return { ymd, rawD, val };
           }).filter((x) => x.ymd > 0 && !isNaN(x.val) && x.val > 0 && x.val < 500)
             .sort((a, b) => b.ymd - a.ymd);
@@ -3637,6 +3637,37 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
             sentiment.pcSource = "期交所OpenAPI";
             if (parsedPc.length >= 2) {
               sentiment.pcRatioChange = +(parsedPc[0].val - parsedPc[1].val).toFixed(2);
+            }
+          }
+        }
+        if (typeof sentiment.pcRatio !== "number" && usedSubreqs < 47) {
+          const txoStart = _fmtYmdUtc(new Date(Date.now() + 8 * 3600000 - 10 * 86400000));
+          const fmOptRes = await _fetchSafe("https://api.finmindtrade.com/api/v4/data?dataset=TaiwanOptionDaily&data_id=TXO&start_date=" + txoStart, { headers: BASE_HEADERS }, 6000);
+          usedSubreqs++;
+          const txoArr = (fmOptRes && fmOptRes.ok && fmOptRes.text) ? (JSON.parse(fmOptRes.text).data || []) : [];
+          const byDate = {};
+          txoArr.forEach((r) => {
+            const sess = String(r.trading_session || "");
+            if (sess && sess !== "position") return;
+            const d = String(r.date || "").slice(0, 10);
+            const cp = String(r.call_put || "").toLowerCase();
+            const oi = _num(r.open_interest);
+            if (!d || isNaN(oi) || oi <= 0) return;
+            if (!byDate[d]) byDate[d] = { put: 0, call: 0 };
+            if (cp === "put") byDate[d].put += oi;
+            else if (cp === "call") byDate[d].call += oi;
+          });
+          const ds = Object.keys(byDate).filter((d) => byDate[d].put > 0 && byDate[d].call > 0).sort().reverse();
+          if (ds.length) {
+            const r0 = +((byDate[ds[0]].put / byDate[ds[0]].call) * 100).toFixed(2);
+            if (r0 > 10 && r0 < 500) {
+              sentiment.pcRatio = r0;
+              sentiment.pcDate = ds[0];
+              sentiment.pcSource = "FinMind TXO精算";
+              if (ds.length >= 2) {
+                const r1 = (byDate[ds[1]].put / byDate[ds[1]].call) * 100;
+                if (r1 > 10 && r1 < 500) sentiment.pcRatioChange = +(r0 - r1).toFixed(2);
+              }
             }
           }
         }
@@ -3685,6 +3716,18 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
           const nrecM = blk.match(/<div class="nrec">[^<]*<span[^>]*>([^<]+)<\/span>/);
           pttItems.push({ title, nrec: nrecM ? nrecM[1].trim() : "" });
         });
+        if (!pttItems.length && usedSubreqs < 47) {
+          const atomRes = await _fetchSafe("https://www.ptt.cc/atom/stock.xml", { headers: { "User-Agent": "Mozilla/5.0" } }, 4000);
+          usedSubreqs++;
+          if (atomRes.ok && atomRes.text) {
+            atomRes.text.split("<entry>").slice(1, 35).forEach((ent) => {
+              const tm = ent.match(/<title[^>]*>([\s\S]*?)<\/title>/);
+              if (!tm) return;
+              const title = tm[1].replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").trim();
+              if (title && !/^\[公告\]/.test(title)) pttItems.push({ title, nrec: "" });
+            });
+          }
+        }
         const socialItems = [];
         try {
           const socXml = (fMap.socialRss && fMap.socialRss.text) || "";

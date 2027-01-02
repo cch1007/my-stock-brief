@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "updatedAt": "2027-01-02 12:43",
+  "date": "2027-01-02",
+  "latest": {
+    "retailRatio": 27.79,
+    "retailSource": "FinMind",
+    "retailDate": "2026-12-31",
+    "retailChange": -2.3,
+    "microRetailRatio": 24.71,
+    "microRetailChange": 2.27,
+    "breadth": {
+      "up": 556,
+      "down": 413,
+      "flat": 97,
+      "limitUp": 26,
+      "limitDown": 1,
+      "total": 1066,
+      "adrPct": 57.4,
+      "upDownRatio": 1.35,
+      "date": "2026-12-31",
+      "source": "TWSE MI_INDEX"
+    },
+    "bullPct": 54,
+    "bearPct": 46,
+    "rawBullPct": 57,
+    "sampleCount": 19,
+    "matchedCount": 7,
+    "bullPosts": 4,
+    "bearPosts": 3,
+    "neutralCount": 12,
+    "hotTopics": [
+      "台指期",
+      "記憶體",
+      "00878",
+      "AI"
+    ],
+    "hotTopicStats": [
+      {
+        "tag": "台指期",
+        "count": 3
+      },
+      {
+        "tag": "記憶體",
+        "count": 3
+      },
+      {
+        "tag": "00878",
+        "count": 1
+      },
+      {
+        "tag": "AI",
+        "count": 1
+      }
+    ],
+    "sourceLabel": "台灣財經社群",
+    "cnnScore": 41,
+    "cnnLabel": "恐懼",
+    "cnnPrevClose": 41,
+    "cnnDelta1d": -0.1,
+    "cnnPrev1w": 52,
+    "cnnDelta1w": -11.7,
+    "cnnPrev1m": 32,
+    "cryptoScore": 12,
+    "cryptoLabel": "極度恐懼",
+    "cryptoDelta1d": -7,
+    "cryptoDelta7d": -4,
+    "redditTop": [
+      {
+        "rank": 1,
+        "ticker": "SPY",
+        "mentions": 109
+      },
+      {
+        "rank": 2,
+        "ticker": "NVDA",
+        "mentions": 32
+      },
+      {
+        "rank": 3,
+        "ticker": "QQQ",
+        "mentions": 32
+      },
+      {
+        "rank": 4,
+        "ticker": "DTE",
+        "mentions": 18
+      },
+      {
+        "rank": 5,
+        "ticker": "EU",
+        "mentions": 15
+      }
+    ],
+    "stocktwits": [
+      {
+        "sym": "NVDA",
+        "bullPct": 36,
+        "bull": 4,
+        "bear": 7,
+        "total": 30
+      },
+      {
+        "sym": "TSM",
+        "bullPct": 71,
+        "bull": 5,
+        "bear": 2,
+        "total": 30
+      }
+    ],
+    "vix": 17.69,
+    "maintRatio": 159.27,
+    "composite": {
+      "score": 64,
+      "level": "greed",
+      "label": "情緒偏熱",
+      "tone": "orange",
+      "hint": "市場偏樂觀・嚴守移動停利",
+      "factorCount": 6,
+      "factors": [
+        {
+          "key": "retail",
+          "name": "小台/微台散戶(反)",
+          "score": 97,
+          "weight": 22,
+          "raw": "+26.3%"
+        },
+        {
+          "key": "breadth",
+          "name": "市場廣度(漲跌比)",
+          "score": 57,
+          "weight": 16,
+          "raw": "57%"
+        },
+        {
+          "key": "maintRatio",
+          "name": "融資維持率",
+          "score": 49,
+          "weight": 14,
+          "raw": "159.3%"
+        },
+        {
+          "key": "cnn",
+          "name": "CNN 恐懼貪婪",
+          "score": 41,
+          "weight": 12,
+          "raw": "41"
+        },
+        {
+          "key": "vix",
+          "name": "VIX 恐慌指數",
+          "score": 57,
+          "weight": 10,
+          "raw": "17.69"
+        },
+        {
+          "key": "ptt",
+          "name": "PTT/社群聲量",
+          "score": 54,
+          "weight": 8,
+          "raw": "54%"
+        }
+      ],
+      "alerts": []
+    },
+    "updatedAt": "2027-01-02 12:43"
+  },
+  "history": [
+    {
+      "date": "2027-01-02",
+      "compositeScore": 64,
+      "retailRatio": 27.79,
+      "microRetailRatio": 24.71,
+      "pcRatio": null,
+      "cnnScore": 41,
+      "cryptoScore": 12,
+      "bullPct": 54,
+      "adrPct": 57.4,
+      "vix": 17.69,
+      "maintRatio": 159.27
+    }
+  ]
+}

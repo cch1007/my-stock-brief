@@ -3550,7 +3550,7 @@ async function _handleGet(request, env, ctx) {
     if (!rawSym || !/^[0-9A-Z]{4,6}$/.test(rawSym)) {
       return _jsonResponse({ ok: false, error: "invalid_symbol", message: "請輸入正確的台股代碼（例如 2330、3017、00663L）" }, 400);
     }
-    const cacheKey = `v510_valuation_${rawSym}`;
+    const cacheKey = `v511_valuation_${rawSym}`;
     const hit = await _edgeCacheGet(cacheKey, bypassCache);
     if (hit) return _jsonResponse(hit);
 
@@ -3869,6 +3869,10 @@ async function _handleGet(request, env, ctx) {
     const hi60 = Math.max(...s60.map((x) => x.h));
     const lo60 = Math.min(...s60.map((x) => x.l));
     const span60 = Math.max(0.01, hi60 - lo60);
+    const s250 = rows.slice(-Math.min(250, n));
+    const hi250 = r2(Math.max(...s250.map((x) => x.h)));
+    const lo250 = r2(Math.min(...s250.map((x) => x.l)));
+    const dd52wPct = hi250 > 0 ? r2(Math.max(0, ((hi250 - last.c) / hi250) * 100)) : 0;
 
     // Short-term (1-2w, T=10): Dynamic mean-reversion + Volatility Cone + Bollinger/ATR
     const cone10 = last.c * sigmaD * Math.sqrt(10);
@@ -4033,6 +4037,7 @@ async function _handleGet(request, env, ctx) {
       stance,
       technicals: {
         ma5, ma20, ma60, ma120, ma240, ma240BiasPct, atr14, bbUpper, bbLower, hi60, lo60,
+        hi250, lo250, dd52wPct,
         logRegSlopePct: regLong ? regLong.annualSlopePct : null,
       },
       brokerConsensus: brokerRaw ? {
@@ -5520,6 +5525,41 @@ function _mergeCloudState(cloudObj, incomingObj) {
     : (typeof c.darkMode === "boolean" ? c.darkMode : Boolean(inc.darkMode));
   const darkModeUpdatedAt = Math.max(cDmTs, incDmTs);
 
+  // 4. 大仁哥正2 再平衡設定與紀錄合併（逐檔依 updatedAt 最新勝出）
+  const _sanitizeDarenRec = (r) => {
+    if (!r || typeof r !== "object") return null;
+    const hist = Array.isArray(r.history) ? r.history.slice(0, 40) : [];
+    return { ...r, history: hist, updatedAt: Number(r.updatedAt) || 0 };
+  };
+  let darenRebalance = null;
+  const cDr = (c.darenRebalance && typeof c.darenRebalance === "object") ? c.darenRebalance : null;
+  const incDr = (inc.darenRebalance && typeof inc.darenRebalance === "object") ? inc.darenRebalance : null;
+  if (cDr || incDr) {
+    const mergedBySym = {};
+    const cMap = (cDr && cDr.bySym && typeof cDr.bySym === "object") ? cDr.bySym : {};
+    const iMap = (incDr && incDr.bySym && typeof incDr.bySym === "object") ? incDr.bySym : {};
+    const allSyms = new Set([...Object.keys(cMap), ...Object.keys(iMap)]);
+    for (const sym of allSyms) {
+      if (!/^[0-9A-Z]{4,8}$/.test(sym)) continue;
+      const cr = _sanitizeDarenRec(cMap[sym]);
+      const ir = _sanitizeDarenRec(iMap[sym]);
+      if (cr && ir) {
+        mergedBySym[sym] = (ir.updatedAt >= cr.updatedAt) ? ir : cr;
+      } else if (ir) {
+        mergedBySym[sym] = ir;
+      } else if (cr) {
+        mergedBySym[sym] = cr;
+      }
+    }
+    const cDrTs = Number(cDr && cDr.updatedAt) || 0;
+    const incDrTs = Number(incDr && incDr.updatedAt) || 0;
+    darenRebalance = {
+      activeSym: (incDrTs >= cDrTs && incDr && incDr.activeSym) ? String(incDr.activeSym) : String((cDr && cDr.activeSym) || (incDr && incDr.activeSym) || "00631L"),
+      updatedAt: Math.max(cDrTs, incDrTs),
+      bySym: mergedBySym
+    };
+  }
+
   return {
     stocks: mergedStocks.slice(0, 60),
     etfWatchlist: [...etfSet].slice(0, 120),
@@ -5529,7 +5569,8 @@ function _mergeCloudState(cloudObj, incomingObj) {
     etfAddedAt,
     deletedCalIds,
     darkMode,
-    darkModeUpdatedAt
+    darkModeUpdatedAt,
+    ...(darenRebalance ? { darenRebalance } : {})
   };
 }
 
@@ -5586,7 +5627,8 @@ async function _handlePost(request, env, ctx) {
         etfAddedAt: (dataObj.etfAddedAt && typeof dataObj.etfAddedAt === "object") ? dataObj.etfAddedAt : {},
         deletedCalIds: (dataObj.deletedCalIds && typeof dataObj.deletedCalIds === "object") ? dataObj.deletedCalIds : {},
         darkMode: Boolean(dataObj.darkMode),
-        darkModeUpdatedAt: Number(dataObj.darkModeUpdatedAt) || Date.now()
+        darkModeUpdatedAt: Number(dataObj.darkModeUpdatedAt) || Date.now(),
+        ...(dataObj.darenRebalance && typeof dataObj.darenRebalance === "object" ? { darenRebalance: dataObj.darenRebalance } : {})
       };
       const nowIso = new Date().toISOString();
       clean._updatedAt = nowIso;

@@ -558,20 +558,29 @@ async function fetchUpcomingEarnings(todayStr) {
 
 async function fetchTwseMarketValuation() {
   try {
-    const [r1, r2] = await Promise.all([
+    const [r1, r2, r3] = await Promise.all([
       fetchWithTimeout("https://www.twse.com.tw/rwd/zh/afterTrading/BWIBBU_d?response=json&selectType=ALL", {}, 15000),
       fetchWithTimeout("https://openapi.twse.com.tw/v1/opendata/t187ap03_L", {}, 15000),
+      fetchWithTimeout("https://openapi.twse.com.tw/v1/opendata/t187ap05_L", {}, 15000),
     ]);
     if (!r1.ok || !r2.ok) return null;
     const bw = await r1.json();
     const comp = await r2.json();
+    const revArr = r3.ok ? await r3.json() : [];
     const sharesMap = {};
     for (const c of Array.isArray(comp) ? comp : []) {
       const code = String(c["公司代號"] || "").trim();
       const sh = Number(c["已發行普通股數或TDR原股發行股數"]);
       if (code && sh > 0) sharesMap[code] = sh;
     }
-    let capPe = 0, earnSum = 0, capPb = 0, bookSum = 0, capDy = 0, divSum = 0, matched = 0;
+    const revYoyMap = {};
+    for (const r of Array.isArray(revArr) ? revArr : []) {
+      const code = String(r["公司代號"] || "").trim();
+      const yoy = Number(String(r["營業收入-去年同月增減(%)"] || "").replace(/,/g, ""));
+      if (code && Number.isFinite(yoy) && yoy > -80 && yoy < 300) revYoyMap[code] = yoy;
+    }
+    let capPe = 0, earnSum = 0, capPb = 0, bookSum = 0, capDy = 0, divSum = 0, capRev = 0, revWeighted = 0;
+    let matched = 0, profitableStocks = 0, lossStocks = 0;
     for (const row of bw.data || []) {
       const code = String(row[0] || "").trim();
       const price = Number(String(row[2] || "").replace(/,/g, ""));
@@ -582,29 +591,85 @@ async function fetchTwseMarketValuation() {
       if (!sh || !(price > 0)) continue;
       const mcap = price * sh;
       matched++;
-      if (pe > 0 && pe < 500) { capPe += mcap; earnSum += mcap / pe; }
+      if (pe > 0 && pe < 500) {
+        capPe += mcap;
+        earnSum += mcap / pe;
+        profitableStocks++;
+      } else {
+        lossStocks++;
+      }
       if (pb > 0 && pb < 100) { capPb += mcap; bookSum += mcap / pb; }
       if (dy >= 0 && dy < 50) { capDy += mcap; divSum += mcap * (dy / 100); }
+      if (revYoyMap[code] !== undefined) {
+        capRev += mcap;
+        revWeighted += mcap * revYoyMap[code];
+      }
     }
     if (!earnSum || !bookSum) return null;
     const dateRaw = String(bw.date || "");
     const dateFmt = dateRaw.length === 8 ? `${dateRaw.slice(0, 4)}-${dateRaw.slice(4, 6)}-${dateRaw.slice(6, 8)}` : dateRaw;
+    const mktRevYoyPct = capRev > 0 ? round2(revWeighted / capRev) : null;
     return {
       date: dateFmt,
       matchedStocks: matched,
+      profitableStocks,
+      lossStocks,
       pe: round2(capPe / earnSum),
       pb: round2(capPb / bookSum),
       divYieldPct: capDy > 0 ? round2((divSum / capDy) * 100) : null,
+      mktRevYoyPct,
     };
   } catch {
     return null;
   }
 }
 
+function fitLogRegChannel(closes, horizonDays) {
+  const n = closes.length;
+  if (n < 30) return null;
+  let sumX = 0, sumY = 0, sumXX = 0, sumXY = 0;
+  for (let i = 0; i < n; i++) {
+    const y = Math.log(closes[i]);
+    sumX += i;
+    sumY += y;
+    sumXX += i * i;
+    sumXY += i * y;
+  }
+  const denom = n * sumXX - sumX * sumX;
+  const rawB = denom > 0 ? (n * sumXY - sumX * sumY) / denom : 0;
+  const a = (sumY - rawB * sumX) / n;
+  let resSq = 0;
+  for (let i = 0; i < n; i++) {
+    const err = Math.log(closes[i]) - (a + rawB * i);
+    resSq += err * err;
+  }
+  const sigma = Math.sqrt(resSq / n);
+  // Clamp annualized log slope to [-18%, +26%] to prevent runaway extrapolation
+  const clampedB = Math.max(-0.18 / 240, Math.min(0.26 / 240, rawB));
+  const yNowFit = a + rawB * (n - 1);
+  const yProj = yNowFit + clampedB * horizonDays;
+  const effSigma = Math.max(0.06, Math.min(0.32, sigma));
+  return {
+    annualSlopePct: round2(clampedB * 240 * 100),
+    sigmaPct: round2(effSigma * 100),
+    bear: Math.exp(yProj - 1.35 * effSigma),
+    mid: Math.exp(yProj),
+    bull: Math.exp(yProj + 1.35 * effSigma),
+  };
+}
+
+function ensureMonotonic(bear, mid, bull, minGapPct = 0.02) {
+  const m = Math.max(1, mid);
+  const b = Math.min(bear, m * (1 - minGapPct));
+  const u = Math.max(bull, m * (1 + minGapPct));
+  return { bear: Math.round(b), mid: Math.round(m), bull: Math.round(u) };
+}
+
 async function computeIndexValuation() {
   try {
-    const [rChart, mktVal] = await Promise.all([
+    const [rChart, rTnx, mktVal] = await Promise.all([
       fetchWithTimeout("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=2y&interval=1d", {}, 15000),
+      fetchWithTimeout("https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=5d&interval=1d", {}, 10000),
       fetchTwseMarketValuation(),
     ]);
     if (!rChart.ok) return null;
@@ -612,11 +677,17 @@ async function computeIndexValuation() {
     const res = j?.chart?.result?.[0];
     const q = res?.indicators?.quote?.[0];
     const ts = res?.timestamp || [];
+    const fmtTwDate = (sec) => {
+      const p = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+      }).formatToParts(new Date(sec * 1000));
+      return `${p.find((x) => x.type === "year").value}-${p.find((x) => x.type === "month").value}-${p.find((x) => x.type === "day").value}`;
+    };
     const rows = [];
     for (let i = 0; i < ts.length; i++) {
       if (q?.close?.[i] != null && q?.high?.[i] != null && q?.low?.[i] != null && q?.open?.[i] != null) {
         rows.push({
-          d: new Date(ts[i] * 1000).toISOString().slice(0, 10),
+          d: fmtTwDate(ts[i]),
           o: Math.round(q.open[i]),
           h: Math.round(q.high[i]),
           l: Math.round(q.low[i]),
@@ -625,8 +696,19 @@ async function computeIndexValuation() {
       }
     }
     if (rows.length < 60) return null;
+
+    let us10yYieldPct = null;
+    try {
+      if (rTnx && rTnx.ok) {
+        const tj = await rTnx.json();
+        const tp = Number(tj?.chart?.result?.[0]?.meta?.regularMarketPrice);
+        if (tp > 0 && tp < 20) us10yYieldPct = round2(tp);
+      }
+    } catch {}
+
     const n = rows.length;
     const last = rows[n - 1];
+    const closes = rows.map((r) => r.c);
 
     const smaAt = (idx, k) => {
       const start = Math.max(0, idx - k + 1);
@@ -651,7 +733,7 @@ async function computeIndexValuation() {
     const bbUpper = Math.round(ma20 + 2 * sd20);
     const bbLower = Math.round(ma20 - 2 * sd20);
 
-    // ATR 14
+    // ATR 14 + 60-day daily log-return volatility cone
     let atrSum = 0;
     const atrLen = Math.min(14, n - 1);
     for (let i = n - atrLen; i < n; i++) {
@@ -660,30 +742,52 @@ async function computeIndexValuation() {
     }
     const atr14 = Math.round(atrSum / atrLen);
 
+    const retWin = Math.min(60, n - 1);
+    const logRets = [];
+    for (let i = n - retWin; i < n; i++) {
+      if (rows[i - 1].c > 0 && rows[i].c > 0) logRets.push(Math.log(rows[i].c / rows[i - 1].c));
+    }
+    const retMean = logRets.length ? logRets.reduce((a, b) => a + b, 0) / logRets.length : 0;
+    const sigmaD = logRets.length > 5
+      ? Math.sqrt(logRets.reduce((a, r) => a + (r - retMean) ** 2, 0) / logRets.length)
+      : (atr14 / Math.max(1, last.c)) * 0.7;
+
     const s60 = rows.slice(-60);
     const hi60 = Math.max(...s60.map((x) => x.h));
     const lo60 = Math.min(...s60.map((x) => x.l));
     const span60 = Math.max(1, hi60 - lo60);
 
-    // 1. Short-term (1-2 weeks): Box + Bollinger + ATR
-    const shortBear = Math.round(Math.min(bbLower, last.c - 2 * atr14));
-    const shortMid = ma20;
-    const shortBull = Math.round(Math.max(bbUpper, last.c + 2.5 * atr14));
+    // 1. Short-term (1-2 weeks, T=10): Dynamic mean-reversion center + Volatility Cone & Bollinger/ATR
+    const cone10 = last.c * sigmaD * Math.sqrt(10);
+    const shortMidRaw = last.c * 0.65 + ma20 * 0.35;
+    const shortBearRaw = Math.min(bbLower, shortMidRaw - Math.max(1.15 * cone10, 1.8 * atr14));
+    const shortBullRaw = Math.max(bbUpper, shortMidRaw + Math.max(1.15 * cone10, 2.0 * atr14));
+    const shortH = ensureMonotonic(shortBearRaw, shortMidRaw, shortBullRaw, 0.015);
 
-    // 2. Official TWSE PE / PB Fundamental Track
+    // 2. Official TWSE PE / PB Fundamental Track + Dynamic EPS Growth + ERP
     const pe = mktVal?.pe ?? null;
     const pb = mktVal?.pb ?? null;
     const impliedEps = pe ? last.c / pe : null;
     const impliedBvps = pb ? last.c / pb : null;
+    const impliedRoePct = (pe && pb) ? round2((pb / pe) * 100) : null;
+    const earningsYieldPct = pe ? round2(100 / pe) : null;
+    const erpPct = (earningsYieldPct !== null && us10yYieldPct !== null)
+      ? round2(earningsYieldPct - us10yYieldPct)
+      : null;
+    // Dynamic Forward 12m EPS growth derived from market-cap-weighted TWSE YoY revenue (damped 0.6x, clamped [-5%, +18%])
+    const fwdEpsGrowthPct = mktVal?.mktRevYoyPct != null
+      ? round2(Math.max(-5, Math.min(18, mktVal.mktRevYoyPct * 0.6)))
+      : 8.0;
+    const fwdMult = 1 + fwdEpsGrowthPct / 100;
 
     const peBands = impliedEps ? {
       pe15: Math.round(impliedEps * 15),
       pe18: Math.round(impliedEps * 18),
       pe20: Math.round(impliedEps * 20),
       pe22: Math.round(impliedEps * 22),
-      fwd12mMid: Math.round(impliedEps * 1.08 * 18.5), // +8% EPS growth @ 18.5x
-      fwd12mBull: Math.round(impliedEps * 1.08 * 22),
-      fwd12mBear: Math.round(impliedEps * 15),
+      fwd12mBear: Math.round(impliedEps * Math.min(1, fwdMult) * 15),
+      fwd12mMid: Math.round(impliedEps * fwdMult * 18.5),
+      fwd12mBull: Math.round(impliedEps * fwdMult * 22),
     } : null;
 
     const pbBands = impliedBvps ? {
@@ -691,26 +795,44 @@ async function computeIndexValuation() {
       pb25: Math.round(impliedBvps * 2.5),
       pb30: Math.round(impliedBvps * 3.0),
       pb35: Math.round(impliedBvps * 3.5),
+      // ROE-calibrated PB track so PB actively anchors long-term valuation without penalizing high-ROE AI cycle
+      fwd12mBear: Math.round(impliedBvps * Math.max(2.0, (impliedRoePct ? (impliedRoePct / 100) * 14.5 : 2.3))),
+      fwd12mMid: Math.round(impliedBvps * (1 + Math.max(0, fwdEpsGrowthPct) / 200) * Math.max(2.5, (impliedRoePct ? (impliedRoePct / 100) * 18.0 : 2.9))),
+      fwd12mBull: Math.round(impliedBvps * (1 + Math.max(0, fwdEpsGrowthPct) / 200) * Math.max(3.0, (impliedRoePct ? (impliedRoePct / 100) * 21.5 : 3.5))),
     } : null;
 
-    // 3. Medium-term (1-3 months): Wyckoff + Fib 0.382/0.5/0.618 + PE anchor
-    const fib382 = Math.round(lo60 + span60 * 0.382);
-    const fib500 = Math.round(lo60 + span60 * 0.5);
-    const fib618 = Math.round(lo60 + span60 * 0.618);
-    const techMedMid = last.c < ma60 ? fib382 : Math.round(Math.max(ma60, last.c * 1.05));
-    const techMedBull = last.c < ma60 ? Math.round((fib500 + fib618) / 2) : Math.round(hi60 + span60 * 0.382);
-    const medBear = lo60;
-    const medMid = peBands ? Math.round(techMedMid * 0.7 + peBands.pe18 * 0.3) : techMedMid;
-    const medBull = peBands ? Math.round(techMedBull * 0.7 + peBands.pe20 * 0.3) : techMedBull;
+    // 3. Medium-term (1-3 months, T=45): Smooth MA60 momentum blend (no cliff jump) + Fib + Vol Cone + PE anchor
+    const fib382 = lo60 + span60 * 0.382;
+    const fib500 = lo60 + span60 * 0.5;
+    const fib618 = lo60 + span60 * 0.618;
+    const alpha60 = Math.max(0, Math.min(1, ((last.c - ma60) / (ma60 * 0.12)) * 0.5 + 0.5));
+    const techMedMid = (1 - alpha60) * fib382 + alpha60 * Math.max(ma60, last.c * 1.04);
+    const techMedBull = (1 - alpha60) * ((fib500 + fib618) / 2) + alpha60 * (hi60 + span60 * 0.25);
+    const cone45 = last.c * sigmaD * Math.sqrt(45);
+    const techMedBear = Math.min(lo60, last.c - 1.1 * cone45);
 
-    // 4. Long-term (6-12 months): Dow + MA240 +9% compound axis (50%) + PE/PB dual track (50%)
-    const techLongBear = Math.round(ma240 * 0.85);
-    const techLongMid = Math.round(ma240 * 1.09);
-    const techLongBull = Math.round(ma240 * 1.26);
+    const medMidRaw = peBands ? (techMedMid * 0.7 + peBands.pe18 * 0.3) : techMedMid;
+    const medBullRaw = peBands ? (techMedBull * 0.7 + peBands.pe20 * 0.3) : techMedBull;
+    const medBearRaw = peBands ? (techMedBear * 0.75 + peBands.pe15 * 0.25) : techMedBear;
+    const medH = ensureMonotonic(medBearRaw, medMidRaw, medBullRaw, 0.03);
 
-    const longBear = peBands ? Math.round(techLongBear * 0.5 + peBands.fwd12mBear * 0.5) : techLongBear;
-    const longMid = peBands ? Math.round(techLongMid * 0.5 + peBands.fwd12mMid * 0.5) : techLongMid;
-    const longBull = peBands ? Math.round(techLongBull * 0.5 + peBands.fwd12mBull * 0.5) : techLongBull;
+    // 4. Long-term (6-12 months): 2Y Log-Linear Regression Channel (40%) + Forward PE (40%) + ROE-PB (20%)
+    const regLong = fitLogRegChannel(closes, 180);
+    const techLongBear = regLong ? regLong.bear : ma240 * 0.85;
+    const techLongMid = regLong ? regLong.mid : ma240 * 1.09;
+    const techLongBull = regLong ? regLong.bull : ma240 * 1.26;
+
+    let longBearRaw = techLongBear, longMidRaw = techLongMid, longBullRaw = techLongBull;
+    if (peBands && pbBands) {
+      longBearRaw = techLongBear * 0.40 + peBands.fwd12mBear * 0.40 + pbBands.fwd12mBear * 0.20;
+      longMidRaw  = techLongMid  * 0.40 + peBands.fwd12mMid  * 0.40 + pbBands.fwd12mMid  * 0.20;
+      longBullRaw = techLongBull * 0.40 + peBands.fwd12mBull * 0.40 + pbBands.fwd12mBull * 0.20;
+    } else if (peBands) {
+      longBearRaw = techLongBear * 0.50 + peBands.fwd12mBear * 0.50;
+      longMidRaw  = techLongMid  * 0.50 + peBands.fwd12mMid  * 0.50;
+      longBullRaw = techLongBull * 0.50 + peBands.fwd12mBull * 0.50;
+    }
+    const longH = ensureMonotonic(longBearRaw, longMidRaw, longBullRaw, 0.05);
 
     const ma240BiasPct = round2(((last.c - ma240) / ma240) * 100);
     let stance = "⚖️ 合理區間整理";
@@ -743,18 +865,26 @@ async function computeIndexValuation() {
       date: last.d,
       close: last.c,
       stance,
-      technicals: { ma5, ma20, ma60, ma120, ma240, ma240BiasPct, atr14, bbUpper, bbLower, hi60, lo60 },
+      technicals: {
+        ma5, ma20, ma60, ma120, ma240, ma240BiasPct, atr14, bbUpper, bbLower, hi60, lo60,
+        logRegSlopePct: regLong ? regLong.annualSlopePct : null,
+      },
       fundamental: mktVal ? {
         ...mktVal,
         impliedEps: round2(impliedEps),
         impliedBvps: round2(impliedBvps),
+        impliedRoePct,
+        earningsYieldPct,
+        us10yYieldPct,
+        erpPct,
+        fwdEpsGrowthPct,
         peBands,
         pbBands,
       } : null,
       horizons: {
-        short:  { label: "短線 (1～2 週)", bear: shortBear, mid: shortMid, bull: shortBull, method: "箱型 × 布林 ±2σ × ATR(14)" },
-        medium: { label: "中線 (1～3 月)", bear: medBear,   mid: medMid,   bull: medBull,   method: "威科夫 × 費波那契修復 × 官方 PE 錨" },
-        long:   { label: "長線 (6～12 月)", bear: longBear,  mid: longMid,  bull: longBull,  method: "道氏年線複利軸 × 官方 PE/PB 雙軌" },
+        short:  { label: "短線 (1～2 週)", bear: shortH.bear, mid: shortH.mid, bull: shortH.bull, method: "均值回歸 × 波動率錐 × 布林/ATR" },
+        medium: { label: "中線 (1～3 月)", bear: medH.bear,   mid: medH.mid,   bull: medH.bull,   method: "平滑季線動能 × 費波那契 × PE 錨" },
+        long:   { label: "長線 (6～12 月)", bear: longH.bear,  mid: longH.mid,  bull: longH.bull,  method: `2年對數回歸 × 動態 PE/PB 真雙軌 (+${fwdEpsGrowthPct}%)` },
       },
       brokerConsensus: {
         year: 2027,

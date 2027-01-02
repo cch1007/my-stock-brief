@@ -404,22 +404,19 @@ ${newsBlock}
           .map((m) => String(m.name || "").replace(/^models\//, ""))
           .filter((n) => /gemini/i.test(n) && !/embedding|imagen|veo|tts|audio|robotics|computer-use|image|preview-tts/i.test(n));
         const rankModel = (n) => {
-          if (n === "gemini-2.5-flash") return 100;
-          if (/^gemini-2\.5-flash(?!.*lite)/i.test(n)) return 92;
-          if (n === "gemini-2.0-flash") return 88;
-          if (n === "gemini-flash-latest") return 84;
-          if (n === "gemini-2.5-flash-lite") return 76;
-          if (n === "gemini-flash-lite-latest") return 72;
-          if (/flash/i.test(n) && !/lite/i.test(n)) return 68;
-          if (/flash.*lite/i.test(n)) return 64;
-          if (n === "gemini-2.5-pro") return 50;
+          if (n === "gemini-flash-latest") return 100;
+          if (n === "gemini-2.5-flash") return 96;
+          if (n === "gemini-2.5-flash-lite") return 92;
+          if (n === "gemini-flash-lite-latest") return 90;
+          if (/^gemini-3.*flash/i.test(n)) return 88;
+          if (/^gemini-2\.5-flash/i.test(n)) return 84;
+          if (/^gemini-2\.0-flash/i.test(n)) return 76;
+          if (/flash/i.test(n)) return 65;
           if (/pro/i.test(n)) return 40;
           return 10;
         };
         const ranked = [...new Set(avail)].sort((a, b) => (rankModel(b) - rankModel(a)) || b.localeCompare(a));
-        const guaranteed = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"];
-        const merged = [...new Set([...ranked.slice(0, 6), ...guaranteed.filter((g) => avail.includes(g))])];
-        if (merged.length) modelCandidates = merged.slice(0, 8);
+        if (ranked.length) modelCandidates = ranked.slice(0, 8);
       }
     } catch {
       // fall back to static list
@@ -428,26 +425,31 @@ ${newsBlock}
     let j = null;
     let usedModel = null;
     for (const model of modelCandidates) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const r = await fetchWithTimeout(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-        }),
-      }, 30000);
-      if (r.ok) {
-        j = await r.json();
-        usedModel = model;
-        break;
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const r = await fetchWithTimeout(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+          }),
+        }, 25000);
+        if (r.ok) {
+          j = await r.json();
+          usedModel = model;
+          break;
+        }
+        console.error(`Gemini API (${model}) status:`, r.status);
+      } catch (mErr) {
+        console.error(`Gemini API (${model}) error:`, mErr.message);
       }
-      console.error(`Gemini API (${model}) status:`, r.status);
     }
     if (!j || !usedModel) return null;
     const rawText = j?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawText) return null;
-    const parsed = JSON.parse(rawText);
+    const cleanedJson = String(rawText).replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    const parsed = JSON.parse(cleanedJson);
     if (!Array.isArray(parsed?.insights) || !parsed.insights.length) return null;
 
     const labelMap = { bullish: "🔴 明確利多", neutral: "🟡 中性觀察", bearish: "🟢 潛在利空" };

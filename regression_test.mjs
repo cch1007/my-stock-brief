@@ -102,6 +102,8 @@ await runTest("1. 部署檔案同步、wrangler 入口與全語法檢查", async
   execFileSync("node", ["--check", SW_FILE]);
   execFileSync("node", ["--check", path.join(BASE_DIR, "scripts", "scan_all_breakout.mjs")]);
   execFileSync("node", ["--check", path.join(BASE_DIR, "scripts", "fetch_sentiment_daily.mjs")]);
+  execFileSync("node", ["--check", path.join(BASE_DIR, "scripts", "fetch_econ_calendar.mjs")]);
+  execFileSync("node", ["--check", path.join(BASE_DIR, "scripts", "fetch_tech_trends.mjs")]);
 
   const scripts = [...indexSrc.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
   scripts.forEach((m, idx) => {
@@ -371,6 +373,17 @@ globalThis.fetch = async (url, opts) => {
   if (u.includes("production.dataviz.cnn.io/index/fearandgreed/graphdata")) {
     return new Response(JSON.stringify({
       fear_and_greed: { score: 42.4, rating: "fear", previous_close: 38.0, previous_1_week: 50.0, previous_1_month: 61.0 }
+    }), { status: 200 });
+  }
+  if (u.includes("economic-calendar.tradingview.com/events")) {
+    return new Response(JSON.stringify({
+      result: [
+        { country: "US", importance: 1, title: "Core PCE Price Index YoY", date: "2026-12-23T13:30:00Z", actual: 2.9, forecast: 2.8, previous: 2.8, unit: "%" },
+        { country: "US", importance: 1, title: "PCE Price Index YoY", date: "2026-12-23T13:30:00Z", actual: 2.5, forecast: 2.5, previous: 2.4, unit: "%" },
+        { country: "US", importance: 1, title: "GDP Growth Rate QoQ Adv", date: "2026-12-22T13:30:00Z", actual: 3.1, forecast: 2.6, previous: 2.8, unit: "%" },
+        { country: "US", importance: 1, title: "ADP Employment Change", date: "2026-12-18T13:15:00Z", actual: 165, forecast: 150, previous: 140, scale: "K" },
+        { country: "US", importance: 1, title: "Average Hourly Earnings MoM", date: "2026-12-04T13:30:00Z", actual: 0.2, forecast: 0.3, previous: 0.3, unit: "%" }
+      ]
     }), { status: 200 });
   }
   if (u.includes("api.alternative.me/fng/")) {
@@ -952,6 +965,35 @@ await runTest("16. 網路聲量＆市場多空情緒引擎 v5.01（否定反轉�
   assert.ok(indexSrc.includes('data-chart-metric="sentimentComposite"') && indexSrc.includes('data-chart-metric="pcRatio"'), "趨勢圖須新增情緒歷史頁籤");
 });
 
+// =========================================================================
+// CHECK 17: 重要經濟數據 v5.02（PCE/GDP/ADP/時薪全匹配＋驚喜判讀）＆ 科技供應鏈 v2.0 UI
+// =========================================================================
+await runTest("17. 重要經濟數據 v5.02（TradingView PCE/GDP/ADP/時薪公布值＋驚喜判讀）＆ 科技供應鏈 UI", async () => {
+  const r = await workerMod.fetch(new Request("https://example.com/?mode=full&nocache=1"), envBase, ctxBase);
+  const j = await r.json();
+  const cal = j.calendar || [];
+  assert.ok(cal.length >= 4, `應解析至少 4 組經濟數據，實際=${cal.length}`);
+
+  const pce = cal.find((e) => e.family === "pce");
+  assert.ok(pce, "應正確匹配 TradingView PCE (無斜線 YoY)");
+  assert.ok(pce.metrics && pce.metrics.some((m) => m.label === "核心 PCE 年增" && m.actual === "2.9%"), "核心 PCE 年增應取得公布值 2.9%");
+  assert.ok(pce.metrics.some((m) => m.label === "整體 PCE 年增" && m.actual === "2.5%"), "整體 PCE 年增應取得公布值 2.5%");
+  assert.ok(pce.surprise && pce.surprise.tag.includes("偏鷹"), "核心 PCE 2.9% 高於預期 2.8% 應判定偏鷹");
+
+  const gdp = cal.find((e) => e.family === "gdp");
+  assert.ok(gdp && gdp.actual.includes("3.1%"), "應正確匹配 TradingView GDP Growth Rate QoQ Adv");
+  assert.ok(gdp.surprise && gdp.surprise.tag.includes("優於預期"), "GDP 3.1% > 2.6% 應判定優於預期");
+
+  const adp = cal.find((e) => e.family === "adp");
+  assert.ok(adp && adp.actual.includes("165K"), "應正確匹配 TradingView ADP Employment Change");
+
+  const nfp = cal.find((e) => e.family === "nfp");
+  assert.ok(nfp && nfp.metrics && nfp.metrics.some((m) => m.label === "平均時薪月增" && m.actual === "0.2%"), "應正確匹配 TradingView Average Hourly Earnings MoM");
+
+  assert.ok(indexSrc.includes("loadEconCalendarWarehouse") && indexSrc.includes("renderFredMacroBar") && indexSrc.includes("evalClientEconSurprise"), "index.html 須含 FRED 總經條與驚喜判讀");
+  assert.ok(indexSrc.includes("data-tt-giant") && indexSrc.includes("data-tt-sec") && indexSrc.includes("data-tt-val"), "index.html 須含 15 巨頭快選、10 大次產業展開抽屜與一鍵估值連動");
+});
+
 Date.now = origNow;
 globalThis.fetch = origFetch;
-console.log(`\n🎉 回歸測試全數通過（${passed}/16 項）！可安心打包部署。`);
+console.log(`\n🎉 回歸測試全數通過（${passed}/17 項）！可安心打包部署。`);

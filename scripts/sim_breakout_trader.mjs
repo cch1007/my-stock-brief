@@ -21,6 +21,7 @@ const UA = "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.co
 
 const DEFAULT_CONFIG = {
   unlimitedCapital: true,
+  ignoreMarketFilter: true,
   fixedLotsPerTrade: 1,
   baseCapital: 0,
   lotSize: 1000,
@@ -203,12 +204,15 @@ function loadOrInitPortfolio(tradeDate, twiiClose) {
       const raw = JSON.parse(fs.readFileSync(PORTFOLIO_PATH, "utf8"));
       if (raw && raw.config && Array.isArray(raw.positions) && Array.isArray(raw.trades)) {
         const fromV2 = raw.version !== "sim-v3.0";
+        const prevIgnore = raw.config.ignoreMarketFilter;
+        const resolvedIgnore = prevIgnore !== undefined ? Boolean(prevIgnore) : Boolean(DEFAULT_CONFIG.ignoreMarketFilter);
         return {
           ...raw,
           version: "sim-v3.0",
           config: {
             ...DEFAULT_CONFIG,
             ...raw.config,
+            ignoreMarketFilter: resolvedIgnore,
             entryMode: "intraday_breakout",
             tPlusOneSellOnly: fromV2 ? false : Boolean(raw.config.tPlusOneSellOnly),
           },
@@ -216,6 +220,7 @@ function loadOrInitPortfolio(tradeDate, twiiClose) {
           intradayWatchlist: Array.isArray(raw.intradayWatchlist) ? raw.intradayWatchlist : [],
           skippedToday: Array.isArray(raw.skippedToday) ? raw.skippedToday : [],
           equityCurve: Array.isArray(raw.equityCurve) ? raw.equityCurve : [],
+          _filterJustUnlocked: !prevIgnore && resolvedIgnore,
         };
       }
     } catch (err) {
@@ -364,15 +369,18 @@ async function main() {
   const tradeDate = rawTradeDate;
   const twiiClose = Number(breakout.twiiClose) || null;
   const marketBull20 = breakout.marketBull20 !== false;
-  const marketAllowNewBuy = marketBull20 && breakout.marketBull60 !== false;
 
   const portfolio = loadOrInitPortfolio(tradeDate, twiiClose);
+  const filterJustUnlocked = Boolean(portfolio._filterJustUnlocked);
+  delete portfolio._filterJustUnlocked;
   if (!portfolio.baseTwii && twiiClose) portfolio.baseTwii = twiiClose;
   portfolio.twiiMa20 = Number(breakout.twiiMa20) || portfolio.twiiMa20 || null;
   portfolio.twiiMa60 = Number(breakout.twiiMa60) || portfolio.twiiMa60 || null;
   portfolio.marketBull20 = marketBull20;
   portfolio.marketBull60 = breakout.marketBull60 !== false;
   const cfg = portfolio.config;
+  const ignoreMarketFilter = Boolean(cfg.ignoreMarketFilter);
+  const marketAllowNewBuy = ignoreMarketFilter || (marketBull20 && breakout.marketBull60 !== false);
   const alreadyRanToday = portfolio.lastRunDate === tradeDate;
   const activeTrailDrop = marketBull20 ? cfg.trailDropPct : cfg.bearTrailDropPct;
 
@@ -536,8 +544,11 @@ async function main() {
       }
     }
     portfolio.positions = remaining;
+  }
 
-    // 2B. 產生明日 09:05 排隊買單 pendingBuys（無資金／檔數限制模式下全數收納達標標的）
+  // 2B. 產生明日 09:05 排隊買單 pendingBuys（無資金／檔數限制模式下全數收納達標標的）
+  // 當剛解除大盤濾網（filterJustUnlocked）且尚未排隊時，即使當日已跑過也立即補排次交易日 09:05 名單
+  if (!alreadyRanToday || (filterJustUnlocked && portfolio.pendingBuys.length === 0)) {
     portfolio.pendingBuys = [];
     const unlimited = Boolean(cfg.unlimitedCapital);
     const hasPosCap = Number(cfg.maxPositions) > 0;
@@ -703,7 +714,13 @@ async function main() {
   const twiiTxt = twiiClose ? twiiClose.toLocaleString() : "--";
   const normTrailPct = Math.round(cfg.trailDropPct * 100);
   const bearTrailPct = Math.round(cfg.bearTrailDropPct * 100);
-  if (marketAllowNewBuy) {
+  if (ignoreMarketFilter) {
+    const activeTrailPct = portfolio.marketBull20 ? normTrailPct : bearTrailPct;
+    const maTag = (portfolio.marketBull20 && portfolio.marketBull60)
+      ? "站上月季線"
+      : (portfolio.marketBull20 ? "站上月線・低於季線" : "低於月線");
+    portfolio.marketStatusText = `⚡ 全天候雷達直買模式（大盤 ${twiiTxt}｜${maTag}｜已解除大盤進場鎖，個股停損與移動停利 -${activeTrailPct}% 防守）`;
+  } else if (marketAllowNewBuy) {
     portfolio.marketStatusText = `大盤（${twiiTxt}）站上月季線｜即時盤突破進場啟動（移動停利 -${normTrailPct}%）`;
   } else if (portfolio.marketBull20 && !portfolio.marketBull60) {
     portfolio.marketStatusText = `大盤（${twiiTxt}）站上月線但低於季線｜暫緩新進場・盤中轉強自動解鎖（移動停利 -${normTrailPct}%）`;

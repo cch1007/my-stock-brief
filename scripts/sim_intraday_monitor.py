@@ -398,7 +398,8 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
     entry_start = int(cfg.get("intradayEntryStart", 905))
     entry_end = int(cfg.get("intradayEntryEnd", 1320))
 
-    # 盤中即時大盤濾網判讀（tse_t00.tw vs twiiMa20 / twiiMa60）
+    # 盤中即時大盤濾網判讀（tse_t00.tw vs twiiMa20 / twiiMa60；若 ignoreMarketFilter=True 則全天候解鎖進場）
+    ignore_mkt_filter = bool(cfg.get("ignoreMarketFilter", False))
     twii_q = quotes.get("t00") or {}
     live_twii = twii_q.get("last")
     twii_ma20 = parse_float(portfolio.get("twiiMa20"))
@@ -411,7 +412,10 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
         live_bull60 = live_twii >= twii_ma60
     else:
         live_bull60 = portfolio.get("marketBull60") is not False
-    live_allow_new_buy = bool(live_bull20 and live_bull60) if (live_twii and twii_ma20 and twii_ma60) else bool(portfolio.get("marketAllowNewBuy"))
+    if ignore_mkt_filter:
+        live_allow_new_buy = True
+    else:
+        live_allow_new_buy = bool(live_bull20 and live_bull60) if (live_twii and twii_ma20 and twii_ma60) else bool(portfolio.get("marketAllowNewBuy"))
     eff_trail_drop = float(cfg.get("bearTrailDropPct", 0.05)) if (not live_bull20) else float(cfg.get("trailDropPct", 0.08))
 
     positions = portfolio.get("positions") or []
@@ -762,6 +766,8 @@ def main():
         status_txt = f"盤中成交(買{len(bought_now)}/賣{len(sold_now)})"
     elif live_rows:
         status_txt = f"即時監控中 ({len(live_rows)}檔)"
+    elif portfolio.get("pendingBuys") and live_allow:
+        status_txt = f"待開盤進場 ({len(portfolio['pendingBuys'])}檔排隊/{len(portfolio.get('intradayWatchlist') or [])}檔觀察)"
     elif portfolio.get("intradayWatchlist") and live_allow:
         status_txt = f"盯盤突破中 ({len(portfolio['intradayWatchlist'])}檔)"
     elif portfolio.get("intradayWatchlist"):
@@ -774,6 +780,7 @@ def main():
         "status": status_txt,
         "live_twii": live_twii,
         "live_allow_new_buy": live_allow,
+        "ignore_market_filter": bool(cfg.get("ignoreMarketFilter", False)),
         "t_plus_one": t_plus_one,
         "position_count": len(live_rows),
         "pending_count": len(portfolio.get("pendingBuys") or []),

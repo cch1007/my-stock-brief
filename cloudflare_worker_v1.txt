@@ -6003,10 +6003,19 @@ function _parseEconomicCalendar(rawArr) {
     { match: /(?:initial jobless claims|unemployment claims)/i, family: "claims", title: "美國初領失業金人數", label: "初領失業金人數", imp: "重要", ord: 1 },
     { match: /continuing jobless claims/i, family: "claims", title: "美國初領失業金人數", label: "續領失業金人數", imp: "重要", ord: 2 },
     { match: /jolts job openings/i, family: "jolts", title: "美國 JOLTS 職位空缺數", label: "JOLTS 職位空缺", imp: "重要", ord: 1 },
-    // 消費信心 / 耐用品 / 聯準會主席
+    // 消費信心 / 耐用品 / 個人收支 / 房市 / 聯準會主席
     { match: /michigan consumer sentiment/i, family: "umich", title: "美國密大消費者信心指數", label: "密大消費信心", imp: "重要", ord: 1 },
     { match: /cb consumer confidence/i, family: "cb_conf", title: "美國 CB 諮商會消費信心", label: "CB 消費信心", imp: "重要", ord: 1 },
+    { match: /durable goods orders ex trans|core durable goods/i, family: "durable", title: "美國耐用品訂單月增", label: "核心耐用品月增", imp: "重要", ord: 2 },
     { match: /durable goods orders (?:m\/m|mom)/i, family: "durable", title: "美國耐用品訂單月增", label: "耐用品訂單月增", imp: "重要", ord: 1 },
+    { match: /personal spending (?:m\/m|mom)/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "個人支出月增", imp: "重要", ord: 5 },
+    { match: /personal income (?:m\/m|mom)/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "個人所得月增", imp: "重要", ord: 6 },
+    { match: /building permits/i, family: "housing", title: "美國房市開工＆營建許可", label: "營建許可", imp: "重要", ord: 1 },
+    { match: /housing starts/i, family: "housing", title: "美國房市開工＆營建許可", label: "新屋開工", imp: "重要", ord: 2 },
+    { match: /new home sales/i, family: "home_sales", title: "美國新屋／成屋銷售", label: "新屋銷售", imp: "重要", ord: 1 },
+    { match: /existing home sales/i, family: "home_sales", title: "美國新屋／成屋銷售", label: "成屋銷售", imp: "重要", ord: 2 },
+    { match: /philly fed manufacturing|philadelphia fed manufacturing/i, family: "fed_mfg", title: "美國地區聯儲製造業指數", label: "費城聯儲製造業", imp: "重要", ord: 1 },
+    { match: /ny empire state manufacturing/i, family: "fed_mfg", title: "美國地區聯儲製造業指數", label: "紐約聯儲製造業", imp: "重要", ord: 2 },
     { match: /fed chair powell speaks/i, family: "powell", title: "聯準會主席鮑爾公開談話", label: "主席談話", imp: "極重要", ord: 1 }
   ];
 

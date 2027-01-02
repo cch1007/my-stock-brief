@@ -38,4 +38,5 @@ jobs:
           fi
           git add data/tech_trends.json data/tech_trends_ha.json
           git commit -m "chore(tech): update tech trend radar ($(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M'))"
+          git pull --rebase origin main
           git push

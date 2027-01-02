@@ -645,22 +645,25 @@ function fitLogRegChannel(closes, horizonDays) {
   }
   const sigma = Math.sqrt(resSq / n);
   // Clamp annualized log slope to [-18%, +26%] to prevent runaway extrapolation
-  const clampedB = Math.max(-0.18 / 240, Math.min(0.26 / 240, rawB));
+  const clampedB = Math.max(-0.18 / 240, Math.min(0.24 / 240, rawB));
   const yNowFit = a + rawB * (n - 1);
-  const yProj = yNowFit + clampedB * horizonDays;
-  const effSigma = Math.max(0.06, Math.min(0.32, sigma));
+  const yNowActual = Math.log(closes[n - 1]);
+  const yBase = yNowFit * 0.5 + yNowActual * 0.5;
+  const effSigma = Math.max(0.06, Math.min(0.30, sigma));
+  // Bear: no bullish drift, mean-revert to lower channel (-1.5σ); Mid: damped drift; Bull: full upper channel
   return {
     annualSlopePct: round2(clampedB * 240 * 100),
     sigmaPct: round2(effSigma * 100),
-    bear: Math.exp(yProj - 1.35 * effSigma),
-    mid: Math.exp(yProj),
-    bull: Math.exp(yProj + 1.35 * effSigma),
+    bear: Math.min(closes[n - 1] * 0.90, Math.exp(yBase - 1.5 * effSigma)),
+    mid: Math.exp(yBase + clampedB * (horizonDays * 0.6)),
+    bull: Math.exp(yBase + clampedB * horizonDays + 1.25 * effSigma),
   };
 }
 
-function ensureMonotonic(bear, mid, bull, minGapPct = 0.02) {
+function ensureMonotonic(bear, mid, bull, minGapPct = 0.02, maxBear = null) {
   const m = Math.max(1, mid);
-  const b = Math.min(bear, m * (1 - minGapPct));
+  let b = Math.min(bear, m * (1 - minGapPct));
+  if (maxBear != null && Number.isFinite(maxBear)) b = Math.min(b, maxBear);
   const u = Math.max(bull, m * (1 + minGapPct));
   return { bear: Math.round(b), mid: Math.round(m), bull: Math.round(u) };
 }
@@ -832,7 +835,7 @@ async function computeIndexValuation() {
       longMidRaw  = techLongMid  * 0.50 + peBands.fwd12mMid  * 0.50;
       longBullRaw = techLongBull * 0.50 + peBands.fwd12mBull * 0.50;
     }
-    const longH = ensureMonotonic(longBearRaw, longMidRaw, longBullRaw, 0.05);
+    const longH = ensureMonotonic(longBearRaw, longMidRaw, longBullRaw, 0.05, last.c * 0.94);
 
     const ma240BiasPct = round2(((last.c - ma240) / ma240) * 100);
     let stance = "⚖️ 合理區間整理";

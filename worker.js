@@ -3847,20 +3847,22 @@ async function _handleGet(request, env, ctx) {
         const err = Math.log(closes[i]) - (a + rawB * i);
         resSq += err * err;
       }
-      const regSigma = Math.max(0.08, Math.min(0.40, Math.sqrt(resSq / n)));
-      const clampedB = Math.max(-0.20 / 240, Math.min(0.32 / 240, rawB));
-      const yProj = (a + rawB * (n - 1)) + clampedB * 180;
+      const regSigma = Math.max(0.08, Math.min(0.35, Math.sqrt(resSq / n)));
+      const clampedB = Math.max(-0.20 / 240, Math.min(0.28 / 240, rawB));
+      const yBase = (a + rawB * (n - 1)) * 0.5 + Math.log(closes[n - 1]) * 0.5;
       regLong = {
         annualSlopePct: r2(clampedB * 240 * 100),
-        bear: Math.max(0.01, Math.exp(yProj - 1.35 * regSigma)),
-        mid: Math.max(0.01, Math.exp(yProj)),
-        bull: Math.max(0.01, Math.exp(yProj + 1.35 * regSigma)),
+        bear: Math.max(0.01, Math.min(closes[n - 1] * 0.88, Math.exp(yBase - 1.5 * regSigma))),
+        mid: Math.max(0.01, Math.exp(yBase + clampedB * 108)),
+        bull: Math.max(0.01, Math.exp(yBase + clampedB * 180 + 1.25 * regSigma)),
       };
     }
 
-    const ensureMono = (b, m, u, gap = 0.02) => {
+    const ensureMono = (b, m, u, gap = 0.02, maxBear = null) => {
       const mm = Math.max(0.01, m);
-      return { bear: r2(Math.max(0.01, Math.min(b, mm * (1 - gap)))), mid: r2(mm), bull: r2(Math.max(u, mm * (1 + gap))) };
+      let bb = Math.max(0.01, Math.min(b, mm * (1 - gap)));
+      if (maxBear != null && Number.isFinite(maxBear)) bb = Math.max(0.01, Math.min(bb, maxBear));
+      return { bear: r2(bb), mid: r2(mm), bull: r2(Math.max(u, mm * (1 + gap))) };
     };
 
     const s60 = rows.slice(-Math.min(60, n));
@@ -3990,7 +3992,7 @@ async function _handleGet(request, env, ctx) {
       longMidRaw  = techLongMid  * 0.50 + pbBands.fwd12mMid  * 0.50;
       longBullRaw = techLongBull * 0.50 + pbBands.fwd12mBull * 0.50;
     }
-    const longH = ensureMono(longBearRaw, longMidRaw, longBullRaw, 0.05);
+    const longH = ensureMono(longBearRaw, longMidRaw, longBullRaw, 0.05, last.c * 0.94);
 
     const ma240BiasPct = r2(((last.c - ma240) / ma240) * 100);
     let stance = "⚖️ 合理區間整理";

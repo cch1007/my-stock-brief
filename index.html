@@ -333,10 +333,11 @@
         <div class="rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 p-2.5 md:p-3 space-y-2">
           <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end text-xs">
             <label class="md:col-span-5 space-y-1">
-              <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">自訂總投資金額（元，即時依整張 1,000 股重算）</span>
-              <input id="sim-budget-input" type="number" min="100000" step="100000" value="1000000" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-extrabold text-slate-900 dark:text-white tabular-nums" />
+              <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">自訂總投資金額（0 = 無資金限制，每檔買 1 張）</span>
+              <input id="sim-budget-input" type="number" min="0" step="100000" value="0" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-extrabold text-slate-900 dark:text-white tabular-nums" />
             </label>
             <div class="md:col-span-4 flex flex-wrap items-center gap-1.5">
+              <button type="button" data-sim-preset="0" class="sim-preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition">無上限</button>
               <button type="button" data-sim-preset="500000" class="sim-preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition">50 萬</button>
               <button type="button" data-sim-preset="1000000" class="sim-preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition">100 萬</button>
               <button type="button" data-sim-preset="2000000" class="sim-preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition">200 萬</button>
@@ -359,7 +360,7 @@
         <!-- 6 大績效 KPI 卡 -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
           <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 p-2.5">
-            <div class="text-[11px] text-slate-500 dark:text-slate-400">模擬總資產</div>
+            <div id="sim-kpi-equity-lbl" class="text-[11px] text-slate-500 dark:text-slate-400">持股總市值</div>
             <div id="sim-kpi-equity" class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">--</div>
           </div>
           <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 p-2.5">
@@ -376,7 +377,7 @@
             <div id="sim-kpi-realized" class="text-sm md:text-base font-extrabold tabular-nums mt-0.5">--</div>
           </div>
           <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 p-2.5">
-            <div class="text-[11px] text-slate-500 dark:text-slate-400">可用現金</div>
+            <div id="sim-kpi-cash-lbl" class="text-[11px] text-slate-500 dark:text-slate-400">目前投入成本</div>
             <div id="sim-kpi-cash" class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">--</div>
           </div>
           <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 p-2.5">
@@ -415,7 +416,7 @@
           <div><strong class="text-slate-900 dark:text-white">兩段式全即時盤引擎（sim-v3.0）：</strong>盤後（15:30 / 20:30）由 GitHub Actions 建立 <strong>30–35 檔盤中突破觀察池</strong>（預算突破觸發價、防守價與 5 日均量）；台股開盤 <strong>09:05–13:20</strong> 由 Home Assistant Green 每 2 分鐘單次批次抓取證交所 MIS 五檔與大盤即時位階，盤中<strong>現價突破觸發價 ＋ 預估量 ≥ 1.5 倍均量 ＋ 大盤即時站上月季線</strong>即以<strong>賣一價（Ask 1）</strong>盤中直接進場。</div>
           <div><strong class="text-slate-900 dark:text-white">PWA 盤中即時浮動損益：</strong>交易時段（週一～五 09:00–13:35）網頁每 15 秒自動抓取持股與觀察池即時五檔報價，即時計算未實現損益、總資產與距停損距離，<strong>零額外 GitHub commit</strong>。</div>
           <div><strong class="text-slate-900 dark:text-white">T+0 當沖停損 vs. T+1 波段（可切換）：</strong><code>sim-v3.0</code> 預設開啟 <strong>T+0 當天觸價停損</strong>，當日進場後若跌破防守價即以<strong>買一價（Bid 1）</strong>當沖停損，並自動套用台股<strong>當沖證交稅 0.15%</strong>（隔日賣出維持 0.3%）；遇跌停鎖死則不假成交、待打開後出場。</div>
-          <div><strong class="text-slate-900 dark:text-white">動態防護與資金紀律：</strong>最多 <strong>5 檔</strong>、每檔 <strong>20%</strong>、限買<strong>整張（1,000 股）</strong>、單一產業最多 <strong>2 檔</strong>；獲利達 <strong>+10%</strong> 啟動移動停利（多頭回落 <strong>-8%</strong>，大盤即時跌破月線收緊至 <strong>-5%</strong>）；持有滿 <strong>10 交易日</strong>且報酬 <strong>&lt; +3%</strong> 時間停損換股。</div>
+          <div><strong class="text-slate-900 dark:text-white">無資金限制與動態防護：</strong><strong>不設總本金、單張金額、持股檔數與單一產業上限</strong>，每筆達標起漲訊號皆以<strong>整張（1,000 股）</strong>真實追蹤績效（前端仍可自訂金額重播試算）；獲利達 <strong>+10%</strong> 啟動移動停利（多頭回落 <strong>-8%</strong>，大盤即時跌破月線收緊至 <strong>-5%</strong>）；持有滿 <strong>10 交易日</strong>且報酬 <strong>&lt; +3%</strong> 時間停損換股。</div>
           <div><strong class="text-slate-900 dark:text-white">除權息防誤殺與 MFE/MAE 健檢：</strong>自動串接證交所／櫃買除權息預告，除息日等額下調防守價並將現金股利入帳；每筆交易同步追蹤最大浮盈（<strong>MFE</strong>）與最大回撤（<strong>MAE</strong>）。</div>
         </div>
       </section>
@@ -7882,13 +7883,16 @@
       const loadSettings = () => {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+          const hasExplicitV32 = saved.unlimitedMigrated === true;
+          const b = hasExplicitV32 ? Math.max(0, Number(saved.budget) || 0) : 0;
           return {
-            budget: Math.max(100000, Number(saved.budget) || 1000000),
+            budget: b,
             discount: Math.min(10, Math.max(0.1, Number(saved.discount) || 2.8)),
             allowDayTrade: saved.allowDayTrade !== undefined ? Boolean(saved.allowDayTrade) : true,
+            unlimitedMigrated: true,
           };
         } catch (_) {
-          return { budget: 1000000, discount: 2.8, allowDayTrade: true };
+          return { budget: 0, discount: 2.8, allowDayTrade: true, unlimitedMigrated: true };
         }
       };
 
@@ -7957,19 +7961,22 @@
         const minFee = cfg.minFee || 20;
         const taxRate = cfg.taxRate || 0.003;
         const lotSize = cfg.lotSize || 1000;
-        const maxPositions = cfg.maxPositions || 5;
+        const maxPositions = Number(cfg.maxPositions) || 0;
         const posPct = cfg.positionPct || 0.20;
-        const singleLotMaxPct = cfg.singleLotMaxPct || 0.25;
+        const singleLotMaxPct = Number(cfg.singleLotMaxPct) || 0;
         const calcFee = (amt) => Math.max(minFee, Math.round(amt * feeRate * feeDisc));
         const calcTax = (amt) => Math.round(amt * taxRate);
 
         const basePosMap = new Map((data.positions || []).map((p) => [String(p.sym), p]));
-        const isDefault = Math.round(userBudget) === (cfg.baseCapital || 1000000) && Math.abs(feeDisc - (cfg.feeDiscount || 0.28)) < 0.0005;
+        const isUnlimited = Number(userBudget) <= 0;
+        const isDefault = (isUnlimited && Boolean(cfg.unlimitedCapital) && Math.abs(feeDisc - (cfg.feeDiscount || 0.28)) < 0.0005)
+          || (!isUnlimited && !cfg.unlimitedCapital && Math.round(userBudget) === (cfg.baseCapital || 1000000) && Math.abs(feeDisc - (cfg.feeDiscount || 0.28)) < 0.0005);
 
         if (isDefault) {
           return {
-            capital: cfg.baseCapital || 1000000,
-            cash: data.cash ?? 1000000,
+            unlimited: Boolean(cfg.unlimitedCapital),
+            capital: cfg.unlimitedCapital ? 0 : (cfg.baseCapital || 1000000),
+            cash: cfg.unlimitedCapital ? 0 : (data.cash ?? 1000000),
             positions: data.positions || [],
             trades: data.trades || [],
             equityCurve: data.equityCurve || [],
@@ -7977,26 +7984,32 @@
           };
         }
 
-        let cash = userBudget;
+        let cash = isUnlimited ? 0 : userBudget;
+        let peakInvested = 0;
+        let cumInvested = 0;
         const openMap = new Map();
         const trades = [];
 
         for (const tr of (data.trades || [])) {
           const sym = String(tr.sym);
           if (tr.action === "BUY") {
-            if (openMap.has(sym) || openMap.size >= maxPositions) continue;
-            const curMkt = Array.from(openMap.values()).reduce((s, p) => s + p.entryPrice * p.shares, 0);
-            const eqNow = cash + curMkt;
-            const slotBudget = Math.min(cash, eqNow * posPct);
-            const oneLotAmt = tr.price * lotSize;
-            const oneLotTot = oneLotAmt + calcFee(oneLotAmt);
-            let lots = Math.floor(slotBudget / (oneLotAmt * (1 + feeRate * feeDisc)));
-            if (lots === 0 && oneLotAmt <= eqNow * singleLotMaxPct && cash >= oneLotTot) lots = 1;
-            if (lots <= 0) continue;
+            if (openMap.has(sym) || (maxPositions > 0 && openMap.size >= maxPositions)) continue;
+            let lots = Math.max(1, Number(cfg.fixedLotsPerTrade) || 1);
+            if (!isUnlimited) {
+              const curMkt = Array.from(openMap.values()).reduce((s, p) => s + p.entryPrice * p.shares, 0);
+              const eqNow = cash + curMkt;
+              const slotBudget = Math.min(cash, eqNow * posPct);
+              const oneLotAmt = tr.price * lotSize;
+              const oneLotTot = oneLotAmt + calcFee(oneLotAmt);
+              lots = Math.floor(slotBudget / (oneLotAmt * (1 + feeRate * feeDisc)));
+              const effMax = (singleLotMaxPct <= 0 || singleLotMaxPct >= 1) ? 1.0 : singleLotMaxPct;
+              if (lots === 0 && oneLotAmt <= eqNow * effMax && cash >= oneLotTot) lots = 1;
+              if (lots <= 0) continue;
+            }
             let shares = lots * lotSize;
             let gross = tr.price * shares;
             let fee = calcFee(gross);
-            if (gross + fee > cash) {
+            if (!isUnlimited && gross + fee > cash) {
               lots = Math.max(0, lots - 1);
               if (lots <= 0) continue;
               shares = lots * lotSize;
@@ -8004,7 +8017,8 @@
               fee = calcFee(gross);
             }
             const totalCost = gross + fee;
-            cash -= totalCost;
+            if (!isUnlimited) cash -= totalCost;
+            cumInvested += totalCost;
             const basePos = basePosMap.get(sym);
             const posObj = {
               sym,
@@ -8027,6 +8041,8 @@
               buyReason: tr.reason,
             };
             openMap.set(sym, posObj);
+            const curInv = Array.from(openMap.values()).reduce((s, p) => s + p.totalCost, 0);
+            if (curInv > peakInvested) peakInvested = curInv;
             trades.push({ ...tr, lots, shares, grossAmount: gross, fee, tax: 0, netAmount: totalCost });
           } else if (tr.action === "SELL") {
             const pos = openMap.get(sym);
@@ -8037,9 +8053,12 @@
             const netProceeds = gross - fee - tax;
             const pnl = netProceeds - pos.totalCost;
             const pnlPct = (pnl / pos.totalCost) * 100;
-            cash += netProceeds;
+            if (!isUnlimited) cash += netProceeds;
             openMap.delete(sym);
             trades.push({ ...tr, lots: pos.lots, shares: pos.shares, grossAmount: gross, fee, tax, netAmount: netProceeds, pnl, pnlPct });
+          } else if (tr.action === "DIVIDEND") {
+            if (!isUnlimited) cash += Number(tr.netAmount || 0);
+            trades.push(tr);
           }
         }
 
@@ -8052,15 +8071,20 @@
         });
 
         const marketValue = positions.reduce((s, p) => s + (p.currentPrice || p.entryPrice) * p.shares, 0);
-        const totalEquity = cash + marketValue;
-        const totalPnl = totalEquity - userBudget;
-        const totalReturnPct = (totalPnl / userBudget) * 100;
+        const investedCost = positions.reduce((s, p) => s + (p.totalCost || 0), 0);
         const sells = trades.filter((t) => t.action === "SELL");
-        const realizedPnl = sells.reduce((s, t) => s + (t.pnl || 0), 0);
+        const divs = trades.filter((t) => t.action === "DIVIDEND");
+        const totalDividends = divs.reduce((s, t) => s + (Number(t.netAmount) || 0), 0);
+        const realizedPnl = sells.reduce((s, t) => s + (t.pnl || 0), 0) + totalDividends;
         const unrealizedPnl = positions.reduce((s, p) => s + (p.unrealizedPnl || 0), 0);
+        const totalEquity = isUnlimited ? marketValue : (cash + marketValue);
+        const totalPnl = isUnlimited ? (realizedPnl + unrealizedPnl) : (totalEquity - userBudget);
+        const retBase = isUnlimited ? (peakInvested || investedCost || cumInvested) : userBudget;
+        const totalReturnPct = retBase > 0 ? (totalPnl / retBase) * 100 : 0;
         const winCount = sells.filter((t) => (t.pnl || 0) > 0).length;
         const winRate = sells.length > 0 ? (winCount / sells.length) * 100 : null;
-        const scaleRatio = userBudget / (cfg.baseCapital || 1000000);
+        const baseDenom = (cfg.baseCapital && cfg.baseCapital > 0) ? cfg.baseCapital : 1000000;
+        const scaleRatio = isUnlimited ? 1 : (userBudget / baseDenom);
         const equityCurve = (data.equityCurve || []).map((pt, idx, arr) => ({
           ...pt,
           equity: idx === arr.length - 1 ? Math.round(totalEquity) : Math.round(pt.equity * scaleRatio),
@@ -8068,20 +8092,26 @@
         }));
 
         return {
-          capital: userBudget,
-          cash,
+          unlimited: isUnlimited,
+          capital: isUnlimited ? 0 : userBudget,
+          cash: isUnlimited ? 0 : cash,
           positions,
           trades,
           equityCurve,
           summary: {
-            baseCapital: userBudget,
-            cash,
+            unlimitedCapital: isUnlimited,
+            baseCapital: isUnlimited ? 0 : userBudget,
+            cash: isUnlimited ? 0 : cash,
+            investedCost,
+            peakInvested,
+            cumulativeInvested: cumInvested,
             marketValue,
             totalEquity,
             totalPnl,
             totalReturnPct,
             realizedPnl,
             unrealizedPnl,
+            totalDividends,
             positionCount: positions.length,
             maxPositions,
             closedTrades: sells.length,
@@ -8154,12 +8184,20 @@
         });
         view.positions = livePositions;
         const s = { ...view.summary };
+        const isUnlimitedView = Boolean(view.unlimited || s.unlimitedCapital);
         if (hasLiveOverlay) {
           s.marketValue = Math.round(liveMktVal * 100) / 100;
           s.unrealizedPnl = Math.round(liveUnrealized * 100) / 100;
-          s.totalEquity = Math.round((Number(view.cash || 0) + liveMktVal) * 100) / 100;
-          s.totalPnl = Math.round((s.totalEquity - Number(view.capital || 1000000)) * 100) / 100;
-          s.totalReturnPct = view.capital > 0 ? Math.round((s.totalPnl / view.capital) * 10000) / 100 : 0;
+          if (isUnlimitedView) {
+            s.totalEquity = s.marketValue;
+            s.totalPnl = Math.round((Number(s.realizedPnl || 0) + liveUnrealized) * 100) / 100;
+            const rb = Number(s.peakInvested || s.investedCost || s.cumulativeInvested || 0);
+            s.totalReturnPct = rb > 0 ? Math.round((s.totalPnl / rb) * 10000) / 100 : 0;
+          } else {
+            s.totalEquity = Math.round((Number(view.cash || 0) + liveMktVal) * 100) / 100;
+            s.totalPnl = Math.round((s.totalEquity - Number(view.capital || 1000000)) * 100) / 100;
+            s.totalReturnPct = view.capital > 0 ? Math.round((s.totalPnl / view.capital) * 10000) / 100 : 0;
+          }
         }
 
         // 更新 T+0 / T+1 切換鈕外觀
@@ -8185,8 +8223,12 @@
         }
         if (updatedEl) updatedEl.textContent = `帳本日：${rawData.lastRunDate || "--"}`;
         if (hintEl) {
-          const slotAmt = Math.round(settings.budget * ((rawData.config?.positionPct) || 0.2));
-          hintEl.firstElementChild.textContent = `單檔配置 20% ≈ ${slotAmt.toLocaleString()} 元｜最多 ${s.maxPositions || 5} 檔｜限買整張 1,000 股｜手續費 ${settings.discount} 折`;
+          if (isUnlimitedView) {
+            hintEl.firstElementChild.textContent = `無資金／檔數上限（每檔固定買進 ${cfg.fixedLotsPerTrade || 1} 張 = 1,000 股）｜手續費 ${settings.discount} 折`;
+          } else {
+            const slotAmt = Math.round(settings.budget * ((rawData.config?.positionPct) || 0.2));
+            hintEl.firstElementChild.textContent = `單檔配置 20% ≈ ${slotAmt.toLocaleString()} 元｜${s.maxPositions > 0 ? `最多 ${s.maxPositions} 檔` : "檔數無上限"}｜限買整張 1,000 股｜手續費 ${settings.discount} 折`;
+          }
         }
         if (statusTextEl) statusTextEl.textContent = rawData.marketStatusText || "";
 
@@ -8206,14 +8248,17 @@
           el.textContent = txt;
           if (cls) el.className = cls;
         };
+        setTxt("sim-kpi-equity-lbl", isUnlimitedView ? "持股總市值" : "模擬總資產");
         setTxt("sim-kpi-equity", fmtMoney(s.totalEquity));
         setTxt("sim-kpi-return", fmtPct(s.totalReturnPct), `text-sm md:text-base font-extrabold tabular-nums mt-0.5 ${pnlColor(s.totalReturnPct)}`);
         setTxt("sim-kpi-twii", `同期大盤 ${fmtPct(s.twiiReturnPct)}`);
         setTxt("sim-kpi-unrealized", fmtSignedMoney(s.unrealizedPnl), `text-sm md:text-base font-extrabold tabular-nums mt-0.5 ${pnlColor(s.unrealizedPnl)}`);
         setTxt("sim-kpi-realized", fmtSignedMoney(s.realizedPnl), `text-sm md:text-base font-extrabold tabular-nums mt-0.5 ${pnlColor(s.realizedPnl)}`);
-        setTxt("sim-kpi-cash", fmtMoney(s.cash));
+        setTxt("sim-kpi-cash-lbl", isUnlimitedView ? "目前投入成本" : "可用現金");
+        setTxt("sim-kpi-cash", fmtMoney(isUnlimitedView ? (s.investedCost || 0) : s.cash));
         const wrTxt = s.winRate === null || s.winRate === undefined ? "尚無平倉" : `${Number(s.winRate).toFixed(0)}% (${s.winCount}/${s.closedTrades})`;
-        setTxt("sim-kpi-stats", `${s.positionCount}/${s.maxPositions || 5} 檔 · ${wrTxt}`);
+        const posCapStr = Number(s.maxPositions) > 0 ? `${s.positionCount}/${s.maxPositions} 檔` : `${s.positionCount} 檔 (無上限)`;
+        setTxt("sim-kpi-stats", `${posCapStr} · ${wrTxt}`);
         setTxt("sim-kpi-mdd", `最大回撤 ${Number(s.maxDrawdownPct || 0).toFixed(2)}%`);
 
         renderChart(view.equityCurve);
@@ -8223,7 +8268,8 @@
           const maeTxt = s.avgMaePct != null ? `${Number(s.avgMaePct).toFixed(1)}%` : "--";
           const divTxt = fmtMoney(s.totalDividends || 0);
           const trailTxt = `-${s.activeTrailDropPct || (rawData.marketBull20 === false ? 5 : 8)}%${rawData.marketBull20 === false ? "（破月線收緊）" : ""}`;
-          qBar.innerHTML = `<span>📊 <strong>交易健檢</strong>：平均最大浮盈 MFE <strong class="text-rose-600 dark:text-rose-400">${mfeTxt}</strong>｜平均最大回撤 MAE <strong class="text-emerald-600 dark:text-emerald-400">${maeTxt}</strong></span><span>💰 累積除息 <strong>${divTxt}</strong>｜移動停利 <strong>${trailTxt}</strong>｜單產業上限 <strong>2 檔</strong>｜時間停損 <strong>10 日 &lt;3%</strong></span>`;
+          const indLimitTxt = Number(cfg.maxPerIndustry) > 0 ? `單產業上限 <strong>${cfg.maxPerIndustry} 檔</strong>` : `<strong>無資金／產業／檔數上限</strong>`;
+          qBar.innerHTML = `<span>📊 <strong>交易健檢</strong>：平均最大浮盈 MFE <strong class="text-rose-600 dark:text-rose-400">${mfeTxt}</strong>｜平均最大回撤 MAE <strong class="text-emerald-600 dark:text-emerald-400">${maeTxt}</strong></span><span>💰 累積除息 <strong>${divTxt}</strong>｜移動停利 <strong>${trailTxt}</strong>｜${indLimitTxt}｜時間停損 <strong>10 日 &lt;3%</strong></span>`;
         }
 
         // 次交易日 09:05 排隊候選名單
@@ -8386,8 +8432,10 @@
       };
 
       const onSettingChange = () => {
-        settings.budget = Math.max(100000, Number(budgetEl.value) || 1000000);
+        const rawB = Number(budgetEl.value);
+        settings.budget = (!Number.isNaN(rawB) && rawB >= 0) ? rawB : 0;
         settings.discount = Math.min(10, Math.max(0.1, Number(discountEl?.value) || 2.8));
+        settings.unlimitedMigrated = true;
         saveSettings(settings);
         renderSim();
       };

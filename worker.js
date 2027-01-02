@@ -3544,22 +3544,40 @@ async function _handleGet(request, env, ctx) {
     return _jsonResponse(payload);
   }
 
-  // Mode: valuation (v4.99) -> 任意台股個股／ETF 即時三維共振雙軌估值（Yahoo 2年日K ＋ TWSE/TPEx 官方 PE/PB）
+  // Mode: valuation (v5.10) -> 任意台股個股／ETF 即時三維共振雙軌估值（Yahoo 2年日K ＋ 5年真實歷史 PE/PB 分位數河流 ＋ 2年對數回歸通道）
   if (mode === "valuation") {
     const rawSym = String(params.get("sym") || "").trim().toUpperCase().replace(/\.(TW|TWO)$/i, "");
     if (!rawSym || !/^[0-9A-Z]{4,6}$/.test(rawSym)) {
       return _jsonResponse({ ok: false, error: "invalid_symbol", message: "請輸入正確的台股代碼（例如 2330、3017、00663L）" }, 400);
     }
-    const cacheKey = `v499c_valuation_${rawSym}`;
+    const cacheKey = `v510_valuation_${rawSym}`;
     const hit = await _edgeCacheGet(cacheKey, bypassCache);
     if (hit) return _jsonResponse(hit);
 
     const r2 = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
+    const fmtTwDate = (sec) => {
+      const p = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+      }).formatToParts(new Date(sec * 1000));
+      return `${p.find((x) => x.type === "year").value}-${p.find((x) => x.type === "month").value}-${p.find((x) => x.type === "day").value}`;
+    };
     const fmtRocDate = (s) => {
       const str = String(s || "").trim();
       if (str.length === 7) return `${Number(str.slice(0, 3)) + 1911}-${str.slice(3, 5)}-${str.slice(5, 7)}`;
       if (str.length === 8) return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`;
       return str;
+    };
+    const quantile = (sorted, qv) => {
+      if (!sorted.length) return null;
+      const pos = (sorted.length - 1) * qv;
+      const lo = Math.floor(pos), hi = Math.ceil(pos);
+      return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+    };
+    const pctRank = (sorted, val) => {
+      if (!sorted.length || !Number.isFinite(val)) return null;
+      let below = 0;
+      for (const x of sorted) if (x <= val) below++;
+      return Math.round((below / sorted.length) * 100);
     };
 
     // 1. Fetch 2y daily OHLC (try .TW then .TWO)
@@ -3590,7 +3608,7 @@ async function _handleGet(request, env, ctx) {
     for (let i = 0; i < ts.length; i++) {
       if (q.close?.[i] > 0 && q.high?.[i] > 0 && q.low?.[i] > 0 && q.open?.[i] > 0) {
         rows.push({
-          d: new Date(ts[i] * 1000).toISOString().slice(0, 10),
+          d: fmtTwDate(ts[i]),
           o: r2(q.open[i]), h: r2(q.high[i]), l: r2(q.low[i]), c: r2(q.close[i]),
         });
       }
@@ -3708,7 +3726,61 @@ async function _handleGet(request, env, ctx) {
       return null;
     };
 
-    const [fundMap, brokerRaw] = await Promise.all([fetchFundMap(), fetchBrokerConsensus(rawSym)]);
+    const fetchHistPer = async (sym) => {
+      if (/^00/.test(sym)) return null;
+      const hk = `v510_hist_per_${sym}`;
+      const hitMem = _memGet(hk);
+      if (hitMem !== null) return hitMem;
+      if (env && env.STOCK_KV) {
+        try {
+          const hitKv = await env.STOCK_KV.get(hk);
+          if (hitKv) {
+            const parsed = JSON.parse(hitKv);
+            _memSet(hk, parsed, 21600000);
+            return parsed;
+          }
+        } catch (_) {}
+      }
+      try {
+        const start5y = new Date(Date.now() - 1825 * 86400000).toISOString().slice(0, 10);
+        const rFm = await _fetchSafe(
+          `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPER&data_id=${encodeURIComponent(sym)}&start_date=${start5y}`,
+          { headers: BASE_HEADERS },
+          5500
+        );
+        if (rFm.ok && rFm.text) {
+          const fj = JSON.parse(rFm.text);
+          const arr = Array.isArray(fj.data) ? fj.data : [];
+          const pers = arr.map((x) => Number(x.PER)).filter((v) => Number.isFinite(v) && v > 0 && v < 200).sort((a, b) => a - b);
+          const pbrs = arr.map((x) => Number(x.PBR)).filter((v) => Number.isFinite(v) && v > 0 && v < 50).sort((a, b) => a - b);
+          const resObj = {
+            peQ: pers.length >= 30 ? [quantile(pers, 0.15), quantile(pers, 0.40), quantile(pers, 0.65), quantile(pers, 0.85)].map((v) => r2(v)) : null,
+            pbQ: pbrs.length >= 30 ? [quantile(pbrs, 0.15), quantile(pbrs, 0.40), quantile(pbrs, 0.65), quantile(pbrs, 0.85)].map((v) => r2(v)) : null,
+            peSample: pers,
+            pbSample: pbrs,
+            years: arr.length ? Math.max(1, Math.round(arr.length / 240)) : 0,
+          };
+          const compact = {
+            peQ: resObj.peQ,
+            pbQ: resObj.pbQ,
+            peCount: pers.length,
+            pbCount: pbrs.length,
+            // Store decile breakpoints (0..100 step 5) for fast percentile rank without bloating KV
+            peGrid: pers.length >= 30 ? Array.from({ length: 21 }, (_, idx) => r2(quantile(pers, idx / 20))) : null,
+            pbGrid: pbrs.length >= 30 ? Array.from({ length: 21 }, (_, idx) => r2(quantile(pbrs, idx / 20))) : null,
+            years: resObj.years,
+          };
+          _memSet(hk, compact, 21600000);
+          if (env && env.STOCK_KV) {
+            try { await env.STOCK_KV.put(hk, JSON.stringify(compact), { expirationTtl: 604800 }); } catch (_) {}
+          }
+          return compact;
+        }
+      } catch (_) {}
+      return null;
+    };
+
+    const [fundMap, brokerRaw, histPer] = await Promise.all([fetchFundMap(), fetchBrokerConsensus(rawSym), fetchHistPer(rawSym)]);
     const fRec = fundMap[rawSym] || null;
     const isEtf = /^00/.test(rawSym);
     const metaName = fRec?.name || chartRes.meta?.shortName || rawSym;
@@ -3716,6 +3788,7 @@ async function _handleGet(request, env, ctx) {
 
     const n = rows.length;
     const last = rows[n - 1];
+    const closes = rows.map((r) => r.c);
     const smaAt = (idx, k) => {
       const st = Math.max(0, idx - k + 1);
       let s = 0;
@@ -3747,29 +3820,94 @@ async function _handleGet(request, env, ctx) {
     }
     const atr14 = r2(atrSum / atrLen);
 
+    // 60-day daily log-return volatility cone
+    const retWin = Math.min(60, n - 1);
+    const logRets = [];
+    for (let i = n - retWin; i < n; i++) {
+      if (rows[i - 1].c > 0 && rows[i].c > 0) logRets.push(Math.log(rows[i].c / rows[i - 1].c));
+    }
+    const retMean = logRets.length ? logRets.reduce((a, b) => a + b, 0) / logRets.length : 0;
+    const sigmaD = logRets.length > 5
+      ? Math.sqrt(logRets.reduce((a, r) => a + (r - retMean) ** 2, 0) / logRets.length)
+      : (atr14 / Math.max(0.01, last.c)) * 0.7;
+
+    // 2-Year Log-Linear Regression Channel (樂活五線譜原理)
+    let regLong = null;
+    if (n >= 30) {
+      let sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (let i = 0; i < n; i++) {
+        const y = Math.log(closes[i]);
+        sx += i; sy += y; sxx += i * i; sxy += i * y;
+      }
+      const denom = n * sxx - sx * sx;
+      const rawB = denom > 0 ? (n * sxy - sx * sy) / denom : 0;
+      const a = (sy - rawB * sx) / n;
+      let resSq = 0;
+      for (let i = 0; i < n; i++) {
+        const err = Math.log(closes[i]) - (a + rawB * i);
+        resSq += err * err;
+      }
+      const regSigma = Math.max(0.08, Math.min(0.40, Math.sqrt(resSq / n)));
+      const clampedB = Math.max(-0.20 / 240, Math.min(0.32 / 240, rawB));
+      const yProj = (a + rawB * (n - 1)) + clampedB * 180;
+      regLong = {
+        annualSlopePct: r2(clampedB * 240 * 100),
+        bear: Math.max(0.01, Math.exp(yProj - 1.35 * regSigma)),
+        mid: Math.max(0.01, Math.exp(yProj)),
+        bull: Math.max(0.01, Math.exp(yProj + 1.35 * regSigma)),
+      };
+    }
+
+    const ensureMono = (b, m, u, gap = 0.02) => {
+      const mm = Math.max(0.01, m);
+      return { bear: r2(Math.max(0.01, Math.min(b, mm * (1 - gap)))), mid: r2(mm), bull: r2(Math.max(u, mm * (1 + gap))) };
+    };
+
     const s60 = rows.slice(-Math.min(60, n));
     const hi60 = Math.max(...s60.map((x) => x.h));
     const lo60 = Math.min(...s60.map((x) => x.l));
     const span60 = Math.max(0.01, hi60 - lo60);
 
-    // Short-term (1-2w): Box + Bollinger + ATR
-    const shortBear = r2(Math.max(0.01, Math.min(bbLower, last.c - 2 * atr14)));
-    const shortMid = ma20;
-    const shortBull = r2(Math.max(bbUpper, last.c + 2.5 * atr14));
+    // Short-term (1-2w, T=10): Dynamic mean-reversion + Volatility Cone + Bollinger/ATR
+    const cone10 = last.c * sigmaD * Math.sqrt(10);
+    const shortMidRaw = last.c * 0.65 + ma20 * 0.35;
+    const shortBearRaw = Math.max(0.01, Math.min(bbLower, shortMidRaw - Math.max(1.15 * cone10, 1.8 * atr14)));
+    const shortBullRaw = Math.max(bbUpper, shortMidRaw + Math.max(1.15 * cone10, 2.0 * atr14));
+    const shortH = ensureMono(shortBearRaw, shortMidRaw, shortBullRaw, 0.015);
 
-    // Official PE / PB Adaptive River Bands
+    // Official PE / PB Historical Quantile River (Real 5Y P15/P40/P65/P85 via FinMind, fallback only for brand-new IPOs)
     const pe = (!isEtf && fRec?.pe > 0 && fRec.pe < 300) ? fRec.pe : null;
     const pb = (!isEtf && fRec?.pb > 0 && fRec.pb < 50) ? fRec.pb : null;
     const impliedEps = pe ? r2(last.c / pe) : null;
     const impliedBvps = pb ? r2(last.c / pb) : null;
+    const impliedRoePct = (pe && pb) ? r2((pb / pe) * 100) : null;
+
+    const gridPctRank = (grid, val) => {
+      if (!Array.isArray(grid) || !grid.length || !Number.isFinite(val)) return null;
+      let idx = 0;
+      while (idx < grid.length && grid[idx] <= val) idx++;
+      return Math.min(99, Math.max(1, Math.round((idx / grid.length) * 100)));
+    };
 
     let peBands = null;
+    const peIsHist = Boolean(histPer && Array.isArray(histPer.peQ) && histPer.peQ.length === 4);
+    const pePercentile = (pe && peIsHist) ? gridPctRank(histPer.peGrid, pe) : null;
     if (impliedEps && impliedEps > 0) {
-      const m1 = Math.max(6, Math.round(pe * 0.78));
-      const m2 = Math.max(m1 + 2, Math.round(pe * 0.96));
-      const m3 = Math.max(m2 + 2, Math.round(pe * 1.12));
-      const m4 = Math.max(m3 + 2, Math.round(pe * 1.30));
+      let m1, m2, m3, m4;
+      if (peIsHist) {
+        [m1, m2, m3, m4] = histPer.peQ.map((v) => Math.max(4, r2(v)));
+        if (m2 <= m1) m2 = r2(m1 * 1.15);
+        if (m3 <= m2) m3 = r2(m2 * 1.15);
+        if (m4 <= m3) m4 = r2(m3 * 1.15);
+      } else {
+        m1 = Math.max(6, Math.round(pe * 0.78));
+        m2 = Math.max(m1 + 2, Math.round(pe * 0.96));
+        m3 = Math.max(m2 + 2, Math.round(pe * 1.12));
+        m4 = Math.max(m3 + 2, Math.round(pe * 1.30));
+      }
       peBands = {
+        isHistorical: peIsHist,
+        years: peIsHist ? histPer.years : 0,
         levels: [
           { label: `PE ${m1}x`, mult: m1, val: r2(impliedEps * m1) },
           { label: `PE ${m2}x`, mult: m2, val: r2(impliedEps * m2) },
@@ -3777,48 +3915,88 @@ async function _handleGet(request, env, ctx) {
           { label: `PE ${m4}x`, mult: m4, val: r2(impliedEps * m4) },
         ],
         fwd12mBear: r2(impliedEps * m1),
-        fwd12mMid: r2(impliedEps * 1.08 * ((m2 + m3) / 2)),
-        fwd12mBull: r2(impliedEps * 1.08 * m4),
+        fwd12mMid: r2(impliedEps * 1.06 * ((m2 + m3) / 2)),
+        fwd12mBull: r2(impliedEps * 1.06 * m4),
       };
     }
 
     let pbBands = null;
+    const pbIsHist = Boolean(histPer && Array.isArray(histPer.pbQ) && histPer.pbQ.length === 4);
+    const pbPercentile = (pb && pbIsHist) ? gridPctRank(histPer.pbGrid, pb) : null;
     if (impliedBvps && impliedBvps > 0) {
-      const b1 = Math.max(0.6, Math.round(pb * 7.5) / 10);
-      const b2 = Math.max(b1 + 0.2, Math.round(pb * 9.5) / 10);
-      const b3 = Math.max(b2 + 0.2, Math.round(pb * 11.5) / 10);
-      const b4 = Math.max(b3 + 0.2, Math.round(pb * 13.5) / 10);
+      let b1, b2, b3, b4;
+      if (pbIsHist) {
+        [b1, b2, b3, b4] = histPer.pbQ.map((v) => Math.max(0.4, r2(v)));
+        if (b2 <= b1) b2 = r2(b1 + 0.2);
+        if (b3 <= b2) b3 = r2(b2 + 0.2);
+        if (b4 <= b3) b4 = r2(b3 + 0.2);
+      } else {
+        b1 = Math.max(0.6, Math.round(pb * 7.5) / 10);
+        b2 = Math.max(b1 + 0.2, Math.round(pb * 9.5) / 10);
+        b3 = Math.max(b2 + 0.2, Math.round(pb * 11.5) / 10);
+        b4 = Math.max(b3 + 0.2, Math.round(pb * 13.5) / 10);
+      }
       pbBands = {
+        isHistorical: pbIsHist,
+        years: pbIsHist ? histPer.years : 0,
         levels: [
           { label: `PB ${b1.toFixed(1)}x`, mult: b1, val: r2(impliedBvps * b1) },
           { label: `PB ${b2.toFixed(1)}x`, mult: b2, val: r2(impliedBvps * b2) },
           { label: `PB ${b3.toFixed(1)}x`, mult: b3, val: r2(impliedBvps * b3) },
           { label: `PB ${b4.toFixed(1)}x`, mult: b4, val: r2(impliedBvps * b4) },
         ],
+        fwd12mBear: r2(impliedBvps * b1),
+        fwd12mMid: r2(impliedBvps * ((b2 + b3) / 2)),
+        fwd12mBull: r2(impliedBvps * b4),
       };
     }
 
-    // Medium-term (1-3m)
-    const fib382 = r2(lo60 + span60 * 0.382);
-    const fib500 = r2(lo60 + span60 * 0.5);
-    const fib618 = r2(lo60 + span60 * 0.618);
-    const techMedMid = last.c < ma60 ? fib382 : r2(Math.max(ma60, last.c * 1.06));
-    const techMedBull = last.c < ma60 ? r2((fib500 + fib618) / 2) : r2(hi60 + span60 * 0.382);
-    const medBear = r2(lo60);
-    const medMid = peBands ? r2(techMedMid * 0.7 + peBands.levels[1].val * 0.3) : techMedMid;
-    const medBull = peBands ? r2(techMedBull * 0.7 + peBands.levels[2].val * 0.3) : techMedBull;
+    // Medium-term (1-3m, T=45): Smooth MA60 momentum blend (no cliff) + Fib + Vol Cone + Historical PE/PB anchor
+    const fib382 = lo60 + span60 * 0.382;
+    const fib500 = lo60 + span60 * 0.5;
+    const fib618 = lo60 + span60 * 0.618;
+    const alpha60 = Math.max(0, Math.min(1, ((last.c - ma60) / (ma60 * 0.14)) * 0.5 + 0.5));
+    const techMedMid = (1 - alpha60) * fib382 + alpha60 * Math.max(ma60, last.c * 1.05);
+    const techMedBull = (1 - alpha60) * ((fib500 + fib618) / 2) + alpha60 * (hi60 + span60 * 0.25);
+    const cone45 = last.c * sigmaD * Math.sqrt(45);
+    const techMedBear = Math.max(0.01, Math.min(lo60, last.c - 1.1 * cone45));
 
-    // Long-term (6-12m)
-    const techLongBear = r2(ma240 * 0.82);
-    const techLongMid = r2(ma240 * 1.10);
-    const techLongBull = r2(ma240 * 1.30);
-    const longBear = peBands ? r2(techLongBear * 0.5 + peBands.fwd12mBear * 0.5) : techLongBear;
-    const longMid = peBands ? r2(techLongMid * 0.5 + peBands.fwd12mMid * 0.5) : techLongMid;
-    const longBull = peBands ? r2(techLongBull * 0.5 + peBands.fwd12mBull * 0.5) : techLongBull;
+    const medFundMid = peBands ? ((peBands.levels[1].val + peBands.levels[2].val) / 2) : (pbBands ? pbBands.fwd12mMid : null);
+    const medFundBull = peBands ? peBands.levels[3].val : (pbBands ? pbBands.fwd12mBull : null);
+    const medFundBear = peBands ? peBands.levels[0].val : (pbBands ? pbBands.fwd12mBear : null);
+    const medH = ensureMono(
+      medFundBear ? (techMedBear * 0.75 + medFundBear * 0.25) : techMedBear,
+      medFundMid  ? (techMedMid  * 0.70 + medFundMid  * 0.30) : techMedMid,
+      medFundBull ? (techMedBull * 0.70 + medFundBull * 0.30) : techMedBull,
+      0.03
+    );
+
+    // Long-term (6-12m): 2Y Log Regression Channel + Real Historical PE/PB Dual Track
+    const techLongBear = regLong ? regLong.bear : ma240 * 0.82;
+    const techLongMid = regLong ? regLong.mid : ma240 * 1.10;
+    const techLongBull = regLong ? regLong.bull : ma240 * 1.30;
+
+    let longBearRaw = techLongBear, longMidRaw = techLongMid, longBullRaw = techLongBull;
+    if (peBands && pbBands) {
+      longBearRaw = techLongBear * 0.35 + peBands.fwd12mBear * 0.45 + pbBands.fwd12mBear * 0.20;
+      longMidRaw  = techLongMid  * 0.35 + peBands.fwd12mMid  * 0.45 + pbBands.fwd12mMid  * 0.20;
+      longBullRaw = techLongBull * 0.35 + peBands.fwd12mBull * 0.45 + pbBands.fwd12mBull * 0.20;
+    } else if (peBands) {
+      longBearRaw = techLongBear * 0.45 + peBands.fwd12mBear * 0.55;
+      longMidRaw  = techLongMid  * 0.45 + peBands.fwd12mMid  * 0.55;
+      longBullRaw = techLongBull * 0.45 + peBands.fwd12mBull * 0.55;
+    } else if (pbBands) {
+      longBearRaw = techLongBear * 0.50 + pbBands.fwd12mBear * 0.50;
+      longMidRaw  = techLongMid  * 0.50 + pbBands.fwd12mMid  * 0.50;
+      longBullRaw = techLongBull * 0.50 + pbBands.fwd12mBull * 0.50;
+    }
+    const longH = ensureMono(longBearRaw, longMidRaw, longBullRaw, 0.05);
 
     const ma240BiasPct = r2(((last.c - ma240) / ma240) * 100);
     let stance = "⚖️ 合理區間整理";
-    if (last.c > ma20 && last.c > ma60 && ma240BiasPct <= 30) stance = "🔥 多頭共振順風";
+    if (pePercentile !== null && pePercentile >= 82) stance = `⚠️ 估值處近${histPer.years}年高檔 (P${pePercentile})`;
+    else if (pePercentile !== null && pePercentile <= 25 && last.c < ma60) stance = `💎 歷史低估值觀察區 (P${pePercentile})`;
+    else if (last.c > ma20 && last.c > ma60 && ma240BiasPct <= 30) stance = "🔥 多頭共振順風";
     else if (last.c > ma20 && ma240BiasPct > 30) stance = "⚠️ 多頭但正乖離偏高";
     else if (last.c < ma240) stance = "💎 跌破年線・價值觀察區";
     else if (last.c < ma20 && last.c < ma60) stance = "🛡️ 空方修正・防守觀察";
@@ -3838,6 +4016,10 @@ async function _handleGet(request, env, ctx) {
       });
     }
 
+    const longMethod = (peBands && pbBands)
+      ? (peIsHist ? "2年對數回歸 × 歷史5年 PE/PB 雙軌" : "2年對數回歸 × 官方 PE/PB 雙軌")
+      : (peBands ? "2年對數回歸 × 歷史 PE 軌" : (pbBands ? "2年對數回歸 × 歷史 PB 軌" : "2年對數回歸通道（樂活五線譜）"));
+
     const payload = {
       ok: true,
       sym: rawSym,
@@ -3847,7 +4029,10 @@ async function _handleGet(request, env, ctx) {
       date: last.d,
       close: last.c,
       stance,
-      technicals: { ma5, ma20, ma60, ma120, ma240, ma240BiasPct, atr14, bbUpper, bbLower, hi60, lo60 },
+      technicals: {
+        ma5, ma20, ma60, ma120, ma240, ma240BiasPct, atr14, bbUpper, bbLower, hi60, lo60,
+        logRegSlopePct: regLong ? regLong.annualSlopePct : null,
+      },
       brokerConsensus: brokerRaw ? {
         ...brokerRaw,
         upsidePct: r2(((brokerRaw.median - last.c) / last.c) * 100),
@@ -3855,14 +4040,18 @@ async function _handleGet(request, env, ctx) {
       fundamental: (pe || pb) ? {
         date: fRec?.date || last.d,
         pe, pb,
+        pePercentile,
+        pbPercentile,
+        histYears: (peIsHist || pbIsHist) ? histPer.years : 0,
+        impliedRoePct,
         divYieldPct: fRec?.divYieldPct ?? null,
         impliedEps, impliedBvps,
         peBands, pbBands,
       } : null,
       horizons: {
-        short:  { label: "短線 (1～2 週)", bear: shortBear, mid: shortMid, bull: shortBull, method: "箱型 × 布林 ±2σ × ATR(14)" },
-        medium: { label: "中線 (1～3 月)", bear: medBear,   mid: medMid,   bull: medBull,   method: peBands ? "威科夫 × 費波那契 × 個股 PE 錨" : "威科夫 × 費波那契修復（純技術）" },
-        long:   { label: "長線 (6～12 月)", bear: longBear,  mid: longMid,  bull: longBull,  method: peBands ? "道氏年線複利 × 官方 PE/PB 雙軌" : "道氏年線複利軸（純技術）" },
+        short:  { label: "短線 (1～2 週)", bear: shortH.bear, mid: shortH.mid, bull: shortH.bull, method: "均值回歸 × 波動率錐 × 布林/ATR" },
+        medium: { label: "中線 (1～3 月)", bear: medH.bear,   mid: medH.mid,   bull: medH.bull,   method: (peBands || pbBands) ? "平滑季線動能 × 費波那契 × 估值錨" : "平滑季線動能 × 費波那契（純技術）" },
+        long:   { label: "長線 (6～12 月)", bear: longH.bear,  mid: longH.mid,  bull: longH.bull,  method: longMethod },
       },
       chartSeries,
     };

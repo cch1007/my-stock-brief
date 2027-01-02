@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2027-01-02 12:43",
+  "updatedAt": "2027-01-02 12:46",
   "date": "2027-01-02",
   "latest": {
     "retailRatio": 27.79,
@@ -9,6 +9,10 @@
     "retailChange": -2.3,
     "microRetailRatio": 24.71,
     "microRetailChange": 2.27,
+    "pcRatio": 54.12,
+    "pcDate": "2026-12-31",
+    "pcSource": "FinMind TXO精算",
+    "pcRatioChange": -6.24,
     "breadth": {
       "up": 556,
       "down": 413,
@@ -21,19 +25,20 @@
       "date": "2026-12-31",
       "source": "TWSE MI_INDEX"
     },
-    "bullPct": 54,
-    "bearPct": 46,
-    "rawBullPct": 57,
-    "sampleCount": 19,
-    "matchedCount": 7,
+    "bullPct": 46,
+    "bearPct": 54,
+    "rawBullPct": 44,
+    "sampleCount": 28,
+    "matchedCount": 9,
     "bullPosts": 4,
-    "bearPosts": 3,
-    "neutralCount": 12,
+    "bearPosts": 5,
+    "neutralCount": 19,
     "hotTopics": [
       "台指期",
       "記憶體",
       "00878",
-      "AI"
+      "AI",
+      "台積電"
     ],
     "hotTopicStats": [
       {
@@ -50,6 +55,10 @@
       },
       {
         "tag": "AI",
+        "count": 1
+      },
+      {
+        "tag": "台積電",
         "count": 1
       }
     ],
@@ -95,9 +104,9 @@
     "stocktwits": [
       {
         "sym": "NVDA",
-        "bullPct": 36,
+        "bullPct": 40,
         "bull": 4,
-        "bear": 7,
+        "bear": 6,
         "total": 30
       },
       {
@@ -111,12 +120,12 @@
     "vix": 17.69,
     "maintRatio": 159.27,
     "composite": {
-      "score": 64,
-      "level": "greed",
-      "label": "情緒偏熱",
-      "tone": "orange",
-      "hint": "市場偏樂觀・嚴守移動停利",
-      "factorCount": 6,
+      "score": 52,
+      "level": "neutral",
+      "label": "情緒中性",
+      "tone": "amber",
+      "hint": "多空拉鋸・順勢區間觀察",
+      "factorCount": 7,
       "factors": [
         {
           "key": "retail",
@@ -124,6 +133,13 @@
           "score": 97,
           "weight": 22,
           "raw": "+26.3%"
+        },
+        {
+          "key": "pcRatio",
+          "name": "選擇權 P/C",
+          "score": 4,
+          "weight": 18,
+          "raw": "54.1%"
         },
         {
           "key": "breadth",
@@ -156,25 +172,32 @@
         {
           "key": "ptt",
           "name": "PTT/社群聲量",
-          "score": 54,
+          "score": 46,
           "weight": 8,
-          "raw": "54%"
+          "raw": "46%"
         }
       ],
-      "alerts": []
+      "alerts": [
+        {
+          "type": "overheat_divergence",
+          "severity": "warn",
+          "title": "高檔誘多／散戶接刀警戒",
+          "detail": "散戶或網路聲量明顯偏多，但選擇權與盤面廣度未同步走強，慎防高檔震盪。"
+        }
+      ]
     },
-    "updatedAt": "2027-01-02 12:43"
+    "updatedAt": "2027-01-02 12:46"
   },
   "history": [
     {
       "date": "2027-01-02",
-      "compositeScore": 64,
+      "compositeScore": 52,
       "retailRatio": 27.79,
       "microRetailRatio": 24.71,
-      "pcRatio": null,
+      "pcRatio": 54.12,
       "cnnScore": 41,
       "cryptoScore": 12,
-      "bullPct": 54,
+      "bullPct": 46,
       "adrPct": 57.4,
       "vix": 17.69,
       "maintRatio": 159.27

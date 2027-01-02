@@ -79,6 +79,15 @@
     .card-hover { transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease; }
     .card-hover:hover { transform: translateY(-2px); }
     .chip-active { box-shadow: 0 0 0 2px #3b82f6; }
+    .ws-hidden { display: none !important; }
+    body { background-color: #f4f6fa; }
+    html.dark body { background-color: #0b1120; }
+    .ws-tab-btn { transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease; }
+    .ws-tab-btn.is-active { background-color: #4f46e5; color: #ffffff !important; box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25); }
+    .dark .ws-tab-btn.is-active { background-color: #4f46e5; color: #ffffff !important; box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35); }
+    .ws-mob-btn.is-active { color: #4f46e5 !important; }
+    .dark .ws-mob-btn.is-active { color: #818cf8 !important; }
+    .ws-mob-btn.is-active .ws-mob-dot { opacity: 1; }
     @media (max-width: 767px) {
       html { font-size: 17px; -webkit-text-size-adjust: 100%; }
       html[data-font="sm"] { font-size: 15.5px; }
@@ -109,10 +118,9 @@
             <div class="min-w-0 flex flex-col gap-0.5">
               <div class="flex items-center gap-2">
                 <h1 class="text-base md:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
-                  每日股市&amp;ETF最新資訊
+                  台股＆ETF 看盤工作台
                 </h1>
-                <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0">整合即時版</span>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 tabular-nums shrink-0" title="前端 v18.27 · 證交所全市場融資精算版">v19.11</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700 tabular-nums shrink-0" title="清爽分頁工作區 v19.16 · 全市場 376 檔官方日數據倉">v19.16</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -138,51 +146,60 @@
               <i data-lucide="monitor-down" class="w-3 h-3 md:w-3.5 md:h-3.5"></i>
               <span>安裝App</span>
             </button>
-            <button id="btn-live-quote" type="button" class="inline-flex items-center gap-1 md:gap-1.5 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold md:font-semibold bg-blue-500/12 md:bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/25 hover:bg-blue-500/20 transition whitespace-nowrap shrink-0 cursor-pointer" title="設定 Google Apps Script 並立即更新">
+            <button id="btn-live-quote" type="button" class="inline-flex items-center gap-1 md:gap-1.5 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold md:font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 hover:bg-blue-500/20 transition whitespace-nowrap shrink-0 cursor-pointer" title="立即更新即時報價">
               <span id="live-dot" class="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-slate-400"></span>
               <span id="live-btn-label">即時報價</span>
             </button>
-            <button id="btn-open-watchlist" type="button" class="inline-flex items-center gap-1 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold md:font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition whitespace-nowrap shrink-0 cursor-pointer" title="檢視 ETF 自選清單">
+            <button id="btn-open-watchlist" type="button" class="inline-flex items-center gap-1 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold md:font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 hover:bg-amber-500/20 transition whitespace-nowrap shrink-0 cursor-pointer" title="檢視 ETF 自選清單">
               <i data-lucide="star" class="w-3 h-3 md:w-3.5 md:h-3.5 fill-current"></i>
               <span class="md:hidden">自選</span>
               <span class="hidden md:inline">ETF自選</span>
               <span id="badge-watch-count" class="px-1 md:px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none">0</span>
             </button>
-            <button id="btn-open-sync" type="button" class="inline-flex items-center gap-1 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold md:font-semibold bg-emerald-500/12 md:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/20 transition whitespace-nowrap shrink-0 cursor-pointer" title="上下市同步與 Apps Script 程式碼">
-              <i data-lucide="database" class="w-3 h-3 md:w-3.5 md:h-3.5"></i>
-              <span>上下市</span>
+            <button id="btn-open-sync" type="button" class="inline-flex items-center gap-1 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold md:font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition whitespace-nowrap shrink-0 cursor-pointer" title="跨裝置同步、Telegram 通知與上下市清單">
+              <i data-lucide="sliders-horizontal" class="w-3 h-3 md:w-3.5 md:h-3.5"></i>
+              <span>同步＆通知</span>
               <span id="badge-new-count" class="px-1 md:px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-bold leading-none">0新</span>
             </button>
           </div>
         </div>
 
-        <!-- 電腦版第二排：同頁快速跳轉錨點 ＋ 後台即時覆蓋狀態（手機版隱藏以節省高度） -->
+        <!-- 電腦版第二排：清爽 5 大工作區分頁（＋ 全部展開切換） -->
         <div class="hidden md:flex mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 items-center justify-between gap-3">
-          <nav aria-label="頁面區塊快速跳轉" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs font-semibold">
-            <a href="#sec-indices" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">大盤期貨</a>
-            <a href="#sec-watchlist" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">個人自選股</a>
-            <a href="#sec-breakout-radar" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition whitespace-nowrap font-semibold">起漲點雷達</a>
-            <a href="#sec-breakout-sim" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition whitespace-nowrap font-semibold">自動模擬倉</a>
-            <a href="#sec-tech-trends" class="px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/50 transition whitespace-nowrap font-semibold">科技趨勢</a>
-            <a href="#sec-index-valuation" class="px-2.5 py-1 rounded-lg bg-fuchsia-50 dark:bg-fuchsia-950/50 text-fuchsia-700 dark:text-fuchsia-300 hover:bg-fuchsia-100 dark:hover:bg-fuchsia-900/50 transition whitespace-nowrap font-semibold">指數估值</a>
-            <a href="#sec-daren-rebalance" class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition whitespace-nowrap font-semibold">正2再平衡</a>
-            <a href="#sec-etf" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition whitespace-nowrap">台股 ETF</a>
-            <a href="#sec-chips" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">六大籌碼＆趨勢</a>
-            <a href="#sec-news" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">財經新聞</a>
-            <a href="#sec-calendar" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition whitespace-nowrap">重要經濟數據</a>
+          <nav id="ws-desktop-nav" aria-label="看盤工作區分頁" class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 text-xs font-bold">
+            <button type="button" data-ws-tab="home" class="ws-tab-btn is-active inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
+              <i data-lucide="activity" class="w-3.5 h-3.5"></i><span>看盤首頁</span>
+            </button>
+            <button type="button" data-ws-tab="etf" class="ws-tab-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i><span>台股 ETF</span>
+            </button>
+            <button type="button" data-ws-tab="radar" class="ws-tab-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
+              <i data-lucide="radar" class="w-3.5 h-3.5"></i><span>起漲＆模擬倉</span>
+            </button>
+            <button type="button" data-ws-tab="strategy" class="ws-tab-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
+              <i data-lucide="compass" class="w-3.5 h-3.5"></i><span>正2＆估值</span>
+            </button>
+            <button type="button" data-ws-tab="info" class="ws-tab-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap">
+              <i data-lucide="newspaper" class="w-3.5 h-3.5"></i><span>籌碼＆資訊</span>
+            </button>
           </nav>
-          <div id="hub-bg-coverage" class="hidden lg:block text-[11px] text-slate-500 dark:text-slate-400 truncate shrink-0">
-            智慧節能：開盤 5s 極速報價（TSM/NVDA 含盤前盤後）・休市停更｜籌碼 06/15/18/22 點同步
+          <div class="flex items-center gap-2 min-w-0">
+            <div id="hub-bg-coverage" class="hidden xl:block text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-sm">
+              智慧節能模式：開盤 5s 即時｜休市停更
+            </div>
+            <button type="button" data-ws-tab="all" class="ws-tab-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap shrink-0" title="一次展開所有模組（傳統長捲動模式）">
+              <i data-lucide="rows-3" class="w-3.5 h-3.5"></i><span>全覽</span>
+            </button>
           </div>
         </div>
       </div>
     </header>
 
-    <!-- 單頁重新編排主內容區 -->
-    <main class="w-full max-w-7xl mx-auto px-0 md:px-6 pt-1.5 md:pt-5 space-y-2 md:space-y-6">
+    <!-- 單頁分頁式工作區主內容 -->
+    <main class="w-full max-w-7xl mx-auto px-0 md:px-6 pt-2 md:pt-5 space-y-3 md:space-y-5">
 
       <!-- ===== 1. 全球大盤與期貨即時看板 ===== -->
-      <div id="sec-indices" class="scroll-anchor">
+      <div id="sec-indices" data-ws-group="home" class="scroll-anchor">
     <!-- ========== 置頂看板：台灣加權・韓國KOSPI・台指期近月 ========== -->
     <section aria-label="台韓大盤與台指期即時指數">
       <div id="home-macro-light-pill" class="mb-2.5 px-1.5 md:px-0"></div>
@@ -192,7 +209,7 @@
       </div>
 
       <!-- ===== 2. 個人自選股即時報價＋持股損益＋技術訊號 ===== -->
-      <div id="sec-watchlist" class="scroll-anchor">
+      <div id="sec-watchlist" data-ws-group="home" class="scroll-anchor">
     <!-- ========== 區塊 1：自選股即時報價＋持股損益＋技術訊號 ========== -->
     <section class="px-1.5 py-1 md:px-0 md:py-1" aria-label="自選股即時報價">
       <div class="flex flex-wrap items-center justify-between gap-1.5 md:gap-2 mb-2 md:mb-3">
@@ -272,7 +289,7 @@
 
       <!-- ===== 3. 台股 ETF 全景圖鑑（直接整合在同一頁面） ===== -->
       <!-- ===== 4.5 起漲點推薦雷達（技術×籌碼×突破確認） ===== -->
-      <section id="sec-breakout-radar" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-emerald-200/80 dark:border-emerald-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="起漲點推薦雷達">
+      <section id="sec-breakout-radar" data-ws-group="radar" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="起漲點推薦雷達">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 inline-flex items-center justify-center shrink-0">
@@ -292,21 +309,26 @@
             <button id="breakout-wl-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer transition">掃描自選</button>
           </div>
         </div>
-        <div id="breakout-legend" class="rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 px-2.5 py-2 text-[11px] space-y-1.5">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="font-bold text-slate-700 dark:text-slate-200 mr-0.5">買進燈號</span>
-            <span class="px-1.5 py-0.5 rounded-md border bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 font-bold">🔥 90+ 爆發主升段</span>
-            <span class="px-1.5 py-0.5 rounded-md border bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold">🟢 85～89 黃金買進</span>
-            <span class="px-1.5 py-0.5 rounded-md border bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800 font-bold">🔵 80～84 波段切入</span>
-            <span class="px-1.5 py-0.5 rounded-md border bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-bold">🟡 70～79 精選試單</span>
-            <span class="px-1.5 py-0.5 rounded-md border bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-semibold">⚪ &lt;70 觀望</span>
-            <span class="px-1.5 py-0.5 rounded-md border bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800 font-bold">⚠️ 含警訊先等拉回</span>
-            <span class="px-1.5 py-0.5 rounded-md border bg-cyan-100 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300 border-cyan-300 dark:border-cyan-800 font-bold">🔄 第二波回後買</span>
+        <details id="breakout-legend" class="rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60 px-3 py-2 text-[11px]">
+          <summary class="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 font-semibold text-slate-600 dark:text-slate-300">
+            <span>📖 買進燈號與操作紀律說明</span>
+            <span class="text-[10.5px] font-normal text-slate-400">🔥90+ 主升 · 🟢85+ 黃金買 · 🔵80+ 波段 · 🟡70+ 試單 · 🔄回後買</span>
+          </summary>
+          <div class="pt-2 mt-2 border-t border-slate-200/70 dark:border-slate-700/60 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded-md border bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 font-bold">🔥 90+ 爆發主升段</span>
+              <span class="px-1.5 py-0.5 rounded-md border bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold">🟢 85～89 黃金買進</span>
+              <span class="px-1.5 py-0.5 rounded-md border bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800 font-bold">🔵 80～84 波段切入</span>
+              <span class="px-1.5 py-0.5 rounded-md border bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-bold">🟡 70～79 精選試單</span>
+              <span class="px-1.5 py-0.5 rounded-md border bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-semibold">⚪ &lt;70 觀望</span>
+              <span class="px-1.5 py-0.5 rounded-md border bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800 font-bold">⚠️ 含警訊先等拉回</span>
+              <span class="px-1.5 py-0.5 rounded-md border bg-cyan-100 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300 border-cyan-300 dark:border-cyan-800 font-bold">🔄 第二波回後買</span>
+            </div>
+            <div class="text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <b>操作紀律：</b>剛起漲無警訊的 🟢 85～89／🔵 80～84 直接切入不硬等；若已噴出或見 ⚠️ 乖離偏大，改等「🔄 第二波回後買」（創60日新高→縮量回測5/10MA守月線→紅K站回5MA）。停利參考：漲 +10%～+15% 先出一半鎖利，剩餘守月線或認錯價。
+            </div>
           </div>
-          <div class="text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400">
-            <b>操作紀律：</b>剛起漲無警訊的 🟢 85～89／🔵 80～84 直接切入不硬等；若已噴出或見 ⚠️ 乖離偏大，改等「🔄 第二波回後買」（創60日新高→縮量回測5/10MA守月線→紅K站回5MA）。停利參考：漲 +10%～+15% 先出一半鎖利，剩餘守月線或認錯價。
-          </div>
-        </div>
+        </details>
         <div id="breakout-meta" class="text-[11px] text-slate-500 dark:text-slate-400 hidden"></div>
         <div id="breakout-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <div class="col-span-full text-xs text-slate-500 dark:text-slate-400 py-4 text-center">點擊「全市場盤後」、「即時掃描」或「掃描自選」，系統將自動依起漲邏輯評分並標示買進燈號（0 耗富果額度）。</div>
@@ -314,7 +336,7 @@
       </section>
 
       <!-- 起漲點自動模擬買賣倉（限買整張 1,000 股 · 每日盤後自動執行 · 前端可自訂投資金額） -->
-      <section id="sec-breakout-sim" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-indigo-200/80 dark:border-indigo-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="起漲點自動模擬買賣倉">
+      <section id="sec-breakout-sim" data-ws-group="radar" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="起漲點自動模擬買賣倉">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2 min-w-0">
             <h2 class="text-sm md:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">🤖 起漲點自動模擬買賣倉</h2>
@@ -422,7 +444,7 @@
       </section>
 
       <!-- ===== 3.75 科技業產業趨勢與美台供應鏈連動雷達（v19.04） ===== -->
-      <section id="sec-tech-trends" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-violet-200/80 dark:border-violet-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="科技業產業趨勢與美台供應鏈連動">
+      <section id="sec-tech-trends" data-ws-group="strategy" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="科技業產業趨勢與美台供應鏈連動">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-8 h-8 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 inline-flex items-center justify-center shrink-0">
@@ -498,7 +520,7 @@
       </section>
 
       <!-- ===== 3.78 三維共振｜短中長未來指數估值 × 技術線型雙軌圖（v19.05） ===== -->
-      <section id="sec-index-valuation" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-fuchsia-200/80 dark:border-fuchsia-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="短中長未來指數估值與技術線型雙軌圖">
+      <section id="sec-index-valuation" data-ws-group="strategy" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="短中長未來指數估值與技術線型雙軌圖">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-8 h-8 rounded-xl bg-fuchsia-50 dark:bg-fuchsia-950/60 text-fuchsia-600 dark:text-fuchsia-400 inline-flex items-center justify-center shrink-0">
@@ -566,7 +588,7 @@
       </section>
 
       <!-- ===== 3.8 林政華（大仁哥）正2 再平衡燈號試算區（v19.14 雙軌門檻＋折溢價防呆＋交易成本流水帳＋壓力測試＋雲端同步） ===== -->
-      <section id="sec-daren-rebalance" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-amber-200/80 dark:border-amber-900/50 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="大仁哥正2再平衡燈號">
+      <section id="sec-daren-rebalance" data-ws-group="strategy" class="scroll-anchor rounded-none md:rounded-2xl bg-white dark:bg-slate-900 border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-3" aria-label="大仁哥正2再平衡燈號">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 inline-flex items-center justify-center shrink-0">
@@ -736,7 +758,7 @@
         </div>
       </section>
 
-      <div id="sec-etf" class="scroll-anchor bg-gradient-to-b from-blue-50/50 to-transparent dark:from-blue-950/20 dark:to-transparent rounded-none md:rounded-3xl border-y md:border border-blue-200/60 dark:border-blue-900/40 px-2.5 py-3.5 md:p-5 space-y-4 md:space-y-5">
+      <div id="sec-etf" data-ws-group="etf" class="scroll-anchor bg-white dark:bg-slate-900 rounded-none md:rounded-2xl border-y md:border border-slate-200/90 dark:border-slate-800 shadow-sm px-3 py-3.5 md:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-xs shadow-sm shrink-0">
@@ -833,24 +855,37 @@
         </div>
       </section>
 
+      <!-- ETF 探索 3 分頁切換列（清爽不擁擠，一次聚焦一組分類） -->
+      <div id="etf-browse-tabs" class="flex flex-wrap items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2.5 text-xs font-bold">
+        <button type="button" data-etf-browse-btn="cats" class="etf-browse-btn px-3.5 py-2 rounded-xl bg-blue-600 text-white shadow-xs transition cursor-pointer">
+          市場與商品 (9)
+        </button>
+        <button type="button" data-etf-browse-btn="themes" class="etf-browse-btn px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">
+          投資方向主題 (16)
+        </button>
+        <button type="button" data-etf-browse-btn="adv" class="etf-browse-btn px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">
+          量化與進階篩選 (17維度)
+        </button>
+      </div>
+
       <!-- Section 1: 基礎分類 (9) -->
-      <section>
+      <section data-etf-browse-panel="cats">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <span class="w-1.5 h-5 rounded-full bg-blue-500"></span>
-            <h2 class="text-lg sm:text-lg font-bold tracking-tight">市場與商品分類</h2>
-            <span class="text-xs text-slate-500 dark:text-slate-400">依掛牌市場、代號規則與追蹤指數自動判定・不硬分</span>
+            <h2 class="text-base font-bold tracking-tight">市場與商品分類</h2>
+            <span class="text-xs text-slate-500 dark:text-slate-400">依掛牌市場與追蹤性質自動歸類</span>
           </div>
         </div>
         <div id="grid-main-cats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
       </section>
 
       <!-- Section 2: 投資方向 (16) -->
-      <section>
+      <section data-etf-browse-panel="themes" class="hidden">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <span class="w-1.5 h-5 rounded-full bg-indigo-500"></span>
-            <h2 class="text-lg sm:text-lg font-bold tracking-tight">投資方向與主題</h2>
+            <h2 class="text-base font-bold tracking-tight">投資方向與主題</h2>
             <span class="text-xs text-slate-500 dark:text-slate-400">16 大主題方向・單檔可同時歸屬多主題</span>
           </div>
         </div>
@@ -858,12 +893,12 @@
       </section>
 
       <!-- Section 3: 進階細分 (17維度) -->
-      <section>
+      <section data-etf-browse-panel="adv" class="hidden">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <span class="w-1.5 h-5 rounded-full bg-amber-500"></span>
-            <h2 class="text-lg sm:text-lg font-bold tracking-tight">進階細分條件</h2>
-            <span class="text-xs text-slate-500 dark:text-slate-400">17 大專業維度（含量化夏普、回撤、法人連買、集保大戶、填息率）・支援跨維度疊加</span>
+            <h2 class="text-base font-bold tracking-tight">量化與進階篩選</h2>
+            <span class="text-xs text-slate-500 dark:text-slate-400">17 大專業維度（夏普、回撤、法人連買、集保大戶、填息率）</span>
           </div>
         </div>
 
@@ -871,7 +906,7 @@
         <div id="adv-dim-tabs" class="flex flex-wrap gap-1.5 mb-3"></div>
 
         <!-- Active Dimension Options Grid -->
-        <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+        <div class="bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
           <div class="flex items-center justify-between mb-3">
             <div id="adv-dim-title" class="text-sm font-bold text-slate-800 dark:text-slate-100"></div>
             <div id="adv-dim-desc" class="text-xs text-slate-500 dark:text-slate-400"></div>
@@ -882,7 +917,7 @@
       </div>
 
       <!-- ===== 4. 台股六大籌碼與總經風險看板＋多日趨勢圖 ===== -->
-      <div id="sec-chips" class="scroll-anchor">
+      <div id="sec-chips" data-ws-group="info" class="scroll-anchor">
     <!-- ========== 區塊 3：籌碼與總經風險看板＋6 因子總評＋趨勢圖 ========== -->
     <section class="bg-white dark:bg-slate-900 rounded-none md:rounded-2xl border-y md:border border-slate-200 dark:border-slate-800 shadow-sm px-2.5 py-3.5 md:p-5" aria-label="籌碼與風險看板">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -941,7 +976,7 @@
       </div>
 
       <!-- ===== 5. 每日財經快訊與筆記 ===== -->
-      <div id="sec-news" class="scroll-anchor">
+      <div id="sec-news" data-ws-group="info" class="scroll-anchor">
     <!-- ========== 區塊 2：每日自動更新財經新聞與自訂筆記 ========== -->
     <section class="bg-white dark:bg-slate-900 rounded-none md:rounded-2xl border-y md:border border-slate-200 dark:border-slate-800 shadow-sm px-2.5 py-3.5 md:p-5" aria-label="每日財經新聞與筆記">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1016,7 +1051,7 @@
 
         </div>
       <!-- ===== 6. 重要經濟數據（橫式全寬排版） ===== -->
-      <div id="sec-calendar" class="scroll-anchor">
+      <div id="sec-calendar" data-ws-group="info" class="scroll-anchor">
         <section class="rounded-none md:rounded-2xl bg-white dark:bg-[#1C1C1E] border-y md:border border-slate-200/80 dark:border-white/10 shadow-sm px-3 py-3.5 md:p-5" aria-label="重要經濟數據日曆">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
             <h2 class="text-base md:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -1055,29 +1090,39 @@
       </div>
     </div>
 
-    <!-- 手機專用底部快速導覽列（電腦版自動隱藏） -->
-    <nav id="mobile-bottom-nav" aria-label="手機底部快速導覽" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-lg">
+    <!-- 快速回到頂部按鈕 -->
+    <button id="btn-scroll-top" type="button" aria-label="回到頂部" class="hidden fixed bottom-20 md:bottom-6 right-4 z-40 w-10 h-10 rounded-full bg-slate-900/85 dark:bg-indigo-600 text-white shadow-lg flex items-center justify-center hover:scale-105 transition cursor-pointer">
+      <i data-lucide="arrow-up" class="w-4 h-4"></i>
+    </button>
+
+    <!-- 手機專用底部 5 分頁導覽列（與電腦頂部工作區 100% 同步） -->
+    <nav id="mobile-bottom-nav" aria-label="手機底部工作區導覽" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/96 dark:bg-slate-900/96 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-lg">
       <div class="w-full grid grid-cols-5 text-center">
-        <a href="#sec-indices" class="py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400">
-          <i data-lucide="trending-up" class="w-4 h-4"></i>
-          <span>大盤自選</span>
-        </a>
-        <a href="#sec-etf" class="py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-blue-600 dark:text-blue-400">
+        <button type="button" data-ws-tab="home" class="ws-mob-btn is-active py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer">
+          <i data-lucide="activity" class="w-4 h-4"></i>
+          <span>看盤</span>
+          <span class="ws-mob-dot opacity-0 w-4 h-0.5 rounded-full bg-indigo-600 dark:bg-indigo-400 transition"></span>
+        </button>
+        <button type="button" data-ws-tab="etf" class="ws-mob-btn py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer">
           <i data-lucide="layout-grid" class="w-4 h-4"></i>
-          <span>ETF圖鑑</span>
-        </a>
-        <a href="#sec-chips" class="py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400">
-          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-          <span>籌碼情緒</span>
-        </a>
-        <a href="#sec-news" class="py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400">
+          <span>ETF</span>
+          <span class="ws-mob-dot opacity-0 w-4 h-0.5 rounded-full bg-indigo-600 dark:bg-indigo-400 transition"></span>
+        </button>
+        <button type="button" data-ws-tab="radar" class="ws-mob-btn py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer">
+          <i data-lucide="radar" class="w-4 h-4"></i>
+          <span>起漲倉</span>
+          <span class="ws-mob-dot opacity-0 w-4 h-0.5 rounded-full bg-indigo-600 dark:bg-indigo-400 transition"></span>
+        </button>
+        <button type="button" data-ws-tab="strategy" class="ws-mob-btn py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer">
+          <i data-lucide="compass" class="w-4 h-4"></i>
+          <span>正2估值</span>
+          <span class="ws-mob-dot opacity-0 w-4 h-0.5 rounded-full bg-indigo-600 dark:bg-indigo-400 transition"></span>
+        </button>
+        <button type="button" data-ws-tab="info" class="ws-mob-btn py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer">
           <i data-lucide="newspaper" class="w-4 h-4"></i>
-          <span>快訊</span>
-        </a>
-        <a href="#sec-calendar" class="py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400">
-          <i data-lucide="calendar-clock" class="w-4 h-4"></i>
-          <span>經濟數據</span>
-        </a>
+          <span>籌碼快訊</span>
+          <span class="ws-mob-dot opacity-0 w-4 h-0.5 rounded-full bg-indigo-600 dark:bg-indigo-400 transition"></span>
+        </button>
       </div>
     </nav>
   </div>
@@ -1087,12 +1132,24 @@
   <!-- 上方只留回首頁按鈕與分類標題，下面直接是方格，不要搜尋與篩選列 -->
   <div id="view-category" class="hidden min-h-screen pb-16">
     <header class="sticky top-0 z-30 backdrop-blur-md bg-white/90 dark:bg-slate-950/90 border-b border-slate-200 dark:border-slate-800">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
-        <button id="btn-cat-home" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl text-base sm:text-sm font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition shrink-0">
-          <i data-lucide="home" class="w-4 h-4"></i>
-          <span>回首頁</span>
-        </button>
-        <h1 id="cat-page-title" class="text-lg sm:text-xl font-bold tracking-tight truncate"></h1>
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="btn-cat-home" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl text-base sm:text-sm font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition shrink-0">
+            <i data-lucide="home" class="w-4 h-4"></i>
+            <span>回首頁</span>
+          </button>
+          <h1 id="cat-page-title" class="text-lg sm:text-xl font-bold tracking-tight truncate"></h1>
+        </div>
+        <select id="cat-sort-select" aria-label="排序方式" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-xs font-bold px-2.5 py-2 text-slate-700 dark:text-slate-200 shrink-0 cursor-pointer">
+          <option value="default">預設排序</option>
+          <option value="tr1y_desc">含息1Y 高→低</option>
+          <option value="sharpe_desc">夏普值 高→低</option>
+          <option value="yield_desc">殖利率 高→低</option>
+          <option value="chg_desc">今日漲幅 高→低</option>
+          <option value="aum_desc">規模 大→小</option>
+          <option value="prem_asc">折價最深 優先</option>
+          <option value="vol_desc">成交量 大→小</option>
+        </select>
       </div>
     </header>
 
@@ -2436,11 +2493,11 @@
         : "bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.85)]";
       const lightActionText = isBuy ? "建議買進／續抱正2 (100%)" : "建議賣出／空手避險 (0% 現金)";
 
-      // 1. 首頁頂部精簡版「建議買進／賣出燈號條」（點擊直達完整 8 因子明細）
+      // 1. 首頁頂部精簡版「建議買進／賣出燈號條」（點擊直達完整 8 因子明細，自動切換所屬分頁）
       if (homePill) {
         homePill.innerHTML = `
-          <button type="button" onclick="const el=document.getElementById('macro-signal-card'); if(el){ el.scrollIntoView({behavior:'smooth', block:'center'}); }"
-            class="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border ${lightBoxCls} transition hover:opacity-95 text-left">
+          <button type="button" onclick="if(window.__jumpToSection){ window.__jumpToSection('macro-signal-card'); } else { const el=document.getElementById('macro-signal-card'); if(el) el.scrollIntoView({behavior:'smooth', block:'center'}); }"
+            class="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border ${lightBoxCls} transition hover:opacity-95 text-left cursor-pointer">
             <div class="flex items-center gap-2.5">
               <span class="relative flex h-3.5 w-3.5 shrink-0">
                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 ${isBuy ? "bg-red-400" : "bg-emerald-400"}"></span>
@@ -6098,9 +6155,24 @@
   function renderCategoryGrid() {
     const grid = document.getElementById('cat-etf-grid');
     const empty = document.getElementById('cat-empty-state');
+    const sortEl = document.getElementById('cat-sort-select');
+    const sortMode = sortEl ? sortEl.value : 'default';
     // Filter out any ETFs that may have been delisted since opening
     const activeCodes = new Set(state.etfs.map(x => x.code));
     const list = state.currentCategoryList.filter(x => activeCodes.has(x.code));
+    if (sortMode !== 'default') {
+      const numOr = (v, fb) => (typeof v === 'number' && !Number.isNaN(v)) ? v : fb;
+      list.sort((a, b) => {
+        if (sortMode === 'tr1y_desc') return numOr(b.tr1y, b.y1 ?? -999) - numOr(a.tr1y, a.y1 ?? -999);
+        if (sortMode === 'sharpe_desc') return numOr(b.sharpe, -999) - numOr(a.sharpe, -999);
+        if (sortMode === 'yield_desc') return numOr(b.yieldPct, -1) - numOr(a.yieldPct, -1);
+        if (sortMode === 'chg_desc') return numOr(b.chgPct, -999) - numOr(a.chgPct, -999);
+        if (sortMode === 'aum_desc') return numOr(b.aum, -1) - numOr(a.aum, -1);
+        if (sortMode === 'prem_asc') return numOr(a.premiumPct, 999) - numOr(b.premiumPct, 999);
+        if (sortMode === 'vol_desc') return numOr(b.vol, -1) - numOr(a.vol, -1);
+        return 0;
+      });
+    }
     if (list.length === 0) {
       grid.innerHTML = '';
       empty.classList.remove('hidden');
@@ -8157,6 +8229,23 @@
     if (bPk) bPk.addEventListener('click', () => toggleOne('etf-pk-panel', renderPkPanel));
     if (bDiv) bDiv.addEventListener('click', () => toggleOne('etf-divsim-panel', renderDivSimPanel));
     if (bEx) bEx.addEventListener('click', () => toggleOne('etf-exdiv-panel', renderExDivPanel));
+    // ETF 探索 3 分頁切換（市場分類 / 投資主題 / 量化進階）
+    document.querySelectorAll('[data-etf-browse-btn]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.etfBrowseBtn;
+        document.querySelectorAll('[data-etf-browse-btn]').forEach(b => {
+          const act = b.dataset.etfBrowseBtn === target;
+          b.className = act
+            ? 'etf-browse-btn px-3.5 py-2 rounded-xl bg-blue-600 text-white shadow-xs transition cursor-pointer'
+            : 'etf-browse-btn px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer';
+        });
+        document.querySelectorAll('[data-etf-browse-panel]').forEach(p => {
+          p.classList.toggle('hidden', p.dataset.etfBrowsePanel !== target);
+        });
+      });
+    });
+    const catSortEl = document.getElementById('cat-sort-select');
+    if (catSortEl) catSortEl.addEventListener('change', () => renderCategoryGrid());
     updatePkBadge();
   }
 
@@ -11377,6 +11466,93 @@
         });
       }
       if (refBtn) refBtn.addEventListener("click", () => fetchPrice(true));
+    })();
+
+    // ========== 全站 5 分頁看盤工作區控制器（v19.16 清爽分頁版，支援全覽模式與自動記憶） ==========
+    (function initWorkspaceTabs() {
+      const WS_KEY = "tw_hub_active_ws_v1";
+      const VALID = new Set(["home", "etf", "radar", "strategy", "info", "all"]);
+      const groups = [...document.querySelectorAll("[data-ws-group]")];
+      if (!groups.length) return;
+
+      let activeWs = "home";
+      try {
+        const saved = localStorage.getItem(WS_KEY);
+        if (saved && VALID.has(saved)) activeWs = saved;
+      } catch (_) {}
+
+      const applyWorkspace = (ws, opts = {}) => {
+        const target = VALID.has(ws) ? ws : "home";
+        activeWs = target;
+        try { localStorage.setItem(WS_KEY, target); } catch (_) {}
+
+        groups.forEach((el) => {
+          const g = el.getAttribute("data-ws-group");
+          const show = (target === "all") || (g === target);
+          el.classList.toggle("ws-hidden", !show);
+        });
+
+        document.querySelectorAll("[data-ws-tab]").forEach((btn) => {
+          const t = btn.getAttribute("data-ws-tab");
+          btn.classList.toggle("is-active", t === target);
+        });
+
+        if (opts.scrollTop !== false) {
+          window.scrollTo({ top: 0, behavior: opts.smooth ? "smooth" : "instant" });
+        }
+        requestAnimationFrame(() => {
+          window.dispatchEvent(new Event("resize"));
+        });
+      };
+
+      document.querySelectorAll("[data-ws-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = btn.getAttribute("data-ws-tab");
+          applyWorkspace(next, { scrollTop: true, smooth: false });
+        });
+      });
+
+      // 任何頁面內 #sec-* 錨點跳轉自動切到對應分頁
+      const jumpToSection = (targetId) => {
+        const cleanId = String(targetId || "").replace(/^#/, "");
+        if (!cleanId) return;
+        const el = document.getElementById(cleanId);
+        if (!el) return;
+        const groupHost = el.closest("[data-ws-group]");
+        const grp = groupHost ? groupHost.getAttribute("data-ws-group") : null;
+        if (grp && activeWs !== "all" && activeWs !== grp) {
+          applyWorkspace(grp, { scrollTop: false });
+        }
+        requestAnimationFrame(() => {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      };
+      window.__switchWorkspace = applyWorkspace;
+      window.__jumpToSection = jumpToSection;
+      window.addEventListener("hashchange", () => jumpToSection(location.hash));
+      document.addEventListener("click", (ev) => {
+        const a = ev.target && ev.target.closest ? ev.target.closest('a[href^="#sec-"]') : null;
+        if (!a) return;
+        ev.preventDefault();
+        jumpToSection(a.getAttribute("href"));
+      });
+
+      // 回到頂部按鈕
+      const topBtn = document.getElementById("btn-scroll-top");
+      if (topBtn) {
+        window.addEventListener("scroll", () => {
+          topBtn.classList.toggle("hidden", window.scrollY < 320);
+        }, { passive: true });
+        topBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+      }
+
+      if (location.hash && location.hash.startsWith("#sec-")) {
+        const el = document.querySelector(location.hash);
+        const grp = el && el.getAttribute("data-ws-group");
+        applyWorkspace(grp || activeWs, { scrollTop: false });
+      } else {
+        applyWorkspace(activeWs, { scrollTop: false });
+      }
     })();
   </script>
 </body>

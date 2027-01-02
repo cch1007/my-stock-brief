@@ -10,7 +10,7 @@
     "lotSize": 1000,
     "maxPositions": 5,
     "positionPct": 0.2,
-    "singleLotMaxPct": 0.25,
+    "singleLotMaxPct": 1.0,
     "feeRate": 0.001425,
     "feeDiscount": 0.28,
     "minFee": 20,
@@ -35,7 +35,11 @@
     "intradayMinEstVolRatio": 1.5,
     "intradayMaxChasePct": 0.06,
     "intradayEntryStart": 905,
-    "intradayEntryEnd": 1320
+    "intradayEntryEnd": 1320,
+    "intradayMinScore": 70,
+    "intradayWave2MinScore": 65,
+    "intradayMinCumVol": 50,
+    "intradayMinCumTurnover": 10000000
   },
   "cash": 1000000,
   "positions": [],

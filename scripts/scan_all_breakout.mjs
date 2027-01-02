@@ -125,6 +125,7 @@ async function main() {
   }
   let mktBull20 = false, mktBull60 = false;
   let mktClose = 0, mktMa20 = 0, mktMa60 = 0, twiiRet20 = 0, twiiRet60 = 0;
+  let lastTradingDate = twiiBars.length ? twiiBars[twiiBars.length - 1].d : "";
   if (twiiBars.length >= 20) {
     const tc = twiiBars.map((b) => b.c);
     mktClose = +tc[tc.length - 1].toFixed(2);
@@ -498,6 +499,7 @@ async function main() {
     ok: true,
     version: "v5.00",
     scanScope: "full_market_all_twse_tpex",
+    tradeDate: lastTradingDate || null,
     updated: new Date().toISOString(),
     marketBull: mktBull60,
     marketBull20: mktBull20,

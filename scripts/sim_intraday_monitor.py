@@ -8,8 +8,10 @@
 4) 支援 T+0 當沖停損（可由 config.tPlusOneSellOnly 切換；當日賣出自動套用台股 0.15% 當沖證交稅）
 """
 import base64
+import copy
 import json
 import time
+import urllib.error
 import urllib.request
 import urllib.parse
 from datetime import datetime
@@ -229,8 +231,8 @@ def recompute_summary(portfolio):
 
     sells = [t for t in trades if t.get("action") == "SELL"]
     divs = [t for t in trades if t.get("action") == "DIVIDEND"]
-    realized = round2(sum(float(t.get("pnl") or 0) for t in sells))
     total_div = round2(sum(float(t.get("netAmount") or 0) for t in divs))
+    realized = round2(sum(float(t.get("pnl") or 0) for t in sells) + total_div)
     wins = [t for t in sells if float(t.get("pnl") or 0) > 0]
     losses = [t for t in sells if float(t.get("pnl") or 0) <= 0]
     win_rate = round2((len(wins) / len(sells)) * 100) if sells else None
@@ -512,6 +514,7 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
         portfolio["intradayWatchlist"] = remaining_watch
 
     # Phase B: 既有持股盤中停損／動態移動停利防守（支援 T+0 當沖停損 0.15% 稅率 或 T+1 波段）
+    just_bought_syms = {str(t["sym"]) for t in bought_now}
     remaining, live_rows, total_pnl = [], [], 0.0
     for p in positions:
         sym = str(p["sym"])
@@ -558,7 +561,7 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
         est_pnl = round2(net - cost)
         est_pct = round2((est_pnl / cost) * 100) if cost > 0 else 0.0
 
-        can_sell_today = (not t_plus_one) or (not is_same_day)
+        can_sell_today = ((not t_plus_one) or (not is_same_day)) and (sym not in just_bought_syms)
         limit_down_locked = bool(limit_dn and bid1 is None and last_p and last_p <= limit_dn)
 
         reason = None
@@ -643,7 +646,8 @@ def main():
         return
 
     quotes = fetch_twse_mis_quotes(positions + pending + watchlist, include_twii=True)
-    mutated, bought_now, sold_now, skipped_open, live_rows, total_pnl, live_twii, live_allow = process_tick(portfolio, quotes, now, state)
+    state_attempt = copy.deepcopy(state)
+    mutated, bought_now, sold_now, skipped_open, live_rows, total_pnl, live_twii, live_allow = process_tick(portfolio, quotes, now, state_attempt)
 
     sync_status = "無需寫回"
     if mutated:
@@ -659,12 +663,39 @@ def main():
             try:
                 commit_portfolio(gh_token, portfolio, sha, msg)
                 sync_status = f"已自動寫回 GitHub（{' '.join(parts)}）"
+            except urllib.error.HTTPError as e:
+                if e.code == 409:
+                    try:
+                        fresh_port, fresh_sha = load_portfolio(gh_token, force_refresh=True)
+                        state_retry = copy.deepcopy(state)
+                        mut2, b2, s2, sk2, lr2, tp2, lt2, la2 = process_tick(fresh_port, quotes, now, state_retry)
+                        if mut2 and fresh_sha:
+                            p2 = []
+                            if b2:
+                                p2.append("BUY:" + ",".join(t["sym"] for t in b2))
+                            if s2:
+                                p2.append("SELL:" + ",".join(t["sym"] for t in s2))
+                            if not p2:
+                                p2.append("QUEUE_CLEARED")
+                            msg2 = f"chore(sim): intraday {' '.join(p2)} ({today} {ts_str})"
+                            commit_portfolio(gh_token, fresh_port, fresh_sha, msg2)
+                            portfolio, bought_now, sold_now, skipped_open, live_rows, total_pnl, live_twii, live_allow = fresh_port, b2, s2, sk2, lr2, tp2, lt2, la2
+                            state_attempt = state_retry
+                            sync_status = f"409 衝突已自動重拉重試並寫回 GitHub（{' '.join(p2)}）"
+                        else:
+                            portfolio, bought_now, sold_now, skipped_open, live_rows, total_pnl, live_twii, live_allow = fresh_port, b2, s2, sk2, lr2, tp2, lt2, la2
+                            state_attempt = state_retry
+                            sync_status = "409 衝突重拉後已無需寫回"
+                    except Exception as e2:
+                        sync_status = f"已寫入本地紀錄，409 重試寫回失敗：{e2}"
+                else:
+                    sync_status = f"已寫入本地紀錄，GitHub 寫回失敗：{e}"
             except Exception as e:
                 sync_status = f"已寫入本地紀錄，GitHub 寫回失敗：{e}"
         else:
             sync_status = "已寫入 HA 本地紀錄（未設定 GitHub Token）"
 
-    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    STATE_FILE.write_text(json.dumps(state_attempt, ensure_ascii=False), encoding="utf-8")
 
     is_bear_20 = portfolio.get("marketBull20") is False
     active_trail_pct = round((float(cfg.get("bearTrailDropPct", 0.05)) if is_bear_20 else float(cfg.get("trailDropPct", 0.08))) * 100)

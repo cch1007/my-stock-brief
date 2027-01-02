@@ -318,33 +318,20 @@ async function main() {
 
   const breakout = JSON.parse(fs.readFileSync(BREAKOUT_PATH, "utf8"));
   const items = Array.isArray(breakout.items) ? breakout.items : [];
-  const tradeDate = getTaipeiDateFromIso(breakout.updated);
+  const rawTradeDate = (typeof breakout.tradeDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(breakout.tradeDate))
+    ? breakout.tradeDate
+    : getTaipeiDateFromIso(breakout.updated);
+  const tradeDate = rawTradeDate;
   const twiiClose = Number(breakout.twiiClose) || null;
   const marketBull20 = breakout.marketBull20 !== false;
   const marketAllowNewBuy = marketBull20 && breakout.marketBull60 !== false;
 
   const portfolio = loadOrInitPortfolio(tradeDate, twiiClose);
   if (!portfolio.baseTwii && twiiClose) portfolio.baseTwii = twiiClose;
-  const upgradingFromV2 = portfolio.version !== "sim-v3.0";
-  portfolio.version = "sim-v3.0";
   portfolio.twiiMa20 = Number(breakout.twiiMa20) || portfolio.twiiMa20 || null;
   portfolio.twiiMa60 = Number(breakout.twiiMa60) || portfolio.twiiMa60 || null;
   portfolio.marketBull20 = marketBull20;
   portfolio.marketBull60 = breakout.marketBull60 !== false;
-  if (upgradingFromV2) {
-    portfolio.config = {
-      ...DEFAULT_CONFIG,
-      ...portfolio.config,
-      entryMode: "intraday_breakout",
-      tPlusOneSellOnly: false,
-      dayTradeTaxRate: 0.0015,
-      intradayWatchlistSize: 35,
-      intradayMinEstVolRatio: 1.5,
-      intradayMaxChasePct: 0.06,
-      intradayEntryStart: 905,
-      intradayEntryEnd: 1320,
-    };
-  }
   const cfg = portfolio.config;
   const alreadyRanToday = portfolio.lastRunDate === tradeDate;
   const activeTrailDrop = marketBull20 ? cfg.trailDropPct : cfg.bearTrailDropPct;
@@ -440,7 +427,8 @@ async function main() {
       : pos.stopLoss;
 
     const curVal = curPrice * pos.shares;
-    const estExitCost = calcFee(curVal, cfg) + calcTax(curVal, cfg);
+    const isSameDay = Boolean(pos.entryDate && pos.entryDate === tradeDate);
+    const estExitCost = calcFee(curVal, cfg) + calcTax(curVal, cfg, isSameDay);
     pos.unrealizedPnl = round2(curVal - estExitCost - pos.totalCost);
     pos.unrealizedPct = round2((pos.unrealizedPnl / pos.totalCost) * 100);
   }
@@ -672,9 +660,18 @@ async function main() {
   else portfolio.equityCurve.push(curvePt);
 
   portfolio.marketAllowNewBuy = marketAllowNewBuy;
-  portfolio.marketStatusText = marketAllowNewBuy
-    ? `大盤（${twiiClose ? twiiClose.toLocaleString() : "--"}）站上月季線｜即時盤突破進場啟動（移動停利 -${Math.round(cfg.trailDropPct * 100)}%）`
-    : `大盤（${twiiClose ? twiiClose.toLocaleString() : "--"}）低於月／季線｜盤中即時監控大盤轉強即自動解鎖（移動停利收緊至 -${Math.round(cfg.bearTrailDropPct * 100)}%）`;
+  const twiiTxt = twiiClose ? twiiClose.toLocaleString() : "--";
+  const normTrailPct = Math.round(cfg.trailDropPct * 100);
+  const bearTrailPct = Math.round(cfg.bearTrailDropPct * 100);
+  if (marketAllowNewBuy) {
+    portfolio.marketStatusText = `大盤（${twiiTxt}）站上月季線｜即時盤突破進場啟動（移動停利 -${normTrailPct}%）`;
+  } else if (portfolio.marketBull20 && !portfolio.marketBull60) {
+    portfolio.marketStatusText = `大盤（${twiiTxt}）站上月線但低於季線｜暫緩新進場・盤中轉強自動解鎖（移動停利 -${normTrailPct}%）`;
+  } else if (!portfolio.marketBull20 && portfolio.marketBull60) {
+    portfolio.marketStatusText = `大盤（${twiiTxt}）跌破月線｜暫緩新進場・盤中轉強自動解鎖（移動停利收緊至 -${bearTrailPct}%）`;
+  } else {
+    portfolio.marketStatusText = `大盤（${twiiTxt}）低於月／季線｜盤中即時監控大盤轉強即自動解鎖（移動停利收緊至 -${bearTrailPct}%）`;
+  }
   portfolio.updated = new Date().toISOString();
   portfolio.summary = computeSummary(portfolio, twiiClose);
 

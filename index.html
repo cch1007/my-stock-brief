@@ -8745,26 +8745,34 @@
           const f382 = lo90 + span * 0.382;
           const f500 = lo90 + span * 0.500;
           const f618 = lo90 + span * 0.618;
+          const ext1272 = lo90 + span * 1.272;
           const ext1382 = lo90 + span * 1.382;
-          // Recent rebound high (B-wave peak) after lo90, fallback to last high or f382
-          let loIdx = 0;
-          series.forEach((b, idx) => { if (b.l === lo90) loIdx = idx; });
+          let hiIdx = 0, loIdx = 0;
+          series.forEach((b, idx) => {
+            if (b.h === hi90) hiIdx = idx;
+            if (b.l === lo90) loIdx = idx;
+          });
+          const isBullAdvance = loIdx < hiIdx;
           const afterLo = series.slice(loIdx);
           const bHi = afterLo.length > 1 ? Math.max(...afterLo.map((b) => b.h)) : series[n - 1].h;
           const cWave0618 = Math.max(1000, bHi - span * 0.618);
           const cWave100 = Math.max(1000, bHi - span * 1.000);
-          waveCtx = { pivots, hi90, lo90, span, f382, f500, f618, ext1382, bHi, cWave0618, cWave100 };
-          ys.push(hi90, lo90, cWave0618);
-          if (cap) cap.textContent = "目前套用：🌊 大盤波浪雙向路徑（🔴 向上反彈／第5浪 vs 🟢 破底 C 浪測幅）";
+          waveCtx = { pivots, hi90, lo90, span, f382, f500, f618, ext1272, ext1382, bHi, cWave0618, cWave100, isBullAdvance };
+          ys.push(hi90, lo90, isBullAdvance ? ext1272 : cWave0618);
+          if (cap) cap.textContent = isBullAdvance
+            ? "目前套用：🌊 大盤波浪雙向路徑（🔴 多頭延伸 1.272x/1.382x vs 🟢 回測費波那契支撐）"
+            : "目前套用：🌊 大盤波浪雙向路徑（🔴 向上反彈修復 vs 🟢 破底 C 浪測幅）";
         }
 
         const bc = __ivData.brokerConsensus || null;
-        const bcVal = bc ? (bc.median || bc.highMedian || null) : null;
+        const bcHighVal = bc ? (bc.highMedian || null) : null;
+        const bcMidVal = bc ? (bc.median || bc.midPoint || null) : null;
         if (!isTwiiWave && !isRiver && h[__ivMode]) {
           overlay = h[__ivMode];
           ys.push(overlay.bear, overlay.mid, overlay.bull);
-          if (__ivMode === "long" && bcVal) ys.push(bcVal);
-          if (cap) cap.textContent = `目前套用：${overlay.label} 估值延伸帶（${overlay.method}）${__ivMode === "long" && bcVal ? " ＋ 券商中位數參考線" : ""}`;
+          if (__ivMode === "long" && bcMidVal) ys.push(bcMidVal);
+          if (__ivMode === "long" && bcHighVal) ys.push(bcHighVal);
+          if (cap) cap.textContent = `目前套用：${overlay.label} 估值延伸帶（${overlay.method}）${__ivMode === "long" && (bcMidVal || bcHighVal) ? " ＋ 券商目標參考線" : ""}`;
         } else if (!isTwiiWave && __ivMode === "pe") {
           riverLines = getPeLevels(f);
           if (riverLines.length) {
@@ -8832,10 +8840,16 @@
           overlaySvg += `<text x="${projX1 + 4}" y="${(yBull + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#e11d48">樂觀 ${fmtPx(overlay.bull)}</text>`;
           overlaySvg += `<text x="${projX1 + 4}" y="${(yMid + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#c026d3">中樞 ${fmtPx(overlay.mid)}</text>`;
           overlaySvg += `<text x="${projX1 + 4}" y="${(yBear + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#10b981">防守 ${fmtPx(overlay.bear)}</text>`;
-          if (__ivMode === "long" && bcVal) {
-            const yBc = yOf(bcVal);
-            overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${yBc.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yBc.toFixed(1)}" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4,2" />`
-                        + `<text x="${projX1 + 4}" y="${(yBc + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#4f46e5">券商中位 ${fmtPx(bcVal)}</text>`;
+          if (__ivMode === "long" && bcHighVal) {
+            const yBcHi = yOf(bcHighVal);
+            overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${yBcHi.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yBcHi.toFixed(1)}" stroke="#6366f1" stroke-width="1.4" stroke-dasharray="4,2" />`
+                        + `<text x="${projX1 + 4}" y="${(yBcHi + 3).toFixed(1)}" font-size="8.5" font-weight="700" fill="#4f46e5">高點中位 ${fmtPx(bcHighVal)}</text>`;
+          }
+          if (__ivMode === "long" && bcMidVal && bcMidVal !== bcHighVal) {
+            const yBcMid = yOf(bcMidVal);
+            const lbl = bcHighVal ? `區間中點 ${fmtPx(bcMidVal)}` : `券商中位 ${fmtPx(bcMidVal)}`;
+            overlaySvg += `<line x1="${projX0.toFixed(1)}" y1="${yBcMid.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yBcMid.toFixed(1)}" stroke="#818cf8" stroke-width="1.3" stroke-dasharray="2,2" />`
+                        + `<text x="${projX1 + 4}" y="${(yBcMid + 3).toFixed(1)}" font-size="8.5" font-weight="700" fill="#6366f1">${lbl}</text>`;
           }
         } else if (riverLines.length) {
           overlaySvg = riverLines.map(([lbl, val, col]) => {
@@ -8848,7 +8862,7 @@
         let waveSvg = "";
         const waveBox = document.getElementById("iv-wave-box");
         if (isTwiiWave && waveCtx) {
-          const { pivots, hi90, lo90, f382, f500, f618, ext1382, bHi, cWave0618, cWave100 } = waveCtx;
+          const { pivots, hi90, lo90, f382, f500, f618, ext1272, ext1382, bHi, cWave0618, cWave100, isBullAdvance } = waveCtx;
           if (pivots.length >= 2) {
             const zzPath = pivots.map((p, idx) => `${idx === 0 ? "M" : "L"}${xOf(p.i).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(" ");
             waveSvg += `<path d="${zzPath}" fill="none" stroke="#06b6d4" stroke-width="1.8" stroke-linejoin="round" />`;
@@ -8868,39 +8882,59 @@
                      + `<text x="${padL + 3}" y="${(y - 2).toFixed(1)}" font-size="8.5" font-weight="700" fill="#0891b2">Fib ${lbl}: ${fmtPx(val)}</text>`;
           });
 
-          // Right-side Dual Wave Future Projection Paths (🔴 Upside Wave-5 vs 🟢 Downside C-Wave)
           const lastC = series[n - 1].c;
           const yLast = yOf(lastC);
           const xMid = projX0 + (projX1 - projX0) * 0.48;
-          const yHi = yOf(hi90), yF618 = yOf(f618), yLo = yOf(lo90), yC0618 = yOf(cWave0618);
           waveSvg += `<line x1="${projX0.toFixed(1)}" y1="${padT}" x2="${projX0.toFixed(1)}" y2="${H - padB}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />`;
-          // Bullish wave fan (red)
-          waveSvg += `<polygon points="${projX0.toFixed(1)},${yLast.toFixed(1)} ${projX1.toFixed(1)},${yHi.toFixed(1)} ${projX1.toFixed(1)},${yF618.toFixed(1)}" fill="#e11d48" fill-opacity="0.11" />`;
-          waveSvg += `<path d="M${projX0.toFixed(1)},${yLast.toFixed(1)} L${xMid.toFixed(1)},${yF618.toFixed(1)} L${projX1.toFixed(1)},${yHi.toFixed(1)}" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="5,3" />`;
-          waveSvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yF618.toFixed(1)}" stroke="#f43f5e" stroke-width="1.2" stroke-dasharray="3,3" />`;
-          // Bearish C-wave fan (green)
-          waveSvg += `<polygon points="${projX0.toFixed(1)},${yLast.toFixed(1)} ${projX1.toFixed(1)},${yLo.toFixed(1)} ${projX1.toFixed(1)},${yC0618.toFixed(1)}" fill="#10b981" fill-opacity="0.12" />`;
-          waveSvg += `<path d="M${projX0.toFixed(1)},${yLast.toFixed(1)} L${xMid.toFixed(1)},${yLo.toFixed(1)} L${projX1.toFixed(1)},${yC0618.toFixed(1)}" fill="none" stroke="#10b981" stroke-width="1.8" stroke-dasharray="5,3" />`;
-          waveSvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yLo.toFixed(1)}" stroke="#059669" stroke-width="1.2" stroke-dasharray="3,3" />`;
-          // Right labels
-          waveSvg += `<text x="${projX1 + 4}" y="${(yHi + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#e11d48">前高 ${fmtPx(hi90)}</text>`;
-          waveSvg += `<text x="${projX1 + 4}" y="${(yF618 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#f43f5e">強壓 ${fmtPx(f618)}</text>`;
-          waveSvg += `<text x="${projX1 + 4}" y="${(yLo + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#059669">防守底 ${fmtPx(lo90)}</text>`;
-          waveSvg += `<text x="${projX1 + 4}" y="${(yC0618 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#10b981">C浪 ${fmtPx(cWave0618)}</text>`;
+
+          if (isBullAdvance) {
+            const yExt = yOf(ext1272), yHi = yOf(hi90), yF618 = yOf(f618), yF382 = yOf(f382);
+            waveSvg += `<polygon points="${projX0.toFixed(1)},${yLast.toFixed(1)} ${projX1.toFixed(1)},${yExt.toFixed(1)} ${projX1.toFixed(1)},${yHi.toFixed(1)}" fill="#e11d48" fill-opacity="0.11" />`;
+            waveSvg += `<path d="M${projX0.toFixed(1)},${yLast.toFixed(1)} L${xMid.toFixed(1)},${yHi.toFixed(1)} L${projX1.toFixed(1)},${yExt.toFixed(1)}" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="5,3" />`;
+            waveSvg += `<polygon points="${projX0.toFixed(1)},${yLast.toFixed(1)} ${projX1.toFixed(1)},${yF618.toFixed(1)} ${projX1.toFixed(1)},${yF382.toFixed(1)}" fill="#10b981" fill-opacity="0.12" />`;
+            waveSvg += `<path d="M${projX0.toFixed(1)},${yLast.toFixed(1)} L${xMid.toFixed(1)},${yF618.toFixed(1)} L${projX1.toFixed(1)},${yF382.toFixed(1)}" fill="none" stroke="#10b981" stroke-width="1.8" stroke-dasharray="5,3" />`;
+            waveSvg += `<text x="${projX1 + 4}" y="${(yExt + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#e11d48">1.272x ${fmtPx(ext1272)}</text>`;
+            waveSvg += `<text x="${projX1 + 4}" y="${(yHi + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#f43f5e">前高 ${fmtPx(hi90)}</text>`;
+            waveSvg += `<text x="${projX1 + 4}" y="${(yF618 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#059669">強支撐 ${fmtPx(f618)}</text>`;
+            waveSvg += `<text x="${projX1 + 4}" y="${(yF382 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#10b981">回檔底 ${fmtPx(f382)}</text>`;
+          } else {
+            const yHi = yOf(hi90), yF618 = yOf(f618), yLo = yOf(lo90), yC0618 = yOf(cWave0618);
+            waveSvg += `<polygon points="${projX0.toFixed(1)},${yLast.toFixed(1)} ${projX1.toFixed(1)},${yHi.toFixed(1)} ${projX1.toFixed(1)},${yF618.toFixed(1)}" fill="#e11d48" fill-opacity="0.11" />`;
+            waveSvg += `<path d="M${projX0.toFixed(1)},${yLast.toFixed(1)} L${xMid.toFixed(1)},${yF618.toFixed(1)} L${projX1.toFixed(1)},${yHi.toFixed(1)}" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="5,3" />`;
+            waveSvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yF618.toFixed(1)}" stroke="#f43f5e" stroke-width="1.2" stroke-dasharray="3,3" />`;
+            waveSvg += `<polygon points="${projX0.toFixed(1)},${yLast.toFixed(1)} ${projX1.toFixed(1)},${yLo.toFixed(1)} ${projX1.toFixed(1)},${yC0618.toFixed(1)}" fill="#10b981" fill-opacity="0.12" />`;
+            waveSvg += `<path d="M${projX0.toFixed(1)},${yLast.toFixed(1)} L${xMid.toFixed(1)},${yLo.toFixed(1)} L${projX1.toFixed(1)},${yC0618.toFixed(1)}" fill="none" stroke="#10b981" stroke-width="1.8" stroke-dasharray="5,3" />`;
+            waveSvg += `<line x1="${projX0.toFixed(1)}" y1="${yLast.toFixed(1)}" x2="${projX1.toFixed(1)}" y2="${yLo.toFixed(1)}" stroke="#059669" stroke-width="1.2" stroke-dasharray="3,3" />`;
+            waveSvg += `<text x="${projX1 + 4}" y="${(yHi + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#e11d48">前高 ${fmtPx(hi90)}</text>`;
+            waveSvg += `<text x="${projX1 + 4}" y="${(yF618 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#f43f5e">強壓 ${fmtPx(f618)}</text>`;
+            waveSvg += `<text x="${projX1 + 4}" y="${(yLo + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#059669">防守底 ${fmtPx(lo90)}</text>`;
+            waveSvg += `<text x="${projX1 + 4}" y="${(yC0618 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#10b981">C浪 ${fmtPx(cWave0618)}</text>`;
+          }
 
           if (waveBox) {
             const pDiff = (v) => { const p = ((v - lastC) / lastC) * 100; return `${p >= 0 ? "+" : ""}${p.toFixed(1)}%`; };
             waveBox.classList.remove("hidden");
-            waveBox.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] tabular-nums">
-              <div class="rounded-md bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900/50 px-2.5 py-1.5">
-                <div class="font-bold text-rose-700 dark:text-rose-300">🔴 向上推演（守住 ${fmtPx(lo90)} 走反彈／第 5 浪）</div>
-                <div class="text-slate-700 dark:text-slate-200 mt-0.5">0.382 <strong>${fmtPx(f382)}</strong> → 0.618 <strong>${fmtPx(f618)}</strong> → 前高 <strong class="text-rose-600 dark:text-rose-400">${fmtPx(hi90)}</strong> (${pDiff(hi90)}) → 1.382x <strong>${fmtPx(ext1382)}</strong></div>
-              </div>
-              <div class="rounded-md bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 px-2.5 py-1.5">
-                <div class="font-bold text-emerald-700 dark:text-emerald-300">🟢 向下警示（若有效跌破 ${fmtPx(lo90)} 轉大 C 浪）</div>
-                <div class="text-slate-700 dark:text-slate-200 mt-0.5">防守底 <strong>${fmtPx(lo90)}</strong> (${pDiff(lo90)}) → C浪 0.618x <strong class="text-emerald-600 dark:text-emerald-400">${fmtPx(cWave0618)}</strong> (${pDiff(cWave0618)}) → 等幅 C 浪 <strong>${fmtPx(cWave100)}</strong></div>
-              </div>
-            </div>`;
+            waveBox.innerHTML = isBullAdvance
+              ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] tabular-nums">
+                <div class="rounded-md bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900/50 px-2.5 py-1.5">
+                  <div class="font-bold text-rose-700 dark:text-rose-300">🔴 多頭推進延伸（守住 ${fmtPx(f618)} 挑戰新高）</div>
+                  <div class="text-slate-700 dark:text-slate-200 mt-0.5">前高 <strong>${fmtPx(hi90)}</strong> (${pDiff(hi90)}) → 1.272x <strong class="text-rose-600 dark:text-rose-400">${fmtPx(ext1272)}</strong> (${pDiff(ext1272)}) → 1.382x <strong>${fmtPx(ext1382)}</strong></div>
+                </div>
+                <div class="rounded-md bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 px-2.5 py-1.5">
+                  <div class="font-bold text-emerald-700 dark:text-emerald-300">🟢 漲多回檔支撐（多頭回測關鍵防線）</div>
+                  <div class="text-slate-700 dark:text-slate-200 mt-0.5">0.618 強撐 <strong>${fmtPx(f618)}</strong> (${pDiff(f618)}) → 0.500 <strong>${fmtPx(f500)}</strong> → 0.382 <strong class="text-emerald-600 dark:text-emerald-400">${fmtPx(f382)}</strong> (${pDiff(f382)})</div>
+                </div>
+              </div>`
+              : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] tabular-nums">
+                <div class="rounded-md bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900/50 px-2.5 py-1.5">
+                  <div class="font-bold text-rose-700 dark:text-rose-300">🔴 向上推演（守住 ${fmtPx(lo90)} 走反彈／第 5 浪）</div>
+                  <div class="text-slate-700 dark:text-slate-200 mt-0.5">0.382 <strong>${fmtPx(f382)}</strong> → 0.618 <strong>${fmtPx(f618)}</strong> → 前高 <strong class="text-rose-600 dark:text-rose-400">${fmtPx(hi90)}</strong> (${pDiff(hi90)}) → 1.382x <strong>${fmtPx(ext1382)}</strong></div>
+                </div>
+                <div class="rounded-md bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 px-2.5 py-1.5">
+                  <div class="font-bold text-emerald-700 dark:text-emerald-300">🟢 向下警示（若有效跌破 ${fmtPx(lo90)} 轉大 C 浪）</div>
+                  <div class="text-slate-700 dark:text-slate-200 mt-0.5">防守底 <strong>${fmtPx(lo90)}</strong> (${pDiff(lo90)}) → C浪 0.618x <strong class="text-emerald-600 dark:text-emerald-400">${fmtPx(cWave0618)}</strong> (${pDiff(cWave0618)}) → 等幅 C 浪 <strong>${fmtPx(cWave100)}</strong></div>
+                </div>
+              </div>`;
           }
         } else if (waveBox) {
           waveBox.classList.add("hidden");
@@ -8963,10 +8997,12 @@
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
               <div class="text-[10px] text-slate-500">官方本益比 (PE)</div>
               <div class="text-sm font-extrabold text-fuchsia-700 dark:text-fuchsia-300 tabular-nums mt-0.5">${f.pe ? f.pe + "x" : "無 / ETF"}</div>
+              ${f.pePercentile != null ? `<div class="text-[9.5px] text-slate-500 dark:text-slate-400 tabular-nums">近${f.histYears || 5}年分位 P${f.pePercentile}</div>` : (f.erpPct != null ? `<div class="text-[9.5px] text-slate-500 dark:text-slate-400 tabular-nums">股債 ERP ${f.erpPct >= 0 ? "+" : ""}${f.erpPct}%</div>` : "")}
             </div>
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
               <div class="text-[10px] text-slate-500">官方股價淨值比 (PB)</div>
               <div class="text-sm font-extrabold text-violet-700 dark:text-violet-300 tabular-nums mt-0.5">${f.pb ? f.pb + "x" : "無 / ETF"}</div>
+              ${f.pbPercentile != null ? `<div class="text-[9.5px] text-slate-500 dark:text-slate-400 tabular-nums">近${f.histYears || 5}年分位 P${f.pbPercentile}</div>` : (f.impliedRoePct != null ? `<div class="text-[9.5px] text-slate-500 dark:text-slate-400 tabular-nums">隱含 ROE ${f.impliedRoePct}%</div>` : "")}
             </div>
             <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
               <div class="text-[10px] text-slate-500">官方現金殖利率</div>
@@ -9034,13 +9070,19 @@
           const peLv = getPeLevels(f).slice().reverse();
           const pbLv = getPbLevels(f).slice().reverse();
           if (peLv.length || pbLv.length) {
-            const peHtml = peLv.length ? `<span><strong>PE 軌道：</strong>${peLv.map(([lbl, val, col]) => `${lbl} <span style="color:${col}" class="font-bold">${fmtPx(val)}</span>`).join(" ｜ ")}</span>` : "";
-            const pbHtml = pbLv.length ? `<span><strong>PB 軌道：</strong>${pbLv.map(([lbl, val, col]) => `${lbl} <span style="color:${col}" class="font-bold">${fmtPx(val)}</span>`).join(" ｜ ")}</span>` : "";
+            const peHtml = peLv.length ? `<span><strong>PE 軌道${f.peBands?.isHistorical ? `（近${f.peBands.years || 5}年真實分位）` : ""}：</strong>${peLv.map(([lbl, val, col]) => `${lbl} <span style="color:${col}" class="font-bold">${fmtPx(val)}</span>`).join(" ｜ ")}</span>` : "";
+            const pbHtml = pbLv.length ? `<span><strong>PB 軌道${f.pbBands?.isHistorical ? `（近${f.pbBands.years || 5}年真實分位）` : ""}：</strong>${pbLv.map(([lbl, val, col]) => `${lbl} <span style="color:${col}" class="font-bold">${fmtPx(val)}</span>`).join(" ｜ ")}</span>` : "";
+            const extraMeta = [
+              f.impliedRoePct != null ? `ROE ${f.impliedRoePct}%` : "",
+              f.us10yYieldPct != null ? `美10年債 ${f.us10yYieldPct}%` : "",
+              f.erpPct != null ? `ERP ${f.erpPct >= 0 ? "+" : ""}${f.erpPct}%` : "",
+              f.fwdEpsGrowthPct != null ? `動態預估EPS ${f.fwdEpsGrowthPct >= 0 ? "+" : ""}${f.fwdEpsGrowthPct}%` : "",
+            ].filter(Boolean).join("｜");
             fBox.innerHTML = `
-              <div class="font-extrabold text-fuchsia-800 dark:text-fuchsia-200">${esc(titleLabel)} 官方 PE × PB 雙軌刻度（隱含 EPS：${f.impliedEps ?? "-"}｜每股淨值：${f.impliedBvps ?? "-"}）</div>
+              <div class="font-extrabold text-fuchsia-800 dark:text-fuchsia-200">${esc(titleLabel)} 官方 PE × PB 雙軌刻度（隱含 EPS：${f.impliedEps ?? "-"}｜每股淨值：${f.impliedBvps ?? "-"}${extraMeta ? "｜" + extraMeta : ""}）</div>
               <div class="flex flex-wrap gap-x-4 gap-y-1 text-slate-700 dark:text-slate-300 tabular-nums">${peHtml}${pbHtml}</div>`;
           } else {
-            fBox.innerHTML = `<div class="text-slate-600 dark:text-slate-300"><strong>${esc(titleLabel)}</strong> 屬 ETF 或當期無官方本益比，已自動採用「箱型布林 ATR × 威科夫費波那契 × 年線複利軸」純技術三維估值（MA20: ${fmtPx(t.ma20)}｜MA60: ${fmtPx(t.ma60)}｜MA240: ${fmtPx(t.ma240)}）。</div>`;
+            fBox.innerHTML = `<div class="text-slate-600 dark:text-slate-300"><strong>${esc(titleLabel)}</strong> 屬 ETF 或當期無官方本益比，已自動採用「波動率錐 × 平滑季線費波那契 × 2年對數回歸通道（樂活五線譜）」純技術三維估值（MA20: ${fmtPx(t.ma20)}｜MA60: ${fmtPx(t.ma60)}｜MA240: ${fmtPx(t.ma240)}）。</div>`;
           }
         }
 

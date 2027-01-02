@@ -69,7 +69,7 @@ function make60mChart(lastClosedTsSec, mode = "golden", includeForming = true) {
 
 function makeDailyAll3Chart() {
   const timestamps = [], high = [], low = [], close = [], open = [], volume = [];
-  const baseTs = Math.floor(Date.UTC(2026, 8, 1) / 1000);
+  const baseTs = Math.floor(Date.UTC(2026, 11, 16, 1, 0, 0) / 1000) - 69 * 86400;
   for (let i = 0; i < 70; i++) {
     timestamps.push(baseTs + i * 86400);
     const c = i < 55 ? 100 : (i < 69 ? 99 - (i - 54) * 0.6 : 108);

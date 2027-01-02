@@ -6749,20 +6749,23 @@ async function _detectCloseTechSignals(sym, market, opts = {}, liveCloseObj = nu
     } catch (_) {}
   }
   if (!bars || bars.length < 21) return [];
-  // v5.11：若 Yahoo 尚未補上當日收盤棒，自動補入官方收盤價，確保月線／季線／日KD 判定精準對齊當日收盤
+  // v5.11：若 Yahoo 尚未補上當日收盤棒，自動補入官方收盤價（含分割/單位異常比例保護），確保月線／季線／日KD 判定精準對齊當日收盤
   if (liveCloseObj && liveCloseObj.price > 0 && liveCloseObj.ymd) {
     const lastBar = bars[bars.length - 1];
-    if (lastBar.d < liveCloseObj.ymd) {
-      bars.push({
-        d: liveCloseObj.ymd,
-        h: Math.max(liveCloseObj.high || liveCloseObj.price, liveCloseObj.price),
-        l: Math.min(liveCloseObj.low || liveCloseObj.price, liveCloseObj.price),
-        c: liveCloseObj.price
-      });
-    } else if (lastBar.d === liveCloseObj.ymd) {
-      lastBar.c = liveCloseObj.price;
-      if (liveCloseObj.high > 0) lastBar.h = Math.max(lastBar.h, liveCloseObj.high);
-      if (liveCloseObj.low > 0) lastBar.l = Math.min(lastBar.l, liveCloseObj.low);
+    const ratio = lastBar && lastBar.c > 0 ? (liveCloseObj.price / lastBar.c) : 1;
+    if (ratio > 0.4 && ratio < 2.5) {
+      if (lastBar.d < liveCloseObj.ymd) {
+        bars.push({
+          d: liveCloseObj.ymd,
+          h: Math.max(liveCloseObj.high || liveCloseObj.price, liveCloseObj.price),
+          l: Math.min(liveCloseObj.low || liveCloseObj.price, liveCloseObj.price),
+          c: liveCloseObj.price
+        });
+      } else if (lastBar.d === liveCloseObj.ymd) {
+        lastBar.c = liveCloseObj.price;
+        if (liveCloseObj.high > 0) lastBar.h = Math.max(lastBar.h, liveCloseObj.high);
+        if (liveCloseObj.low > 0) lastBar.l = Math.min(lastBar.l, liveCloseObj.low);
+      }
     }
   }
 

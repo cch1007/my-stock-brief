@@ -1,16 +1,16 @@
 {
   "ok": true,
-  "version": "sim-v3.0",
+  "version": "sim-v3.2",
   "createdDate": "2026-12-26",
   "lastRunDate": "2026-12-31",
   "updated": "2027-01-02T03:01:46.419Z",
   "baseTwii": 38040.02,
   "config": {
-    "baseCapital": 1000000,
+    "baseCapital": 0,
     "lotSize": 1000,
-    "maxPositions": 5,
+    "maxPositions": 0,
     "positionPct": 0.2,
-    "singleLotMaxPct": 1,
+    "singleLotMaxPct": 0,
     "feeRate": 0.001425,
     "feeDiscount": 0.28,
     "minFee": 20,
@@ -30,7 +30,7 @@
     "tPlusOneSellOnly": false,
     "timeStopDays": 10,
     "timeStopMinReturnPct": 3,
-    "maxPerIndustry": 2,
+    "maxPerIndustry": 0,
     "intradayWatchlistSize": 35,
     "intradayMinScore": 70,
     "intradayWave2MinScore": 65,
@@ -39,16 +39,18 @@
     "intradayMinCumTurnover": 10000000,
     "intradayMaxChasePct": 0.06,
     "intradayEntryStart": 905,
-    "intradayEntryEnd": 1320
+    "intradayEntryEnd": 1320,
+    "unlimitedCapital": true,
+    "fixedLotsPerTrade": 1
   },
-  "cash": 1000000,
+  "cash": 0,
   "positions": [],
   "trades": [],
   "skippedToday": [],
   "equityCurve": [
     {
       "date": "2026-12-26",
-      "equity": 1000000,
+      "equity": 0,
       "returnPct": 0,
       "twii": 38040.02,
       "twiiReturnPct": 0,
@@ -56,7 +58,7 @@
     },
     {
       "date": "2026-12-29",
-      "equity": 1000000,
+      "equity": 0,
       "returnPct": 0,
       "twii": 38774.44,
       "twiiReturnPct": 1.93,
@@ -64,7 +66,7 @@
     },
     {
       "date": "2026-12-30",
-      "equity": 1000000,
+      "equity": 0,
       "returnPct": 0,
       "twii": 39075.91,
       "twiiReturnPct": 2.72,
@@ -72,7 +74,7 @@
     },
     {
       "date": "2026-12-31",
-      "equity": 1000000,
+      "equity": 0,
       "returnPct": 0,
       "twii": 38835.27,
       "twiiReturnPct": 2.09,
@@ -383,5 +385,6 @@
       "signal": "強勢起漲突破",
       "reason": "⚡ 盤中突破觀察（70分）"
     }
-  ]
+  ],
+  "peakInvested": 0
 }

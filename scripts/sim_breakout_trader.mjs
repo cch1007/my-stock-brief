@@ -20,11 +20,13 @@ const PORTFOLIO_PATH = path.join(ROOT, "data", "sim_portfolio.json");
 const UA = "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)";
 
 const DEFAULT_CONFIG = {
-  baseCapital: 1000000,
+  unlimitedCapital: true,
+  fixedLotsPerTrade: 1,
+  baseCapital: 0,
   lotSize: 1000,
-  maxPositions: 5,
+  maxPositions: 0,
   positionPct: 0.20,
-  singleLotMaxPct: 1.0,
+  singleLotMaxPct: 0,
   feeRate: 0.001425,
   feeDiscount: 0.28,
   minFee: 20,
@@ -44,7 +46,7 @@ const DEFAULT_CONFIG = {
   tPlusOneSellOnly: false,
   timeStopDays: 10,
   timeStopMinReturnPct: 3.0,
-  maxPerIndustry: 2,
+  maxPerIndustry: 0,
   intradayWatchlistSize: 35,
   intradayMinScore: 70,
   intradayWave2MinScore: 65,
@@ -222,13 +224,14 @@ function loadOrInitPortfolio(tradeDate, twiiClose) {
   }
   return {
     ok: true,
-    version: "sim-v3.0",
+    version: "sim-v3.2",
     createdDate: tradeDate,
     lastRunDate: null,
     updated: new Date().toISOString(),
     baseTwii: twiiClose || null,
     config: { ...DEFAULT_CONFIG },
-    cash: DEFAULT_CONFIG.baseCapital,
+    cash: 0,
+    peakInvested: 0,
     positions: [],
     pendingBuys: [],
     trades: [],
@@ -243,13 +246,18 @@ function loadOrInitPortfolio(tradeDate, twiiClose) {
 
 function computeSummary(portfolio, twiiClose) {
   const cfg = portfolio.config;
+  const unlimited = Boolean(cfg.unlimitedCapital);
   const marketValue = portfolio.positions.reduce(
     (sum, p) => sum + (Number(p.currentPrice) || Number(p.entryPrice)) * (Number(p.shares) || 0),
     0
   );
-  const totalEquity = round2(portfolio.cash + marketValue);
-  const totalPnl = round2(totalEquity - cfg.baseCapital);
-  const totalReturnPct = round2((totalPnl / cfg.baseCapital) * 100);
+  const investedCost = round2(
+    portfolio.positions.reduce((sum, p) => sum + (Number(p.totalCost) || (Number(p.entryPrice) * Number(p.shares || 0))), 0)
+  );
+  const buyTrades = portfolio.trades.filter((t) => t.action === "BUY");
+  const cumulativeInvested = round2(buyTrades.reduce((s, t) => s + (Number(t.netAmount) || 0), 0));
+  const peakInvested = round2(Math.max(Number(portfolio.peakInvested) || 0, investedCost));
+  portfolio.peakInvested = peakInvested;
 
   const sellTrades = portfolio.trades.filter((t) => t.action === "SELL");
   const divTrades = portfolio.trades.filter((t) => t.action === "DIVIDEND");
@@ -258,6 +266,18 @@ function computeSummary(portfolio, twiiClose) {
   const unrealizedPnl = round2(
     portfolio.positions.reduce((s, p) => s + (Number(p.unrealizedPnl) || 0), 0)
   );
+
+  let totalEquity, totalPnl, totalReturnPct;
+  if (unlimited) {
+    totalEquity = round2(marketValue);
+    totalPnl = round2(realizedPnl + unrealizedPnl);
+    const returnBase = peakInvested > 0 ? peakInvested : (investedCost > 0 ? investedCost : cumulativeInvested);
+    totalReturnPct = returnBase > 0 ? round2((totalPnl / returnBase) * 100) : 0;
+  } else {
+    totalEquity = round2(portfolio.cash + marketValue);
+    totalPnl = round2(totalEquity - cfg.baseCapital);
+    totalReturnPct = cfg.baseCapital > 0 ? round2((totalPnl / cfg.baseCapital) * 100) : 0;
+  }
 
   const winCount = sellTrades.filter((t) => (Number(t.pnl) || 0) > 0).length;
   const lossCount = sellTrades.filter((t) => (Number(t.pnl) || 0) <= 0).length;
@@ -272,13 +292,25 @@ function computeSummary(portfolio, twiiClose) {
   const avgMfePct = mfeVals.length ? round2(mfeVals.reduce((a, b) => a + b, 0) / mfeVals.length) : null;
   const avgMaePct = maeVals.length ? round2(maeVals.reduce((a, b) => a + b, 0) / maeVals.length) : null;
 
-  let peak = cfg.baseCapital;
   let maxDd = 0;
-  for (const pt of portfolio.equityCurve) {
-    if (pt.equity > peak) peak = pt.equity;
-    if (peak > 0) {
-      const dd = ((pt.equity - peak) / peak) * 100;
-      if (dd < maxDd) maxDd = dd;
+  if (unlimited) {
+    let peakNav = 100;
+    for (const pt of portfolio.equityCurve) {
+      const nav = 100 + (Number(pt.returnPct) || 0);
+      if (nav > peakNav) peakNav = nav;
+      if (peakNav > 0) {
+        const dd = ((nav - peakNav) / peakNav) * 100;
+        if (dd < maxDd) maxDd = dd;
+      }
+    }
+  } else {
+    let peak = cfg.baseCapital;
+    for (const pt of portfolio.equityCurve) {
+      if (pt.equity > peak) peak = pt.equity;
+      if (peak > 0) {
+        const dd = ((pt.equity - peak) / peak) * 100;
+        if (dd < maxDd) maxDd = dd;
+      }
     }
   }
   const twiiReturnPct =
@@ -289,8 +321,12 @@ function computeSummary(portfolio, twiiClose) {
   const activeTrailDropPct = portfolio.marketBull20 === false ? cfg.bearTrailDropPct : cfg.trailDropPct;
 
   return {
-    baseCapital: cfg.baseCapital,
-    cash: round2(portfolio.cash),
+    unlimitedCapital: unlimited,
+    baseCapital: unlimited ? 0 : cfg.baseCapital,
+    cash: unlimited ? 0 : round2(portfolio.cash),
+    investedCost,
+    peakInvested,
+    cumulativeInvested,
     marketValue: round2(marketValue),
     totalEquity,
     totalPnl,
@@ -501,9 +537,11 @@ async function main() {
     }
     portfolio.positions = remaining;
 
-    // 2B. 產生明日 09:05 排隊買單 pendingBuys（含單一產業最多 2 檔限制）
+    // 2B. 產生明日 09:05 排隊買單 pendingBuys（無資金／檔數限制模式下全數收納達標標的）
     portfolio.pendingBuys = [];
-    const openSlots = Math.max(0, cfg.maxPositions - portfolio.positions.length);
+    const unlimited = Boolean(cfg.unlimitedCapital);
+    const hasPosCap = Number(cfg.maxPositions) > 0;
+    const openSlots = hasPosCap ? Math.max(0, cfg.maxPositions - portfolio.positions.length) : 999;
 
     if (marketAllowNewBuy && openSlots > 0) {
       const heldSet = new Set(portfolio.positions.map((p) => String(p.sym)));
@@ -515,7 +553,8 @@ async function main() {
 
       const currentMarketVal = portfolio.positions.reduce((s, p) => s + (p.currentPrice || p.entryPrice) * p.shares, 0);
       const totalEquityNow = portfolio.cash + currentMarketVal;
-      const maxQueueCount = openSlots + (cfg.backupSlots || 3);
+      const maxQueueCount = hasPosCap ? openSlots + (cfg.backupSlots || 3) : 999;
+      const hasIndCap = Number(cfg.maxPerIndustry) > 0;
 
       const candidates = items
         .filter((it) => {
@@ -540,31 +579,32 @@ async function main() {
         const oneLotAmt = refClose * cfg.lotSize;
         const ind = cand.industry || industryMap.get(sym) || "未分類";
 
-        if (cfg.singleLotMaxPct > 0 && cfg.singleLotMaxPct < 1 && oneLotAmt > totalEquityNow * cfg.singleLotMaxPct) {
-          queueSkipped.push({
-            date: tradeDate, sym, name: cand.name || sym, price: refClose, score: Number(cand.score) || 0,
-            reason: `單張需 ${Math.round(oneLotAmt).toLocaleString()} 元，超出單檔上限`,
-          });
-          continue;
-        }
-        if (oneLotAmt > totalEquityNow) {
-          queueSkipped.push({
-            date: tradeDate, sym, name: cand.name || sym, price: refClose, score: Number(cand.score) || 0,
-            reason: `單張需 ${Math.round(oneLotAmt).toLocaleString()} 元，超出總資產`,
-          });
-          continue;
+        if (!unlimited) {
+          if (cfg.singleLotMaxPct > 0 && cfg.singleLotMaxPct < 1 && oneLotAmt > totalEquityNow * cfg.singleLotMaxPct) {
+            queueSkipped.push({
+              date: tradeDate, sym, name: cand.name || sym, price: refClose, score: Number(cand.score) || 0,
+              reason: `單張需 ${Math.round(oneLotAmt).toLocaleString()} 元，超出單檔上限`,
+            });
+            continue;
+          }
+          if (oneLotAmt > totalEquityNow) {
+            queueSkipped.push({
+              date: tradeDate, sym, name: cand.name || sym, price: refClose, score: Number(cand.score) || 0,
+              reason: `單張需 ${Math.round(oneLotAmt).toLocaleString()} 元，超出總資產`,
+            });
+            continue;
+          }
         }
         const rank = portfolio.pendingBuys.length + 1;
-        const isBackup = rank > openSlots;
-        // 正取受同產業上限 2 檔約束（既有持股＋已排正取）
-        if (!isBackup && ind !== "未分類" && (indCount.get(ind) || 0) >= cfg.maxPerIndustry) {
+        const isBackup = hasPosCap && rank > openSlots;
+        if (hasIndCap && !isBackup && ind !== "未分類" && (indCount.get(ind) || 0) >= cfg.maxPerIndustry) {
           queueSkipped.push({
             date: tradeDate, sym, name: cand.name || sym, price: refClose, score: Number(cand.score) || 0,
             reason: `同產業（${ind}）已達分散上限 ${cfg.maxPerIndustry} 檔`,
           });
           continue;
         }
-        if (!isBackup && ind !== "未分類") {
+        if (hasIndCap && !isBackup && ind !== "未分類") {
           indCount.set(ind, (indCount.get(ind) || 0) + 1);
         }
 
@@ -617,13 +657,16 @@ async function main() {
       .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0) || (Number(b.rs60) || 0) - (Number(a.rs60) || 0));
 
     const watchlist = [];
+    const unlimitedCap = Boolean(cfg.unlimitedCapital);
     for (const cand of watchCandidates) {
       if (watchlist.length >= maxWatch) break;
       const sym = String(cand.sym);
       const refClose = round2(cand.price);
       const oneLotAmt = refClose * cfg.lotSize;
-      if (cfg.singleLotMaxPct > 0 && cfg.singleLotMaxPct < 1 && oneLotAmt > totalEqNow * cfg.singleLotMaxPct) continue;
-      if (oneLotAmt > totalEqNow) continue;
+      if (!unlimitedCap) {
+        if (cfg.singleLotMaxPct > 0 && cfg.singleLotMaxPct < 1 && oneLotAmt > totalEqNow * cfg.singleLotMaxPct) continue;
+        if (oneLotAmt > totalEqNow) continue;
+      }
       const ind = cand.industry || industryMap.get(sym) || "未分類";
       const h20 = Number(cand.high20) || 0;
       const triggerPrice = (h20 > refClose && h20 <= refClose * 1.045)
@@ -656,29 +699,6 @@ async function main() {
   }
 
   // 3. 更新淨值曲線與總覽
-  const marketValue = portfolio.positions.reduce(
-    (s, p) => s + (Number(p.currentPrice) || Number(p.entryPrice)) * (Number(p.shares) || 0),
-    0
-  );
-  const totalEquity = round2(portfolio.cash + marketValue);
-  const returnPct = round2(((totalEquity - cfg.baseCapital) / cfg.baseCapital) * 100);
-  const twiiReturnPct =
-    portfolio.baseTwii && twiiClose
-      ? round2(((twiiClose - portfolio.baseTwii) / portfolio.baseTwii) * 100)
-      : 0;
-
-  const curvePt = {
-    date: tradeDate,
-    equity: totalEquity,
-    returnPct,
-    twii: twiiClose,
-    twiiReturnPct,
-    posCount: portfolio.positions.length,
-  };
-  const existingIdx = portfolio.equityCurve.findIndex((p) => p.date === tradeDate);
-  if (existingIdx >= 0) portfolio.equityCurve[existingIdx] = curvePt;
-  else portfolio.equityCurve.push(curvePt);
-
   portfolio.marketAllowNewBuy = marketAllowNewBuy;
   const twiiTxt = twiiClose ? twiiClose.toLocaleString() : "--";
   const normTrailPct = Math.round(cfg.trailDropPct * 100);
@@ -693,11 +713,24 @@ async function main() {
     portfolio.marketStatusText = `大盤（${twiiTxt}）低於月／季線｜盤中即時監控大盤轉強即自動解鎖（移動停利收緊至 -${bearTrailPct}%）`;
   }
   portfolio.updated = new Date().toISOString();
-  portfolio.summary = computeSummary(portfolio, twiiClose);
+  const preSum = computeSummary(portfolio, twiiClose);
+  const curvePt = {
+    date: tradeDate,
+    equity: preSum.totalEquity,
+    returnPct: preSum.totalReturnPct,
+    twii: twiiClose,
+    twiiReturnPct: preSum.twiiReturnPct,
+    posCount: portfolio.positions.length,
+  };
+  const existingIdx = portfolio.equityCurve.findIndex((p) => p.date === tradeDate);
+  if (existingIdx >= 0) portfolio.equityCurve[existingIdx] = curvePt;
+  else portfolio.equityCurve.push(curvePt);
 
+  portfolio.summary = computeSummary(portfolio, twiiClose);
+  const posCapTxt = Number(cfg.maxPositions) > 0 ? `${portfolio.positions.length}/${cfg.maxPositions}` : `${portfolio.positions.length}(無上限)`;
   fs.mkdirSync(path.dirname(PORTFOLIO_PATH), { recursive: true });
   fs.writeFileSync(PORTFOLIO_PATH, JSON.stringify(portfolio, null, 2) + "\n", "utf8");
-  console.log(`[sim] 完成 (${tradeDate})：總資產 ${totalEquity.toLocaleString()} 元｜持股 ${portfolio.positions.length}/${cfg.maxPositions} 檔｜待買 ${portfolio.pendingBuys.length} 檔｜現金 ${Math.round(portfolio.cash).toLocaleString()} 元`);
+  console.log(`[sim] 完成 (${tradeDate})：總損益 ${portfolio.summary.totalPnl.toLocaleString()} 元 (${portfolio.summary.totalReturnPct}%)｜持股 ${posCapTxt} 檔｜待買 ${portfolio.pendingBuys.length} 檔｜投入成本 ${Math.round(portfolio.summary.investedCost || 0).toLocaleString()} 元`);
 }
 
 main().catch((err) => {

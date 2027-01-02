@@ -222,20 +222,34 @@ def append_local_log(record, state):
 
 def recompute_summary(portfolio):
     cfg = portfolio.get("config") or {}
-    base_cap = float(cfg.get("baseCapital", 1000000))
+    unlimited = bool(cfg.get("unlimitedCapital", False))
+    base_cap = float(cfg.get("baseCapital", 0 if unlimited else 1000000))
     positions = portfolio.get("positions") or []
     trades = portfolio.get("trades") or []
 
     market_val = sum((float(p.get("currentPrice") or p["entryPrice"]) * int(p.get("shares", 1000))) for p in positions)
-    unrealized = sum(float(p.get("unrealizedPnl") or 0) for p in positions)
-    total_equity = round2(float(portfolio.get("cash") or 0) + market_val)
-    total_pnl = round2(total_equity - base_cap)
-    total_ret = round2((total_pnl / base_cap) * 100) if base_cap > 0 else 0.0
+    invested_cost = round2(sum(float(p.get("totalCost") or (float(p["entryPrice"]) * int(p.get("shares", 1000)))) for p in positions))
+    buys = [t for t in trades if t.get("action") == "BUY"]
+    cum_invested = round2(sum(float(t.get("netAmount") or 0) for t in buys))
+    peak_invested = round2(max(float(portfolio.get("peakInvested") or 0), invested_cost))
+    portfolio["peakInvested"] = peak_invested
 
+    unrealized = round2(sum(float(p.get("unrealizedPnl") or 0) for p in positions))
     sells = [t for t in trades if t.get("action") == "SELL"]
     divs = [t for t in trades if t.get("action") == "DIVIDEND"]
     total_div = round2(sum(float(t.get("netAmount") or 0) for t in divs))
     realized = round2(sum(float(t.get("pnl") or 0) for t in sells) + total_div)
+
+    if unlimited:
+        total_equity = round2(market_val)
+        total_pnl = round2(realized + unrealized)
+        ret_base = peak_invested if peak_invested > 0 else (invested_cost if invested_cost > 0 else cum_invested)
+        total_ret = round2((total_pnl / ret_base) * 100) if ret_base > 0 else 0.0
+    else:
+        total_equity = round2(float(portfolio.get("cash") or 0) + market_val)
+        total_pnl = round2(total_equity - base_cap)
+        total_ret = round2((total_pnl / base_cap) * 100) if base_cap > 0 else 0.0
+
     wins = [t for t in sells if float(t.get("pnl") or 0) > 0]
     losses = [t for t in sells if float(t.get("pnl") or 0) <= 0]
     win_rate = round2((len(wins) / len(sells)) * 100) if sells else None
@@ -254,17 +268,21 @@ def recompute_summary(portfolio):
 
     summary = dict(portfolio.get("summary") or {})
     summary.update({
-        "baseCapital": base_cap,
-        "cash": round2(portfolio.get("cash") or 0),
+        "unlimitedCapital": unlimited,
+        "baseCapital": 0 if unlimited else base_cap,
+        "cash": 0 if unlimited else round2(portfolio.get("cash") or 0),
+        "investedCost": invested_cost,
+        "peakInvested": peak_invested,
+        "cumulativeInvested": cum_invested,
         "marketValue": round2(market_val),
         "totalEquity": total_equity,
         "totalPnl": total_pnl,
         "totalReturnPct": total_ret,
         "realizedPnl": realized,
-        "unrealizedPnl": round2(unrealized),
+        "unrealizedPnl": unrealized,
         "totalDividends": total_div,
         "positionCount": len(positions),
-        "maxPositions": int(cfg.get("maxPositions", 5)),
+        "maxPositions": int(cfg.get("maxPositions", 0 if unlimited else 5)),
         "pendingBuyCount": len(portfolio.get("pendingBuys") or []),
         "watchlistCount": len(portfolio.get("intradayWatchlist") or []),
         "closedTrades": len(sells),
@@ -284,37 +302,46 @@ def _execute_buy(portfolio, positions, held_syms, ind_counts, cand, buy_price, r
     name = cand.get("name", sym)
     ind = cand.get("industry") or "未分類"
     lot_size = int(cfg.get("lotSize", 1000))
-    pos_pct = float(cfg.get("positionPct", 0.20))
-    raw_single_max = float(cfg.get("singleLotMaxPct", 1.0))
-    single_max_pct = 1.0 if (raw_single_max <= 0 or raw_single_max >= 1.0) else raw_single_max
+    unlimited = bool(cfg.get("unlimitedCapital", False))
 
-    cur_mkt = sum((float(p.get("currentPrice") or p["entryPrice"]) * int(p.get("shares", 1000))) for p in positions)
-    cash = float(portfolio.get("cash") or 0)
-    total_eq = cash + cur_mkt
-    slot_budget = min(cash, total_eq * pos_pct)
-    one_lot_amt = buy_price * lot_size
-    one_lot_tot = one_lot_amt + calc_fee(one_lot_amt, cfg)
-
-    fee_mult = 1 + float(cfg.get("feeRate", 0.001425)) * float(cfg.get("feeDiscount", 0.28))
-    lots = int(slot_budget // (one_lot_amt * fee_mult))
-    if lots == 0 and one_lot_amt <= total_eq * single_max_pct and cash >= one_lot_tot:
-        lots = 1
-    if lots <= 0:
-        return None, f"單張需 {round(one_lot_amt):,} 元，超出資金上限"
-
-    shares = lots * lot_size
-    gross = round2(buy_price * shares)
-    fee = calc_fee(gross, cfg)
-    if gross + fee > cash:
-        lots = max(0, lots - 1)
-        if lots <= 0:
-            return None, "現金不足 1 張"
+    if unlimited:
+        lots = max(1, int(cfg.get("fixedLotsPerTrade", 1)))
         shares = lots * lot_size
         gross = round2(buy_price * shares)
         fee = calc_fee(gross, cfg)
+        total_cost = round2(gross + fee)
+    else:
+        pos_pct = float(cfg.get("positionPct", 0.20))
+        raw_single_max = float(cfg.get("singleLotMaxPct", 1.0))
+        single_max_pct = 1.0 if (raw_single_max <= 0 or raw_single_max >= 1.0) else raw_single_max
 
-    total_cost = round2(gross + fee)
-    portfolio["cash"] = round2(cash - total_cost)
+        cur_mkt = sum((float(p.get("currentPrice") or p["entryPrice"]) * int(p.get("shares", 1000))) for p in positions)
+        cash = float(portfolio.get("cash") or 0)
+        total_eq = cash + cur_mkt
+        slot_budget = min(cash, total_eq * pos_pct)
+        one_lot_amt = buy_price * lot_size
+        one_lot_tot = one_lot_amt + calc_fee(one_lot_amt, cfg)
+
+        fee_mult = 1 + float(cfg.get("feeRate", 0.001425)) * float(cfg.get("feeDiscount", 0.28))
+        lots = int(slot_budget // (one_lot_amt * fee_mult))
+        if lots == 0 and one_lot_amt <= total_eq * single_max_pct and cash >= one_lot_tot:
+            lots = 1
+        if lots <= 0:
+            return None, f"單張需 {round(one_lot_amt):,} 元，超出資金上限"
+
+        shares = lots * lot_size
+        gross = round2(buy_price * shares)
+        fee = calc_fee(gross, cfg)
+        if gross + fee > cash:
+            lots = max(0, lots - 1)
+            if lots <= 0:
+                return None, "現金不足 1 張"
+            shares = lots * lot_size
+            gross = round2(buy_price * shares)
+            fee = calc_fee(gross, cfg)
+        total_cost = round2(gross + fee)
+        portfolio["cash"] = round2(cash - total_cost)
+
     stop_loss = clamp_stop(buy_price, cand.get("stopLoss"), cfg)
 
     pos_obj = {
@@ -330,6 +357,9 @@ def _execute_buy(portfolio, positions, held_syms, ind_counts, cand, buy_price, r
         "buyScore": cand.get("score", 0), "buyReason": reason_text,
     }
     positions.append(pos_obj)
+    if unlimited:
+        cur_inv = sum(float(p.get("totalCost") or 0) for p in positions)
+        portfolio["peakInvested"] = round2(max(float(portfolio.get("peakInvested") or 0), cur_inv))
     held_syms.add(sym)
     if ind not in ("其他", "未分類"):
         ind_counts[ind] = ind_counts.get(ind, 0) + 1
@@ -354,8 +384,9 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
     ts_str = now.strftime("%H:%M:%S")
     hhmm = now.hour * 100 + now.minute
     cfg = portfolio.get("config") or {}
-    max_pos = int(cfg.get("maxPositions", 5))
-    max_per_ind = int(cfg.get("maxPerIndustry", 2))
+    unlimited = bool(cfg.get("unlimitedCapital", False))
+    max_pos = int(cfg.get("maxPositions", 0 if unlimited else 5))
+    max_per_ind = int(cfg.get("maxPerIndustry", 0 if unlimited else 2))
     max_gap_up = float(cfg.get("maxGapUpPct", 0.04))
     max_gap_dn = float(cfg.get("maxGapDownPct", -0.05))
     trail_trigger = float(cfg.get("trailTriggerPct", 0.10))
@@ -401,14 +432,14 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
     due_pending = [b for b in pending if b.get("signalDate") and b["signalDate"] < today]
     if due_pending and (904 <= hhmm <= 920):
         for b in due_pending:
-            if len(positions) >= max_pos or not live_allow_new_buy:
+            if (max_pos > 0 and len(positions) >= max_pos) or not live_allow_new_buy:
                 break
             sym = str(b["sym"])
             name = b.get("name", sym)
             ind = b.get("industry") or "未分類"
             if sym in held_syms or sym in bought_today_set:
                 continue
-            if ind not in ("其他", "未分類") and ind_counts.get(ind, 0) >= max_per_ind:
+            if max_per_ind > 0 and ind not in ("其他", "未分類") and ind_counts.get(ind, 0) >= max_per_ind:
                 skipped_open.append({"date": today, "sym": sym, "name": name, "reason": f"同產業上限（{ind} 已達 {max_per_ind} 檔）"})
                 continue
 
@@ -458,17 +489,17 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
         mutated = True
 
     # Phase A2: 09:05~13:20 盤中即時突破進場（觀察池 Ask 1 突破觸發價 ＋ 預估量 >= 1.5x 均量）
-    if watchlist and live_allow_new_buy and (entry_start <= hhmm <= entry_end) and len(positions) < max_pos:
+    if watchlist and live_allow_new_buy and (entry_start <= hhmm <= entry_end) and (max_pos <= 0 or len(positions) < max_pos):
         elapsed_mins = max(1, min(270, (now.hour * 60 + now.minute) - 540))
         vol_scale = 270.0 / max(15, elapsed_mins)
         remaining_watch = []
         for w in watchlist:
             sym = str(w.get("sym", "")).strip()
-            if not sym or sym in held_syms or sym in bought_today_set or len(positions) >= max_pos:
+            if not sym or sym in held_syms or sym in bought_today_set or (max_pos > 0 and len(positions) >= max_pos):
                 remaining_watch.append(w)
                 continue
             ind = w.get("industry") or "未分類"
-            if ind not in ("其他", "未分類") and ind_counts.get(ind, 0) >= max_per_ind:
+            if max_per_ind > 0 and ind not in ("其他", "未分類") and ind_counts.get(ind, 0) >= max_per_ind:
                 remaining_watch.append(w)
                 continue
 
@@ -613,7 +644,8 @@ def process_tick(portfolio, quotes, now, state, yahoo_fetcher=fetch_yahoo_price)
                 "mfePct": mfe_pct, "maePct": mae_pct,
                 "pnl": est_pnl, "pnlPct": est_pct, "reason": reason,
             }
-            portfolio["cash"] = round2(float(portfolio.get("cash") or 0) + net)
+            if not unlimited:
+                portfolio["cash"] = round2(float(portfolio.get("cash") or 0) + net)
             portfolio.setdefault("trades", []).append(trade)
             sold_now.append(trade)
             append_local_log(trade, state)

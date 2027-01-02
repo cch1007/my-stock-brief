@@ -120,7 +120,7 @@
                 <h1 class="text-base md:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
                   台股＆ETF 看盤工作台
                 </h1>
-                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700 tabular-nums shrink-0" title="專業全能版 v19.18 · FRED官方經濟數據倉＋10大科技美台連動＋綜合情緒溫度計">v19.18</span>
+                <span id="app-version-badge" class="inline-flex items-center px-1.5 md:px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700 tabular-nums shrink-0" title="專業全能版 v19.19 · 全天候雷達模擬倉＋FRED官方經濟數據＋10大科技美台連動">v19.19</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 text-[11px] md:text-xs text-slate-500 dark:text-slate-400">
                 <span id="live-tw-clock" class="font-semibold tabular-nums whitespace-nowrap">--</span>
@@ -9670,7 +9670,7 @@
         if (pillEl) {
           if (rawData.marketAllowNewBuy) {
             pillEl.className = "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800";
-            pillEl.textContent = "🟢 自動買賣運作中";
+            pillEl.textContent = cfg.ignoreMarketFilter ? "⚡ 全天候雷達直買中" : "🟢 自動買賣運作中";
           } else {
             pillEl.className = "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800";
             pillEl.textContent = "🛡️ 大盤風控・暫停開新倉";
@@ -9747,9 +9747,11 @@
         // 目前模擬持股
         if (!view.positions.length) {
           const reasonMsg = rawData.marketAllowNewBuy
-            ? "目前空手等待下一個符合條件（≥ 80 分或 🔄 第二波回後買 ≥ 75 分，且單張金額在配置上限內）的標的。"
+            ? (cfg.ignoreMarketFilter
+              ? "已解除大盤月／季線進場鎖，凡起漲點達標（≥ 80 分或 🔄 第二波回後買 ≥ 75 分）將於次交易日 09:05 排隊進場，盤中突破觀察池達量價條件亦即時買進。"
+              : "目前空手等待下一個符合條件（≥ 80 分或 🔄 第二波回後買 ≥ 75 分）的標的。")
             : (rawData.marketStatusText || "目前大盤低於月線／季線，依風控規則維持空手保護現金，待大盤轉強後自動進場。");
-          posPanel.innerHTML = `<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500 dark:text-slate-400">目前無模擬持股（現金持有 100%）。<br/><span class="text-[11px] mt-1 inline-block">${reasonMsg}</span></div>`;
+          posPanel.innerHTML = `<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500 dark:text-slate-400">${isUnlimitedView ? "目前尚無模擬持股（無資金上限・每檔固定買 1 張）。" : "目前無模擬持股（現金持有 100%）。"}<br/><span class="text-[11px] mt-1 inline-block">${reasonMsg}</span></div>`;
         } else {
           const rows = view.positions.map((p) => {
             const distStop = p.currentPrice > 0 ? (((p.currentPrice - p.activeStop) / p.currentPrice) * 100).toFixed(1) : "--";

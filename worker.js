@@ -413,25 +413,61 @@ async function _verifyOrInitSyncKey(env, syncKey) {
 
 async function _sendPushNotification(cfg, message) {
   const sent = [];
+  const rawText = String(message || "").trim();
+  if (!rawText) return sent;
+  const _chunkText = (txt, maxLen) => {
+    if (txt.length <= maxLen) return [txt];
+    const chunks = [];
+    let cur = "";
+    for (const line of txt.split("\n")) {
+      if ((cur.length + line.length + 1) > maxLen) {
+        if (cur) chunks.push(cur);
+        cur = line.length > maxLen ? line.slice(0, maxLen - 3) + "..." : line;
+      } else {
+        cur = cur ? (cur + "\n" + line) : line;
+      }
+    }
+    if (cur) chunks.push(cur);
+    return chunks.slice(0, 4);
+  };
+
   if (cfg && cfg.discordWebhook && /^https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+$/.test(cfg.discordWebhook)) {
-    const rD = await _fetchSafe(cfg.discordWebhook, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: message })
-    });
-    sent.push({ channel: "Discord", ok: rD.ok, code: rD.status });
+    const dcChunks = _chunkText(rawText, 1950);
+    let lastDc = { ok: false, status: 0 };
+    for (const part of dcChunks) {
+      lastDc = await _fetchSafe(cfg.discordWebhook, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: part })
+      }, 6000);
+      if (!lastDc.ok) break;
+    }
+    sent.push({ channel: "Discord", ok: lastDc.ok, code: lastDc.status });
   }
   if (
     cfg && cfg.telegramToken && cfg.telegramChatId &&
     /^\d{6,15}:[A-Za-z0-9_-]{20,60}$/.test(cfg.telegramToken) &&
     /^-?\d{5,20}$/.test(cfg.telegramChatId)
   ) {
-    const rT = await _fetchSafe("https://api.telegram.org/bot" + cfg.telegramToken + "/sendMessage", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: cfg.telegramChatId, text: message })
-    });
-    sent.push({ channel: "Telegram", ok: rT.ok, code: rT.status });
+    // v5.11：Telegram 4096 字元自動分段 + 關閉網頁預覽 + 失敗重試 1 次，防止長訊息 HTTP 400 靜默漏發
+    const tgChunks = _chunkText(rawText, 3900);
+    let lastTg = { ok: false, status: 0 };
+    for (const part of tgChunks) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        lastTg = await _fetchSafe("https://api.telegram.org/bot" + cfg.telegramToken + "/sendMessage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: cfg.telegramChatId,
+            text: part,
+            disable_web_page_preview: true
+          })
+        }, 7000);
+        if (lastTg.ok || (lastTg.status >= 400 && lastTg.status < 429)) break;
+      }
+      if (!lastTg.ok) break;
+    }
+    sent.push({ channel: "Telegram", ok: lastTg.ok, code: lastTg.status });
   }
   return sent;
 }
@@ -2326,6 +2362,49 @@ async function _handleQuotesAndFull(params, mode, ctx, env) {
     }
   }
 
+  // v5.11：專線 3 (lane=etf) 鉅亨網缺漏時自動補打證交所官方 MIS 批次（1 請求最多 35 檔、0 耗富果額度）
+  if (lane === "etf" && tw.length && Date.now() >= _twseSkipUntil) {
+    const missingEtfs = tw.filter((s) => !q[s] || !(q[s].price > 0)).slice(0, 35);
+    if (missingEtfs.length) {
+      const chList = [];
+      missingEtfs.forEach((s) => chList.push("tse_" + s + ".tw", "otc_" + s + ".tw"));
+      const rMisEtf = await _fetchSafe(
+        "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" + encodeURIComponent(chList.join("|")) + "&json=1&delay=0&_=" + Date.now(),
+        { headers: TWSE_HEADERS },
+        2800
+      );
+      usedSubreqs++;
+      if (rMisEtf.ok && rMisEtf.text) {
+        try {
+          const jM = JSON.parse(rMisEtf.text);
+          (jM.msgArray || []).forEach((it) => {
+            const c = String(it.c || "").trim().toUpperCase();
+            if (!c || (q[c] && q[c].price > 0)) return;
+            const z = _num(it.z), y = _num(it.y);
+            const bid1 = _num(String(it.b || "").split("_")[0]);
+            const ask1 = _num(String(it.a || "").split("_")[0]);
+            const p = !isNaN(z) && z > 0 ? z : (!isNaN(bid1) && bid1 > 0 ? bid1 : (!isNaN(ask1) && ask1 > 0 ? ask1 : (!isNaN(y) && y > 0 ? y : NaN)));
+            if (!isNaN(p) && p > 0) {
+              const chg = !isNaN(y) && y > 0 ? +(p - y).toFixed(2) : 0;
+              const pct = !isNaN(y) && y > 0 ? +((chg / y) * 100).toFixed(2) : 0;
+              const v = _num(it.v);
+              q[c] = {
+                price: +p.toFixed(2),
+                change: chg,
+                pct,
+                high: _num(it.h) > 0 ? +_num(it.h).toFixed(2) : +p.toFixed(2),
+                low: _num(it.l) > 0 ? +_num(it.l).toFixed(2) : +p.toFixed(2),
+                vol: !isNaN(v) && v >= 0 ? Math.round(v) : 0,
+                twSrc: "twse_mis_etf_fb",
+                fetchedAt: Date.now()
+              };
+            }
+          });
+        } catch (_) {}
+      }
+    }
+  }
+
   // v4.39/v4.62：將即時/收盤預估淨值 (IOPV/NAV) 與折溢價幅度附加到台股 ETF 報價上；若證交所直連失敗則自動改拉 HA 家用 IP 中繼
   if ((lane === "watchlist" || lane === "etf" || mode === "full") && tw.some((s) => /^00/.test(s))) {
     let iopvMap = _memGet("twse:etf_iopv");
@@ -4188,32 +4267,68 @@ async function _handleGet(request, env, ctx) {
     }
 
     const priceHistory = [];
-    let m1 = null, m3 = null, y1 = null, latestClose = 0;
+    let m1 = null, m3 = null, y1 = null, tr1m = null, tr3m = null, tr1y = null, latestClose = 0;
+    let volAnn = null, sharpe = null, mdd1y = null, hi52w = null, lo52w = null, pos52wPct = null;
     const dividends = [];
-    let trailing12mCash = 0, realYieldPct = null;
+    let trailing12mCash = 0, realYieldPct = null, avgFillDays = null, fillRatePct = null;
     if (yJson) {
       const tsArr = yJson.timestamp || [];
-      const clsArr = ((yJson.indicators || {}).quote || [{}])[0].close || [];
+      const q0 = (yJson.indicators && yJson.indicators.quote && yJson.indicators.quote[0]) || {};
+      const clsArr = q0.close || [];
+      const hiArr = q0.high || [];
+      const loArr = q0.low || [];
+      const adjArr = ((yJson.indicators && yJson.indicators.adjclose && yJson.indicators.adjclose[0]) || {}).adjclose || [];
       const bars = [];
       for (let i = 0; i < tsArr.length; i++) {
         const c = Number(clsArr[i]);
         if (c > 0 && Number.isFinite(c)) {
+          const h = Number(hiArr[i]) > 0 ? Number(hiArr[i]) : c;
+          const l = Number(loArr[i]) > 0 ? Number(loArr[i]) : c;
+          const adj = Number(adjArr[i]) > 0 ? Number(adjArr[i]) : c;
           const dt = new Date(tsArr[i] * 1000 + 8 * 3600000);
           const ds = dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0") + "-" + String(dt.getUTCDate()).padStart(2, "0");
-          bars.push({ date: ds, close: +c.toFixed(2) });
+          bars.push({ date: ds, close: +c.toFixed(2), high: +h.toFixed(2), low: +l.toFixed(2), adj });
         }
       }
       if (bars.length) {
         latestClose = bars[bars.length - 1].close;
-        bars.slice(-30).forEach((b) => priceHistory.push(b));
-        const pctDiff = (daysBack) => {
+        bars.slice(-30).forEach((b) => priceHistory.push({ date: b.date, close: b.close }));
+        const pctDiff = (field, daysBack) => {
           if (bars.length <= daysBack) return null;
-          const prev = bars[bars.length - 1 - daysBack].close;
-          return prev > 0 ? +(((latestClose - prev) / prev) * 100).toFixed(2) : null;
+          const prev = bars[bars.length - 1 - daysBack][field];
+          const cur = bars[bars.length - 1][field];
+          return prev > 0 ? +(((cur - prev) / prev) * 100).toFixed(2) : null;
         };
-        m1 = pctDiff(21);
-        m3 = pctDiff(63);
-        y1 = pctDiff(Math.min(250, bars.length - 1));
+        m1 = pctDiff("close", 21);
+        m3 = pctDiff("close", 63);
+        y1 = pctDiff("close", Math.min(248, bars.length - 1));
+        tr1m = pctDiff("adj", 21);
+        tr3m = pctDiff("adj", 63);
+        tr1y = pctDiff("adj", Math.min(248, bars.length - 1));
+
+        // 1Y 風險量化指標（含息年化波動、夏普值、最大回撤、52週高低）
+        const win = bars.slice(-Math.min(250, bars.length));
+        let peakA = win[0].adj, mdd = 0, h52 = win[0].high, l52 = win[0].low;
+        const dRets = [];
+        for (let wi = 0; wi < win.length; wi++) {
+          if (win[wi].high > h52) h52 = win[wi].high;
+          if (win[wi].low < l52) l52 = win[wi].low;
+          if (win[wi].adj > peakA) peakA = win[wi].adj;
+          const dd = peakA > 0 ? ((peakA - win[wi].adj) / peakA) * 100 : 0;
+          if (dd > mdd) mdd = dd;
+          if (wi > 0 && win[wi - 1].adj > 0) dRets.push((win[wi].adj - win[wi - 1].adj) / win[wi - 1].adj);
+        }
+        hi52w = +h52.toFixed(2);
+        lo52w = +l52.toFixed(2);
+        mdd1y = +mdd.toFixed(2);
+        pos52wPct = h52 > l52 ? +(((latestClose - l52) / (h52 - l52)) * 100).toFixed(1) : 50;
+        if (dRets.length >= 20) {
+          const mean = dRets.reduce((a, b) => a + b, 0) / dRets.length;
+          const vari = dRets.reduce((a, r) => a + (r - mean) * (r - mean), 0) / (dRets.length - 1);
+          const sd = Math.sqrt(vari);
+          volAnn = +(sd * Math.sqrt(250) * 100).toFixed(2);
+          sharpe = sd > 0 ? +((mean * 250 - 0.015) / (sd * Math.sqrt(250))).toFixed(2) : null;
+        }
       }
       const divObj = ((yJson.events || {}).dividends) || {};
       const nowSec = Math.floor(Date.now() / 1000);
@@ -4225,21 +4340,41 @@ async function _handleGet(request, env, ctx) {
         const dt = new Date(dtSec * 1000 + 8 * 3600000);
         const exDate = dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0") + "-" + String(dt.getUTCDate()).padStart(2, "0");
         if (dtSec >= oneYrAgo) trailing12mCash += amt;
+        // v5.11：真實填息天數（除息日後掃描盤中最高價 >= 除息前收盤價之交易日數）
+        let fillDays = null, fillGapPct = null;
+        const exIdx = bars.findIndex((b) => b.date >= exDate);
+        if (exIdx > 0) {
+          const targetPx = bars[exIdx - 1].close;
+          for (let k = exIdx; k < bars.length; k++) {
+            if (bars[k].high >= targetPx - 0.001) {
+              fillDays = k - exIdx + 1;
+              break;
+            }
+          }
+          if (fillDays === null && targetPx > 0) {
+            fillGapPct = +(((latestClose - targetPx) / targetPx) * 100).toFixed(2);
+          }
+        }
         dividends.push({
           exDate,
           payDate: "-",
           cash: +amt.toFixed(4),
           singleYield: latestClose > 0 ? +((amt / latestClose) * 100).toFixed(2) : 0,
-          fillDays: "-"
+          fillDays,
+          ...(fillGapPct !== null ? { fillGapPct } : {})
         });
       });
       trailing12mCash = +trailing12mCash.toFixed(4);
       if (latestClose > 0 && trailing12mCash > 0) {
         realYieldPct = +((trailing12mCash / latestClose) * 100).toFixed(2);
       }
+      const evalDivs = dividends.slice(0, 12);
+      const filled = evalDivs.filter((d) => typeof d.fillDays === "number");
+      if (evalDivs.length) fillRatePct = Math.round((filled.length / evalDivs.length) * 100);
+      if (filled.length) avgFillDays = +(filled.reduce((s, d) => s + d.fillDays, 0) / filled.length).toFixed(1);
     }
 
-    // 2. 證交所 all_etf.txt 官方最新淨值與發行規模
+    // 2. 證交所 all_etf.txt 官方最新淨值與發行規模（c=已發行受益權單位數, f=預估淨值, h=前日淨值, i=日期）
     let iopvMap = _memGet("twse:etf_iopv");
     if (!iopvMap && Date.now() >= _twseSkipUntil) {
       const rIopv = await _fetchSafe("https://mis.twse.com.tw/stock/data/all_etf.txt?_=" + Date.now(), { headers: TWSE_HEADERS }, 2500);
@@ -4253,7 +4388,7 @@ async function _handleGet(request, env, ctx) {
               const fN = _num(it.f), hN = _num(it.h);
               const nav = (!isNaN(fN) && fN > 0) ? fN : (!isNaN(hN) && hN > 0 ? hN : NaN);
               const gP = _num(it.g);
-              const units = _num(it.i);
+              const units = _num(it.c);
               if (c && !isNaN(nav) && nav > 0) {
                 const aumYi = (!isNaN(units) && units > 0) ? +((nav * units) / 1e8).toFixed(1) : null;
                 m[c] = { estNav: +nav.toFixed(2), premPct: isNaN(gP) ? 0 : +gP.toFixed(2), aumYi };
@@ -4267,7 +4402,7 @@ async function _handleGet(request, env, ctx) {
     if (!iopvMap) iopvMap = await _fetchHaEtfIopv(env, false);
     const etfInfo = (iopvMap && iopvMap[dCode]) ? iopvMap[dCode] : null;
 
-    // 3. 近 10 個交易日三大法人真實買賣超（上市：TWSE T86 selectType=0099P；上櫃：TPEx dailyTrade sect=EE）
+    // 3. 近 10 個交易日三大法人真實買賣超（上市：TWSE T86 selectType=0099P；上櫃：TPEx dailyTrade sect=EE 動態表頭解析）
     const twNow = new Date(Date.now() + 8 * 3600000);
     const candDates = [];
     for (let off = 0; off < 18 && candDates.length < 12; off++) {
@@ -4282,7 +4417,7 @@ async function _handleGet(request, env, ctx) {
     }
 
     const instResults = await Promise.all(candDates.map(async (dt) => {
-      const cacheKey = (isOtc ? "tpex_etf:" : "t86_etf:") + dt.ymd;
+      const cacheKey = (isOtc ? "tpex_etf_v2:" : "t86_etf:") + dt.ymd;
       let dayMap = _memGet(cacheKey);
       if (!dayMap) {
         if (isOtc) {
@@ -4290,20 +4425,39 @@ async function _handleGet(request, env, ctx) {
           if (r.ok && r.text) {
             try {
               const j = JSON.parse(r.text);
-              const rows = (j.tables && j.tables[0] && Array.isArray(j.tables[0].data)) ? j.tables[0].data : (Array.isArray(j.aaData) ? j.aaData : []);
+              const tbl = j.tables && j.tables[0];
+              const fields = Array.isArray(tbl && tbl.fields) ? tbl.fields : [];
+              const rows = (tbl && Array.isArray(tbl.data)) ? tbl.data : (Array.isArray(j.aaData) ? j.aaData : []);
               if (rows.length) {
+                const idxF = fields.findIndex((s) => /外資及陸資-買賣超股數/.test(s));
+                const idxT = fields.findIndex((s) => /投信-買賣超股數/.test(s));
+                const idxD = fields.findIndex((s) => /自營商-買賣超股數|自營商合計-買賣超股數/.test(s));
+                const idxTot = fields.findIndex((s) => /三大法人買賣超股數合計/.test(s));
                 const dm = {};
                 rows.forEach((row) => {
                   const sym = String(row[0] || "").trim().toUpperCase();
                   if (!sym) return;
-                  const f1 = _num(row[4]) || 0, f2 = _num(row[7]) || 0;
-                  const tr = _num(row[10]) || 0;
-                  const dl = _num(row[11]) || 0;
-                  const tot = _num(row[18]);
-                  const foreign = Math.round((f1 + f2) / 1000);
-                  const trust = Math.round(tr / 1000);
-                  const dealer = Math.round(dl / 1000);
-                  const total = !isNaN(tot) ? Math.round(tot / 1000) : (foreign + trust + dealer);
+                  let fSh, tSh, dSh, totSh;
+                  if (idxF >= 0 && idxT >= 0) {
+                    fSh = _num(row[idxF]) || 0;
+                    tSh = _num(row[idxT]) || 0;
+                    dSh = idxD >= 0 ? (_num(row[idxD]) || 0) : ((_num(row[16]) || 0) + (_num(row[19]) || 0));
+                    totSh = idxTot >= 0 ? _num(row[idxTot]) : NaN;
+                  } else if (row.length >= 24) {
+                    fSh = _num(row[10]) || ((_num(row[4]) || 0) + (_num(row[7]) || 0));
+                    tSh = _num(row[13]) || 0;
+                    dSh = _num(row[22]) || ((_num(row[16]) || 0) + (_num(row[19]) || 0));
+                    totSh = _num(row[23]);
+                  } else {
+                    fSh = (_num(row[4]) || 0) + (_num(row[7]) || 0);
+                    tSh = _num(row[10]) || 0;
+                    dSh = _num(row[11]) || 0;
+                    totSh = _num(row[18]);
+                  }
+                  const foreign = Math.round(fSh / 1000);
+                  const trust = Math.round(tSh / 1000);
+                  const dealer = Math.round(dSh / 1000);
+                  const total = !isNaN(totSh) ? Math.round(totSh / 1000) : (foreign + trust + dealer);
                   dm[sym] = { foreign, trust, dealer, total };
                 });
                 dayMap = dm;
@@ -4351,12 +4505,15 @@ async function _handleGet(request, env, ctx) {
       estNav: etfInfo ? etfInfo.estNav : null,
       premPct: etfInfo ? etfInfo.premPct : null,
       aumYi: etfInfo ? etfInfo.aumYi : null,
-      m1, m3, y1,
+      m1, m3, y1, tr1m, tr3m, tr1y,
+      volAnn, sharpe, mdd1y, hi52w, lo52w, pos52wPct,
       priceHistory,
       chips,
       dividends: dividends.slice(0, 24),
       trailing12mCash,
       yieldPct: realYieldPct,
+      avgFillDays,
+      fillRatePct,
       fetchedAt: Date.now()
     };
     const detTtl = _getMarketSessionFlags(false).isTwOpen ? 900 : 46800;
@@ -5699,6 +5856,9 @@ async function _handlePost(request, env, ctx) {
       const techMa20 = body.techMa20 !== undefined ? Boolean(body.techMa20) : Boolean(existingCfg.techMa20);
       const techMa60 = body.techMa60 !== undefined ? Boolean(body.techMa60) : Boolean(existingCfg.techMa60);
       const techDailyKd = body.techDailyKd !== undefined ? Boolean(body.techDailyKd) : Boolean(existingCfg.techDailyKd);
+      const etfPremAlert = body.etfPremAlert !== undefined ? Boolean(body.etfPremAlert) : Boolean(existingCfg.etfPremAlert);
+      const etfExDivAlert = body.etfExDivAlert !== undefined ? Boolean(body.etfExDivAlert) : Boolean(existingCfg.etfExDivAlert);
+      const darenRebalAlert = body.darenRebalAlert !== undefined ? Boolean(body.darenRebalAlert) : Boolean(existingCfg.darenRebalAlert);
       const quietEnabled = body.quietEnabled !== undefined
         ? Boolean(body.quietEnabled)
         : Boolean(existingCfg.quietEnabled);
@@ -5717,11 +5877,11 @@ async function _handlePost(request, env, ctx) {
       }
       await env.STOCK_KV.put("v11_alert_cfg", JSON.stringify({
         discordWebhook: dw, telegramToken: tt, telegramChatId: tc,
-        cooldownMin, surgePct, priceAlert, chuAlert, macroSignalAlert, macroSignalFreq, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, priceAlert, chuAlert, macroSignalAlert, macroSignalFreq, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, etfPremAlert, etfExDivAlert, darenRebalAlert, quietEnabled, quietStart, quietEnd, quietAllowStop
       }));
       return _jsonResponse({
         ok: true, hasDiscord: !!dw, hasTelegram: !!(tt && tc),
-        cooldownMin, surgePct, priceAlert, chuAlert, macroSignalAlert, macroSignalFreq, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, quietEnabled, quietStart, quietEnd, quietAllowStop
+        cooldownMin, surgePct, priceAlert, chuAlert, macroSignalAlert, macroSignalFreq, dailyReport, econAlert, techKd60m, techMa20, techMa60, techDailyKd, etfPremAlert, etfExDivAlert, darenRebalAlert, quietEnabled, quietStart, quietEnd, quietAllowStop
       });
     }
 
@@ -5766,6 +5926,9 @@ async function _handlePost(request, env, ctx) {
         techMa20: Boolean(cfg.techMa20),
         techMa60: Boolean(cfg.techMa60),
         techDailyKd: Boolean(cfg.techDailyKd),
+        etfPremAlert: Boolean(cfg.etfPremAlert),
+        etfExDivAlert: Boolean(cfg.etfExDivAlert),
+        darenRebalAlert: Boolean(cfg.darenRebalAlert),
         quietEnabled: Boolean(cfg.quietEnabled),
         quietStart: cfg.quietStart || "00:30",
         quietEnd: cfg.quietEnd || "07:30",
@@ -5993,12 +6156,15 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
     const tp = Number(s.targetPrice) || 0, sp = Number(s.stopPrice) || 0, trPct = Number(s.trailPct) || 0;
     const repeatMode = (s.alertRepeat === "once" || s.alertRepeat === "daily") ? s.alertRepeat : "repeat";
     const cur = isUsLike ? "$" : "";
+    const navTag = (!isUsLike && /^00/.test(sym) && typeof q.estNav === "number" && q.estNav > 0 && typeof q.premPct === "number")
+      ? `｜淨值 ${q.estNav.toFixed(2)} (${q.premPct >= 0 ? "+" : ""}${q.premPct.toFixed(2)}%)`
+      : "";
 
     if (wantPriceAlert && tp > 0 && activePrice >= tp && !_inQuietHours) {
       const kH = sym + ":HIGH";
       const gate = _checkNotifyGate(kH, repeatMode, String(tp), cooldownMs);
       if (gate.ok) {
-        alerts.push("📈【達目標價】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≥ 目標 " + cur + tp);
+        alerts.push("📈【達目標價】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≥ 目標 " + cur + tp + navTag);
         _recordNotified(kH, gate.lockKey);
       } else {
         skippedByCooldown.push(sym + " 達目標價（" + gate.reason + "）");
@@ -6008,7 +6174,7 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
       const kL = sym + ":LOW";
       const gate = _checkNotifyGate(kL, repeatMode, String(sp), cooldownMs);
       if (gate.ok) {
-        alerts.push("📉【觸及停損】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≤ 停損 " + cur + sp);
+        alerts.push("📉【觸及停損】" + (s.name || sym) + " (" + sym + ") 現價 " + cur + activePrice.toFixed(2) + tag + " ≤ 停損 " + cur + sp + navTag);
         _recordNotified(kL, gate.lockKey);
       } else {
         skippedByCooldown.push(sym + " 觸及停損（" + gate.reason + "）");
@@ -6018,7 +6184,7 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
       const kP = sym + ":PEAK";
       const prevPeak = Math.max(Number(s.trailPeak) || 0, Number(coolMap[kP]) || 0);
       const peak = Math.max(prevPeak, activePrice);
-      if (prevPeak <= 0 || activePrice >= prevPeak * 1.005) {
+      if (prevPeak <= 0 || activePrice >= prevPeak * 1.015) {
         coolMap[kP] = +activePrice.toFixed(2);
         coolDirty = true;
       }
@@ -6027,7 +6193,7 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
         const dropPct = (((peak - activePrice) / peak) * 100).toFixed(2);
         const gate = _checkNotifyGate(kT, repeatMode, String(trPct), cooldownMs);
         if (gate.ok) {
-          alerts.push("🔻【移動停利】" + (s.name || sym) + " (" + sym + ") 自高點 " + cur + peak.toFixed(2) + " 回落 " + dropPct + "% → 現價 " + cur + activePrice.toFixed(2) + tag);
+          alerts.push("🔻【移動停利】" + (s.name || sym) + " (" + sym + ") 自高點 " + cur + peak.toFixed(2) + " 回落 " + dropPct + "% → 現價 " + cur + activePrice.toFixed(2) + tag + navTag);
           _recordNotified(kT, gate.lockKey);
         } else {
           skippedByCooldown.push(sym + " 移動停利（" + gate.reason + "）");
@@ -6040,7 +6206,7 @@ async function _checkPriceAlerts(env, ctx, opts = {}) {
       const gate = _checkNotifyGate(kS, repeatMode, twYmd, Math.max(cooldownMs, 4 * 3600000));
       if (gate.ok) {
         const icon = activePct >= 0 ? "🚀【盤中急漲】" : "⚡【盤中急跌】";
-        alerts.push(icon + (s.name || sym) + " (" + sym + ") " + (activePct >= 0 ? "+" : "") + activePct.toFixed(2) + "% 現價 " + cur + activePrice.toFixed(2) + tag);
+        alerts.push(icon + (s.name || sym) + " (" + sym + ") " + (activePct >= 0 ? "+" : "") + activePct.toFixed(2) + "% 現價 " + cur + activePrice.toFixed(2) + tag + navTag);
         _recordNotified(kS, gate.lockKey);
       } else {
         skippedByCooldown.push(sym + " 盤中急漲急跌（" + gate.reason + "）");
@@ -6108,7 +6274,7 @@ async function _checkChuBuySignals(env, ctx) {
 }
 
 
-async function _detectCloseTechSignals(sym, market, opts = {}) {
+async function _detectCloseTechSignals(sym, market, opts = {}, liveCloseObj = null) {
   const cands = market === "TW" && !/\.TWO?$/.test(sym) ? [sym + ".TW", sym + ".TWO"] : [sym];
   let bars = null;
   for (const cSym of cands) {
@@ -6127,7 +6293,10 @@ async function _detectCloseTechSignals(sym, market, opts = {}) {
         const cl = q0.close && q0.close[i];
         if (typeof cl === "number" && !isNaN(cl) && cl > 0) {
           const hi = q0.high && q0.high[i], lo = q0.low && q0.low[i];
+          const dt = new Date(r0.timestamp[i] * 1000 + (market === "TW" ? 8 * 3600000 : -5 * 3600000));
+          const ymd = dt.toISOString().slice(0, 10);
           tmp.push({
+            d: ymd,
             h: Math.max(typeof hi === "number" && hi > 0 ? hi : cl, cl),
             l: Math.min(typeof lo === "number" && lo > 0 ? lo : cl, cl),
             c: cl
@@ -6138,6 +6307,22 @@ async function _detectCloseTechSignals(sym, market, opts = {}) {
     } catch (_) {}
   }
   if (!bars || bars.length < 21) return [];
+  // v5.11：若 Yahoo 尚未補上當日收盤棒，自動補入官方收盤價，確保月線／季線／日KD 判定精準對齊當日收盤
+  if (liveCloseObj && liveCloseObj.price > 0 && liveCloseObj.ymd) {
+    const lastBar = bars[bars.length - 1];
+    if (lastBar.d < liveCloseObj.ymd) {
+      bars.push({
+        d: liveCloseObj.ymd,
+        h: Math.max(liveCloseObj.high || liveCloseObj.price, liveCloseObj.price),
+        l: Math.min(liveCloseObj.low || liveCloseObj.price, liveCloseObj.price),
+        c: liveCloseObj.price
+      });
+    } else if (lastBar.d === liveCloseObj.ymd) {
+      lastBar.c = liveCloseObj.price;
+      if (liveCloseObj.high > 0) lastBar.h = Math.max(lastBar.h, liveCloseObj.high);
+      if (liveCloseObj.low > 0) lastBar.l = Math.min(lastBar.l, liveCloseObj.low);
+    }
+  }
 
   const n = bars.length;
   const smaAt = (endIdx, len) => {
@@ -6196,7 +6381,7 @@ async function _checkDailyCloseReport(env, ctx) {
   const twMin = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
   const twYmd = _fmtYmdUtc(twNow);
 
-  const isTwWindow = twDow >= 1 && twDow <= 5 && !TW_HOLIDAYS[twYmd] && twMin >= 815 && twMin <= 835; // 13:35-13:55 TW
+  const isTwWindow = twDow >= 1 && twDow <= 5 && !TW_HOLIDAYS[twYmd] && twMin >= 825 && twMin <= 855; // 13:45-14:15 TW（收盤撮合與淨值穩定後）
 
   let etDay = 0, etMin = 0, etYmd = "";
   try {
@@ -6235,20 +6420,22 @@ async function _checkDailyCloseReport(env, ctx) {
   if (!list.length) return;
 
   const syms = list.map((s) => String(s.symbol).trim().toUpperCase());
-  const [resObj, techSigArr] = await Promise.all([
-    wantDaily
-      ? _handleQuotesAndFull(new URLSearchParams(targetMkt === "TW" ? { tw: syms.join(","), force: "1", nocache: "1" } : { us: syms.join(","), force: "1", nocache: "1" }), "", ctx, env).then((r) => r.json())
-      : Promise.resolve({ quotes: {} }),
-    wantTech
-      ? Promise.all(list.slice(0, 12).map(async (s) => {
-          const sym = String(s.symbol).trim().toUpperCase();
-          const sigs = await _detectCloseTechSignals(sym, targetMkt, { ma20: wantMa20, ma60: wantMa60, dailyKd: wantDailyKd });
-          return sigs.length ? `• ${s.name && s.name !== sym ? s.name + " (" + sym + ")" : sym}：${sigs.join("、")}` : null;
-        }))
-      : Promise.resolve([])
-  ]);
-  const techLines = (techSigArr || []).filter(Boolean);
+  const ymdLbl = isTwWindow ? twYmd : etYmd;
+  // v5.11：台股收盤日報改走 lane=watchlist（官方 MIS＋富果＋即時淨值/折溢價），並把真實收盤價注入技術面異動計算
+  const resObj = (wantDaily || wantTech)
+    ? await _handleQuotesAndFull(new URLSearchParams(targetMkt === "TW" ? { lane: "watchlist", tw: syms.join(","), force: "1", nocache: "1" } : { lane: "watchlist", us: syms.join(","), force: "1", nocache: "1" }), "", ctx, env).then((r) => r.json())
+    : { quotes: {} };
   const quotes = resObj && resObj.quotes ? resObj.quotes : {};
+  const techSigArr = wantTech
+    ? await Promise.all(list.slice(0, 12).map(async (s) => {
+        const sym = String(s.symbol).trim().toUpperCase();
+        const q = quotes[sym];
+        const liveCloseObj = (q && q.price > 0) ? { ymd: ymdLbl, price: q.price, high: q.high, low: q.low } : null;
+        const sigs = await _detectCloseTechSignals(sym, targetMkt, { ma20: wantMa20, ma60: wantMa60, dailyKd: wantDailyKd }, liveCloseObj);
+        return sigs.length ? `• ${s.name && s.name !== sym ? s.name + " (" + sym + ")" : sym}：${sigs.join("、")}` : null;
+      }))
+    : [];
+  const techLines = (techSigArr || []).filter(Boolean);
 
   const cur = targetMkt === "US" ? "$" : "";
   const dec = targetMkt === "US" ? 2 : 0;
@@ -6262,19 +6449,24 @@ async function _checkDailyCloseReport(env, ctx) {
       const pct = Number(q.pct) || 0;
       const icon = pct > 0 ? "🔺" : pct < 0 ? "💚" : "➖";
       let line = `${icon} ${s.name || sym} (${sym}) ${cur}${Number(q.price).toFixed(2)} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)`;
+      if (targetMkt === "TW" && /^00/.test(sym) && typeof q.estNav === "number" && q.estNav > 0 && typeof q.premPct === "number") {
+        line += `｜淨值 ${q.estNav.toFixed(2)} (${q.premPct >= 0 ? "+" : ""}${q.premPct.toFixed(2)}%)`;
+      }
       const sh = Number(s.shares) || 0, ac = Number(s.avgCost) || 0;
       if (sh > 0 && ac > 0) {
         const pnl = (q.price - ac) * sh;
         totalCost += ac * sh;
         totalVal += q.price * sh;
-        line += `｜損益 ${pnl >= 0 ? "+" : ""}${cur}${Math.round(pnl).toLocaleString("en-US")}`;
+        const pnlFmt = targetMkt === "US"
+          ? pnl.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          : Math.round(pnl).toLocaleString("en-US");
+        line += `｜損益 ${pnl >= 0 ? "+" : ""}${cur}${pnlFmt}`;
       }
       lines.push(line);
     });
   }
   if (!lines.length && !techLines.length) return;
 
-  const ymdLbl = isTwWindow ? twYmd : etYmd;
   const header = wantDaily
     ? (targetMkt === "TW" ? `📊【台股收盤日報 ${ymdLbl}】` : `🌙【美股收盤日報 ${ymdLbl}】`)
     : (targetMkt === "TW" ? `🔔【台股收盤技術面異動 ${ymdLbl}】` : `🔔【美股收盤技術面異動 ${ymdLbl}】`);
@@ -6600,7 +6792,8 @@ async function _fetchMacroYahooSeries(sym) {
       for (let i = 0; i < ts.length; i++) {
         const v = cl[i];
         if (typeof v === "number" && Number.isFinite(v) && v > 0) {
-          const d = new Date(ts[i] * 1000).toISOString().slice(0, 10);
+          const tzOff = sym === "^TWII" ? 8 * 3600000 : 0;
+          const d = new Date(ts[i] * 1000 + tzOff).toISOString().slice(0, 10);
           out.push({ date: d, close: v });
         }
       }
@@ -6826,10 +7019,10 @@ async function _computeMacroSignal3State(env, forceRefresh = false) {
   const instF1 = instDates.length >= 1 ? instByDate[instDates[instDates.length - 1]] : null;
   const instF5 = instDates.length >= 5 ? instDates.slice(-5).reduce((a, d) => a + instByDate[d], 0) : null;
 
-  // Foreign TX net OI 5d change
+  // Foreign TX net OI 5d change（修復：同時相容 FinMind 英文 Foreign_Investor 與中文 外資）
   const txByDate = {};
   for (const row of txRaw) {
-    if (String(row.institutional_investors || "").includes("外資")) {
+    if (/外資|Foreign/i.test(String(row.institutional_investors || ""))) {
       const d = row.date;
       txByDate[d] = (txByDate[d] || 0) + ((Number(row.long_open_interest_balance_volume) || 0) - (Number(row.short_open_interest_balance_volume) || 0));
     }
@@ -6889,7 +7082,10 @@ async function _computeMacroSignal3State(env, forceRefresh = false) {
 
   if (env && env.STOCK_KV) {
     try {
-      await env.STOCK_KV.put(stateKey, JSON.stringify(nextStateObj));
+      const stateChangedOrNewDay = !prevState || result.stateChanged || prevState.lastDate !== nextStateObj.lastDate;
+      if (stateChangedOrNewDay) {
+        await env.STOCK_KV.put(stateKey, JSON.stringify(nextStateObj));
+      }
       await env.STOCK_KV.put(cacheKey, JSON.stringify(publicRes), { expirationTtl: 14400 });
     } catch (_) {}
   }
@@ -6962,8 +7158,8 @@ async function _checkMacroSignalAlert(env, ctx) {
     return;
   }
 
-  // switch_only / daily：台股交易日 15:40–17:59（籌碼收齊後）自動巡檢一次
-  if (twMin < 940 || twMin > 1079) return;
+  // switch_only / daily：台股交易日 16:45–18:30（待 FinMind 16:30 外資期貨／散戶小台籌碼收齊後）自動巡檢一次
+  if (twMin < 1005 || twMin > 1110) return;
   const checkedDate = await env.STOCK_KV.get("v18_macro_signal_checked_date");
   if (checkedDate === ymd) return;
 
@@ -6974,6 +7170,183 @@ async function _checkMacroSignalAlert(env, ctx) {
   if (freq === "switch_only" && !sig.stateChanged) return;
   const msg = _formatMacroSignalPushMessage(sig, Boolean(sig.stateChanged));
   await _sendPushNotification(cfg, msg);
+}
+
+// ==================== v5.11 ETF 專屬專業推播（預設全關，僅勾選才觸發） ====================
+
+async function _checkEtfProAlerts(env, ctx) {
+  if (!env || !env.STOCK_KV) return;
+  const [cfgRaw, stateRaw] = await Promise.all([
+    env.STOCK_KV.get("v11_alert_cfg"),
+    env.STOCK_KV.get("v11_cloud_state")
+  ]);
+  if (!cfgRaw || !stateRaw) return;
+  let cfg = null, cloud = null;
+  try { cfg = JSON.parse(cfgRaw); cloud = JSON.parse(stateRaw); } catch (_) { return; }
+  if (!cfg || !(cfg.discordWebhook || (cfg.telegramToken && cfg.telegramChatId))) return;
+
+  const wantPrem = Boolean(cfg.etfPremAlert);
+  const wantExDiv = Boolean(cfg.etfExDivAlert);
+  const wantDaren = Boolean(cfg.darenRebalAlert);
+  if (!wantPrem && !wantExDiv && !wantDaren) return;
+
+  const nowMs = Date.now();
+  const twNow = new Date(nowMs + 8 * 3600000);
+  const dow = twNow.getUTCDay();
+  const twMin = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+  const ymd = _fmtYmdUtc(twNow);
+  if (dow === 0 || dow === 6 || TW_HOLIDAYS[ymd]) return;
+
+  const mf = _getMarketSessionFlags(false);
+  let sentMap = {};
+  try { sentMap = JSON.parse((await env.STOCK_KV.get("v19_etf_pro_alerted")) || "{}") || {}; } catch (_) {}
+  for (const [k, dStr] of Object.entries(sentMap)) {
+    if (String(dStr || "") < ymd) delete sentMap[k];
+  }
+  let dirty = false;
+
+  // 收集使用者關注的所有台股 ETF（自選股 + ETF 收藏）
+  const etfSet = new Set();
+  const nameMap = {};
+  (Array.isArray(cloud.stocks) ? cloud.stocks : []).forEach((s) => {
+    const c = String(s && s.symbol || "").trim().toUpperCase();
+    if (/^00\d{2,4}[A-Z]?$/.test(c)) { etfSet.add(c); if (s.name) nameMap[c] = s.name; }
+  });
+  (Array.isArray(cloud.etfWatchlist) ? cloud.etfWatchlist : []).forEach((code) => {
+    const c = String(code || "").trim().toUpperCase();
+    if (/^00\d{2,4}[A-Z]?$/.test(c)) etfSet.add(c);
+  });
+
+  // 1) 自選 ETF 盤中折溢價異常警戒（溢價 >= +1.5% / 折價 <= -1.0%）
+  if (wantPrem && mf.isTwOpen && etfSet.size > 0) {
+    const syms = [...etfSet].slice(0, 20);
+    const qResp = await _handleQuotesAndFull(new URLSearchParams({ lane: "watchlist", tw: syms.join(","), nocache: "1" }), "", ctx, env);
+    const qObj = await qResp.json().catch(() => ({}));
+    const quotes = (qObj && qObj.quotes) || {};
+    const premLines = [];
+    for (const c of syms) {
+      const q = quotes[c];
+      if (!q || !(q.price > 0) || !(q.estNav > 0) || typeof q.premPct !== "number") continue;
+      if (q.premPct >= 1.5) {
+        const dk = `PREM_HI:${c}`;
+        if (!sentMap[dk]) {
+          premLines.push(`⚠️【高溢價警戒】${nameMap[c] || c} (${c}) 市價 ${q.price.toFixed(2)}｜淨值 ${q.estNav.toFixed(2)}（溢價 +${q.premPct.toFixed(2)}%，留意追高風險）`);
+          sentMap[dk] = ymd; dirty = true;
+        }
+      } else if (q.premPct <= -1.0) {
+        const dk = `PREM_LO:${c}`;
+        if (!sentMap[dk]) {
+          premLines.push(`💎【深度折價機會】${nameMap[c] || c} (${c}) 市價 ${q.price.toFixed(2)}｜淨值 ${q.estNav.toFixed(2)}（折價 ${q.premPct.toFixed(2)}%）`);
+          sentMap[dk] = ymd; dirty = true;
+        }
+      }
+    }
+    if (premLines.length) {
+      await _sendPushNotification(cfg, `🧭【自選 ETF 即時折溢價異常警戒 ${ymd}】\n` + premLines.join("\n"));
+    }
+  }
+
+  // 2) 自選 ETF 除息前 1～2 日提醒（09:05–10:30 或 16:00–17:30 巡檢一次，讀免費 GitHub Pages JSON）
+  if (wantExDiv && etfSet.size > 0 && ((twMin >= 545 && twMin <= 630) || (twMin >= 960 && twMin <= 1050))) {
+    const ck = "v19_etf_master_exdiv";
+    let upcoming = await _edgeCacheGet(ck, false);
+    if (!upcoming) {
+      const rM = await _fetchSafe("https://cch1007.github.io/my-stock-brief/data/etf_master.json", { headers: BASE_HEADERS }, 6000);
+      if (rM.ok && rM.text) {
+        try {
+          const mj = JSON.parse(rM.text);
+          if (Array.isArray(mj && mj.upcomingExDivs)) {
+            upcoming = mj.upcomingExDivs;
+            _edgeCachePut(ck, JSON.stringify(upcoming), 14400, ctx);
+          }
+        } catch (_) {}
+      }
+    } else if (typeof upcoming === "string") {
+      try { upcoming = JSON.parse(upcoming); } catch (_) { upcoming = []; }
+    }
+    if (Array.isArray(upcoming) && upcoming.length) {
+      const exLines = [];
+      const todayMs = Date.parse(`${ymd}T00:00:00Z`);
+      for (const item of upcoming) {
+        const c = String(item.code || "").toUpperCase();
+        if (!etfSet.has(c) || !item.exDate) continue;
+        const dLeft = Math.round((Date.parse(`${item.exDate}T00:00:00Z`) - todayMs) / 86400000);
+        if (dLeft >= 1 && dLeft <= 2) {
+          const dk = `EXDIV:${c}:${item.exDate}`;
+          if (!sentMap[dk]) {
+            const cashTxt = item.cash != null ? `每股配 ${item.cash} 元` : "配息待公告";
+            const yTxt = item.singleYieldPct != null ? `（單次殖利率 ${item.singleYieldPct}%）` : "";
+            exLines.push(`💰 ${item.name || c} (${c}) 將於 ${item.exDate}（${dLeft} 天後）除息｜${cashTxt}${yTxt}`);
+            sentMap[dk] = ymd; dirty = true;
+          }
+        }
+      }
+      if (exLines.length) {
+        await _sendPushNotification(cfg, `📅【自選 ETF 除息最後買進提醒】\n` + exLines.join("\n") + "\n💡 提醒：欲參與配息須於除息前一個交易日收盤前持有。");
+      }
+    }
+  }
+
+  // 3) 大仁哥正2 再平衡盤中觸發提醒（讀取雲端 darenRebalance.bySym）
+  if (wantDaren && mf.isTwOpen && cloud.darenRebalance && cloud.darenRebalance.bySym) {
+    const bySym = cloud.darenRebalance.bySym;
+    const heldCodes = Object.keys(bySym).filter((c) => Number(bySym[c] && bySym[c].shares) > 0);
+    if (heldCodes.length) {
+      const qResp = await _handleQuotesAndFull(new URLSearchParams({ lane: "watchlist", tw: heldCodes.join(","), nocache: "1" }), "", ctx, env);
+      const qObj = await qResp.json().catch(() => ({}));
+      const quotes = (qObj && qObj.quotes) || {};
+      const rebalLines = [];
+      for (const c of heldCodes) {
+        const rec = bySym[c];
+        const q = quotes[c];
+        if (!q || !(q.price > 0)) continue;
+        const p = q.price;
+        const sh = Number(rec.shares) || 0;
+        const targetPct = Math.max(10, Math.min(90, Number(rec.ratio) || 50)) / 100;
+        const stockVal = sh * p;
+        const cost = Number(rec.cost) || 0;
+        const budget = Number(rec.budget) || 1000000;
+        const cashVal = (rec.cash !== "" && rec.cash != null && !isNaN(Number(rec.cash)))
+          ? Math.max(0, Number(rec.cash))
+          : (cost > 0 ? Math.max(0, budget - sh * cost) : Math.max(0, budget * (1 - targetPct)));
+        const tot = stockVal + cashVal;
+        if (!(tot > 0)) continue;
+        const actualPct = (stockVal / tot) * 100;
+        const eqStock = cashVal > 0 ? cashVal * (targetPct / (1 - targetPct)) : 0;
+        const relPct = cashVal === 0 ? Infinity : (eqStock > 0 ? ((stockVal - eqStock) / eqStock) * 100 : 0);
+        const mode = rec.mode === "band" ? "band" : "rel";
+        const bandPct = Math.max(3, Math.min(30, Number(rec.bandPct) || 10));
+        const thUp = Math.max(5, Math.min(300, Number(rec.thUp) || 50));
+        const thDn = Math.max(5, Math.min(95, Number(rec.thDown) || 50));
+        const minTrade = Math.max(0, Number(rec.minTradeAmt) || 10000);
+        const diff = tot * targetPct - stockVal;
+        if (Math.abs(diff) < minTrade) continue;
+
+        const hitSell = mode === "band" ? (actualPct >= (targetPct * 100 + bandPct)) : (relPct >= thUp);
+        const hitBuy = mode === "band" ? (actualPct <= (targetPct * 100 - bandPct)) : (relPct <= -thDn);
+        if (!hitSell && !hitBuy) continue;
+
+        const dir = hitSell ? "SELL" : "BUY";
+        const dk = `DAREN:${c}:${dir}`;
+        if (sentMap[dk]) continue;
+        const estSh = Math.round(Math.abs(diff) / p);
+        const navTxt = (q.estNav > 0 && typeof q.premPct === "number")
+          ? `｜淨值 ${q.estNav.toFixed(2)} (${q.premPct >= 0 ? "+" : ""}${q.premPct.toFixed(2)}%${((hitBuy && q.premPct >= 1.0) || (hitSell && q.premPct <= -1.0)) ? " ⚠️折溢價偏大" : ""})`
+          : "";
+        rebalLines.push(
+          `${hitSell ? "🔴【賣出再平衡】" : "🟢【買進再平衡】"}${c} 現價 ${p.toFixed(2)}（占比 ${actualPct.toFixed(1)}% / 目標 ${Math.round(targetPct * 100)}%）建議${hitSell ? "賣出" : "買進"}約 ${estSh.toLocaleString("en-US")} 股（約 ${Math.round(Math.abs(diff)).toLocaleString("en-US")} 元）${navTxt}`
+        );
+        sentMap[dk] = ymd; dirty = true;
+      }
+      if (rebalLines.length) {
+        await _sendPushNotification(cfg, `⚖️【大仁哥正2 再平衡觸發提醒】\n` + rebalLines.join("\n"));
+      }
+    }
+  }
+
+  if (dirty) {
+    await env.STOCK_KV.put("v19_etf_pro_alerted", JSON.stringify(sentMap), { expirationTtl: 604800 });
+  }
 }
 
 export default {
@@ -7000,6 +7373,7 @@ export default {
         await _checkDailyCloseReport(env, ctx);
         await _checkChuBuySignals(env, ctx);
         await _checkMacroSignalAlert(env, ctx);
+        await _checkEtfProAlerts(env, ctx);
       })()
     );
   }

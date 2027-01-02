@@ -182,6 +182,7 @@ async function fetchMasterList() {
 }
 
 // 2. Fetch Official NAV / IOPV / Issued Units -> True AUM (億元)
+// all_etf.txt schema: a=code, b=name, c=issuedUnits, d=unitChg, e=price, f=estNav, g=premPct, h=prevNav, i=date(YYYYMMDD), j=time
 async function fetchOfficialNavAum() {
   const out = {};
   const r = await fetchSafe("https://mis.twse.com.tw/stock/data/all_etf.txt?_=" + Date.now(), {
@@ -194,7 +195,7 @@ async function fetchOfficialNavAum() {
         for (const it of grp.msgArray || []) {
           const code = String(it.a || "").trim().toUpperCase();
           if (!code) continue;
-          const fN = num(it.f), hN = num(it.h), gP = num(it.g), units = num(it.i), px = num(it.e);
+          const fN = num(it.f), hN = num(it.h), gP = num(it.g), units = num(it.c), px = num(it.e);
           const nav = (Number.isFinite(fN) && fN > 0) ? fN : (Number.isFinite(hN) && hN > 0 ? hN : NaN);
           if (!Number.isFinite(nav) || nav <= 0) continue;
           const aumYi = (Number.isFinite(units) && units > 0) ? r2((nav * units) / 1e8) : null;
@@ -207,11 +208,17 @@ async function fetchOfficialNavAum() {
   return out;
 }
 
-// 3. Fetch TDCC Official Weekly Shareholder Distribution (id=1-5)
+// 3. Fetch TDCC Official Weekly Shareholder Distribution (id=1-5: opendata.tdcc.com.tw primary, smart.tdcc.com.tw fallback)
 async function fetchTdccHolders(etfCodesSet) {
-  const r = await fetchSafe("https://smart.tdcc.com.tw/opendata/getOD.ashx?id=1-5", {}, 25000, 2);
-  if (!r.ok || !r.text) return { date: "", byCode: {} };
-  const lines = r.text.split(/\r?\n/);
+  let r = await fetchSafe("https://opendata.tdcc.com.tw/getOD.ashx?id=1-5", {}, 25000, 2);
+  if (!r.ok || !r.text || r.text.length < 500) {
+    r = await fetchSafe("https://smart.tdcc.com.tw/opendata/getOD.ashx?id=1-5", {}, 25000, 2);
+  }
+  if (!r.ok || !r.text) {
+    console.log("  [TDCC] fetch failed, status:", r.status);
+    return { date: "", byCode: {} };
+  }
+  const lines = r.text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const byCode = {};
   let tdccDate = "";
   for (let i = 1; i < lines.length; i++) {
@@ -291,20 +298,41 @@ async function fetchInstitutionalChips(etfCodesSet) {
     if (!r.ok || !r.text) return null;
     try {
       const j = JSON.parse(r.text);
-      const rows = (j.tables && j.tables[0] && Array.isArray(j.tables[0].data)) ? j.tables[0].data : (Array.isArray(j.aaData) ? j.aaData : []);
+      const tbl = j.tables && j.tables[0];
+      const fields = Array.isArray(tbl?.fields) ? tbl.fields : [];
+      const rows = Array.isArray(tbl?.data) ? tbl.data : (Array.isArray(j.aaData) ? j.aaData : []);
       if (!rows.length) return null;
+      // Dynamically detect TPEx 24-column vs 19-column layout via headers
+      const idxF = fields.findIndex((s) => /外資及陸資-買賣超股數/.test(s));
+      const idxT = fields.findIndex((s) => /投信-買賣超股數/.test(s));
+      const idxD = fields.findIndex((s) => /自營商-買賣超股數|自營商合計-買賣超股數/.test(s));
+      const idxTot = fields.findIndex((s) => /三大法人買賣超股數合計/.test(s));
       const dayMap = {};
       for (const row of rows) {
         const sym = String(row[0] || "").trim().toUpperCase();
         if (!etfCodesSet.has(sym)) continue;
-        const f1 = num(row[4]) || 0, f2 = num(row[7]) || 0;
-        const tr = num(row[10]) || 0;
-        const dl = num(row[11]) || 0;
-        const tot = num(row[18]);
-        const f = Math.round((f1 + f2) / 1000);
-        const t = Math.round(tr / 1000);
-        const dlL = Math.round(dl / 1000);
-        const totL = Number.isFinite(tot) ? Math.round(tot / 1000) : (f + t + dlL);
+        let fSh, tSh, dSh, totSh;
+        if (idxF >= 0 && idxT >= 0) {
+          fSh = num(row[idxF]) || 0;
+          tSh = num(row[idxT]) || 0;
+          dSh = idxD >= 0 ? (num(row[idxD]) || 0) : ((num(row[16]) || 0) + (num(row[19]) || 0));
+          totSh = idxTot >= 0 ? num(row[idxTot]) : NaN;
+        } else if (row.length >= 24) {
+          // Standard 24-column TPEx dailyTrade layout
+          fSh = num(row[10]) || ((num(row[4]) || 0) + (num(row[7]) || 0));
+          tSh = num(row[13]) || 0;
+          dSh = num(row[22]) || ((num(row[16]) || 0) + (num(row[19]) || 0));
+          totSh = num(row[23]);
+        } else {
+          fSh = (num(row[4]) || 0) + (num(row[7]) || 0);
+          tSh = num(row[10]) || 0;
+          dSh = num(row[11]) || 0;
+          totSh = num(row[18]);
+        }
+        const f = Math.round(fSh / 1000);
+        const t = Math.round(tSh / 1000);
+        const dlL = Math.round(dSh / 1000);
+        const totL = Number.isFinite(totSh) ? Math.round(totSh / 1000) : (f + t + dlL);
         dayMap[sym] = { f, t, dl: dlL, tot: totL };
       }
       return { label: dt.label, ymd: dt.ymd, map: dayMap };
@@ -638,9 +666,13 @@ async function fetchMoneyDjHoldings(code) {
     const symCode = (hrefCodeM && hrefCodeM[1]) || (txtCodeM && txtCodeM[1]) || "";
 
     if (symCode && holdings.length < 15) {
-      const cleanName = col0.replace(symCode, "").replace(/[()（）]/g, "").trim() || col0;
+      const cleanName = col0
+        .replace(symCode, "")
+        .replace(/\.(TW|TWO|TF|US|JP|HK)\b/gi, "")
+        .replace(/[()（）]/g, "")
+        .trim() || col0;
       if (!holdings.some((h) => h.code === symCode)) {
-        holdings.push({ code: symCode.toUpperCase(), name: cleanName.slice(0, 20), weight: r2(wVal) });
+        holdings.push({ code: symCode.toUpperCase(), name: cleanName.slice(0, 22), weight: r2(wVal) });
       }
     } else if (!hasLink && col0.length >= 2 && col0.length <= 20 && !/合計|小計|總計|其他資產|現金/.test(col0) && sectors.length < 12) {
       if (!sectors.some((s) => s.name === col0)) {

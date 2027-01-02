@@ -24,7 +24,7 @@ const DEFAULT_CONFIG = {
   lotSize: 1000,
   maxPositions: 5,
   positionPct: 0.20,
-  singleLotMaxPct: 0.25,
+  singleLotMaxPct: 1.0,
   feeRate: 0.001425,
   feeDiscount: 0.28,
   minFee: 20,
@@ -46,7 +46,11 @@ const DEFAULT_CONFIG = {
   timeStopMinReturnPct: 3.0,
   maxPerIndustry: 2,
   intradayWatchlistSize: 35,
+  intradayMinScore: 70,
+  intradayWave2MinScore: 65,
   intradayMinEstVolRatio: 1.5,
+  intradayMinCumVol: 50,
+  intradayMinCumTurnover: 10000000,
   intradayMaxChasePct: 0.06,
   intradayEntryStart: 905,
   intradayEntryEnd: 1320,
@@ -536,10 +540,17 @@ async function main() {
         const oneLotAmt = refClose * cfg.lotSize;
         const ind = cand.industry || industryMap.get(sym) || "未分類";
 
-        if (oneLotAmt > totalEquityNow * cfg.singleLotMaxPct) {
+        if (cfg.singleLotMaxPct > 0 && cfg.singleLotMaxPct < 1 && oneLotAmt > totalEquityNow * cfg.singleLotMaxPct) {
           queueSkipped.push({
             date: tradeDate, sym, name: cand.name || sym, price: refClose, score: Number(cand.score) || 0,
             reason: `單張需 ${Math.round(oneLotAmt).toLocaleString()} 元，超出單檔上限`,
+          });
+          continue;
+        }
+        if (oneLotAmt > totalEquityNow) {
+          queueSkipped.push({
+            date: tradeDate, sym, name: cand.name || sym, price: refClose, score: Number(cand.score) || 0,
+            reason: `單張需 ${Math.round(oneLotAmt).toLocaleString()} 元，超出總資產`,
           });
           continue;
         }
@@ -592,10 +603,17 @@ async function main() {
     const curMktVal = portfolio.positions.reduce((s, p) => s + (p.currentPrice || p.entryPrice) * p.shares, 0);
     const totalEqNow = portfolio.cash + curMktVal;
     const maxWatch = Number(cfg.intradayWatchlistSize) || 35;
+    const minWatchScore = Number(cfg.intradayMinScore ?? 70);
+    const minWatchW2 = Number(cfg.intradayWave2MinScore ?? 65);
     const maxChase = Number(cfg.intradayMaxChasePct) || 0.06;
 
     const watchCandidates = poolSrc
-      .filter((it) => it && it.sym && Number(it.price) > 0 && !heldSet.has(String(it.sym)) && !hasWarning(it))
+      .filter((it) => {
+        if (!it || !it.sym || !(Number(it.price) > 0)) return false;
+        if (heldSet.has(String(it.sym)) || hasWarning(it)) return false;
+        const sc = Number(it.score) || 0;
+        return sc >= minWatchScore || (Boolean(it.isWave2Pullback) && sc >= minWatchW2);
+      })
       .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0) || (Number(b.rs60) || 0) - (Number(a.rs60) || 0));
 
     const watchlist = [];
@@ -603,7 +621,9 @@ async function main() {
       if (watchlist.length >= maxWatch) break;
       const sym = String(cand.sym);
       const refClose = round2(cand.price);
-      if (refClose * cfg.lotSize > totalEqNow * cfg.singleLotMaxPct) continue;
+      const oneLotAmt = refClose * cfg.lotSize;
+      if (cfg.singleLotMaxPct > 0 && cfg.singleLotMaxPct < 1 && oneLotAmt > totalEqNow * cfg.singleLotMaxPct) continue;
+      if (oneLotAmt > totalEqNow) continue;
       const ind = cand.industry || industryMap.get(sym) || "未分類";
       const h20 = Number(cand.high20) || 0;
       const triggerPrice = (h20 > refClose && h20 <= refClose * 1.045)

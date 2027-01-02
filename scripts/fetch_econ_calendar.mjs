@@ -132,7 +132,16 @@ const FAMILY_RULES = [
   { match: /jolts job openings/i, family: "jolts", title: "美國 JOLTS 職位空缺數", label: "JOLTS 職位空缺", imp: "重要", ord: 1 },
   { match: /michigan consumer sentiment/i, family: "umich", title: "美國密大消費者信心指數", label: "密大消費信心", imp: "重要", ord: 1 },
   { match: /cb consumer confidence/i, family: "cb_conf", title: "美國 CB 諮商會消費信心", label: "CB 消費信心", imp: "重要", ord: 1 },
+  { match: /durable goods orders ex trans|core durable goods/i, family: "durable", title: "美國耐用品訂單月增", label: "核心耐用品月增", imp: "重要", ord: 2 },
   { match: /durable goods orders (?:m\/m|mom)/i, family: "durable", title: "美國耐用品訂單月增", label: "耐用品訂單月增", imp: "重要", ord: 1 },
+  { match: /personal spending (?:m\/m|mom)/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "個人支出月增", imp: "重要", ord: 5 },
+  { match: /personal income (?:m\/m|mom)/i, family: "pce", title: "美國 PCE 個人消費支出物價", label: "個人所得月增", imp: "重要", ord: 6 },
+  { match: /building permits/i, family: "housing", title: "美國房市開工＆營建許可", label: "營建許可", imp: "重要", ord: 1 },
+  { match: /housing starts/i, family: "housing", title: "美國房市開工＆營建許可", label: "新屋開工", imp: "重要", ord: 2 },
+  { match: /new home sales/i, family: "home_sales", title: "美國新屋／成屋銷售", label: "新屋銷售", imp: "重要", ord: 1 },
+  { match: /existing home sales/i, family: "home_sales", title: "美國新屋／成屋銷售", label: "成屋銷售", imp: "重要", ord: 2 },
+  { match: /philly fed manufacturing|philadelphia fed manufacturing/i, family: "fed_mfg", title: "美國地區聯儲製造業指數", label: "費城聯儲製造業", imp: "重要", ord: 1 },
+  { match: /ny empire state manufacturing/i, family: "fed_mfg", title: "美國地區聯儲製造業指數", label: "紐約聯儲製造業", imp: "重要", ord: 2 },
   { match: /fed chair powell speaks/i, family: "powell", title: "聯準會主席鮑爾公開談話", label: "主席談話", imp: "極重要", ord: 1 }
 ];
 
@@ -543,6 +552,75 @@ async function main() {
     }
   }
 
+  // 若 FRED CSV 在機房 IP 被限流導致卡片不足，直接以最新已公布的官方事件合成 6 大核心總經速覽卡（100% 不空白）
+  const cardByKey = new Map((fred.cards || []).map((c) => [c.key, c]));
+  const latestPublished = (fam) => {
+    for (let i = events.length - 1; i >= 0; i--) {
+      const e = events[i];
+      if (e.family === fam && countAct(e) > 0) return e;
+    }
+    return null;
+  };
+  const pickMetric = (ev, re) => (ev && Array.isArray(ev.metrics) ? ev.metrics.find((m) => m && m.actual && re.test(m.label || "")) : null);
+  const synthDefs = [
+    {
+      key: "cpi", label: "美國 CPI 年增", fam: "cpi",
+      build: (ev) => {
+        const y = pickMetric(ev, /整體 CPI 年增/) || pickMetric(ev, /年增/);
+        const c = pickMetric(ev, /核心 CPI 年增/);
+        const m = pickMetric(ev, /整體 CPI 月增/);
+        return y ? { value: y.actual, sub: [c ? `核心 ${c.actual}` : "", m ? `月增 ${m.actual}` : ""].filter(Boolean).join("｜") || `預期 ${y.forecast || "—"}`, period: ev.date.slice(5) } : null;
+      }
+    },
+    {
+      key: "pce", label: "核心 PCE 年增", fam: "pce",
+      build: (ev) => {
+        const c = pickMetric(ev, /核心 PCE 年增/);
+        const cm = pickMetric(ev, /核心 PCE 月增/);
+        const a = pickMetric(ev, /整體 PCE 年增/);
+        return c ? { value: c.actual, sub: [a ? `整體 ${a.actual}` : "", cm ? `月增 ${cm.actual}` : ""].filter(Boolean).join("｜") || `預期 ${c.forecast || "—"}`, period: ev.date.slice(5) } : null;
+      }
+    },
+    {
+      key: "nfp", label: "美國非農／失業率", fam: "nfp",
+      build: (ev) => {
+        const u = pickMetric(ev, /失業率/);
+        const n = pickMetric(ev, /非農/);
+        const mainM = u || n;
+        return mainM ? { value: mainM.actual, sub: u && n ? `非農 ${n.actual}｜預期 ${u.forecast || "—"}` : `預期 ${mainM.forecast || "—"}`, period: ev.date.slice(5) } : null;
+      }
+    },
+    {
+      key: "fomc", label: "聯邦基準利率", fam: "fomc",
+      build: (ev) => {
+        const r = pickMetric(ev, /基準利率/) || (ev.metrics && ev.metrics.find((m) => m.actual));
+        return r ? { value: r.actual, sub: `前值 ${r.prev || "—"}`, period: ev.date.slice(5) } : null;
+      }
+    },
+    {
+      key: "gdp", label: "實質 GDP 季增年率", fam: "gdp",
+      build: (ev) => {
+        const g = pickMetric(ev, /實質 GDP/) || (ev.metrics && ev.metrics.find((m) => m.actual));
+        return g ? { value: g.actual, sub: `預期 ${g.forecast || "—"}｜前值 ${g.prev || "—"}`, period: ev.date.slice(5) } : null;
+      }
+    },
+    {
+      key: "claims", label: "初領失業金", fam: "claims",
+      build: (ev) => {
+        const cl = pickMetric(ev, /初領/);
+        return cl ? { value: cl.actual, sub: `預期 ${cl.forecast || "—"}｜前值 ${cl.prev || "—"}`, period: ev.date.slice(5) } : null;
+      }
+    }
+  ];
+  for (const def of synthDefs) {
+    if (cardByKey.has(def.key)) continue;
+    const ev = latestPublished(def.fam);
+    if (!ev) continue;
+    const built = def.build(ev);
+    if (built && built.value) cardByKey.set(def.key, { key: def.key, label: def.label, ...built });
+  }
+  const finalMacroCards = synthDefs.map((d) => cardByKey.get(d.key)).filter(Boolean);
+
   const out = {
     version: 1,
     updatedAt,
@@ -551,9 +629,9 @@ async function main() {
       withActual: events.filter((e) => countAct(e) > 0).length,
       tvRawCount: tvCount,
       ffRawCount: ffCount,
-      fredCardCount: fred.cards.length
+      fredCardCount: finalMacroCards.length
     },
-    fredCards: fred.cards,
+    fredCards: finalMacroCards,
     events
   };
 
